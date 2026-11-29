@@ -48,7 +48,7 @@ public class LinhKhiScreen extends Screen {
 		boolean editor = data != null && data.canEdit();
 
 		if (data != null) {
-			boolean active = ClientQiState.active();
+			boolean active = CultivationClientState.active();
 			addRenderableWidget(new HoloButton(ox + W - 118, oy + 4, 118, 18,
 					Component.translatable(active ? "glowore.menu.qi.stop" : "glowore.menu.qi.start"), Style.SOLID,
 					() -> ClientPlayNetworking.send(active ? new QiPayloads.Stop() : new QiPayloads.Start()))
@@ -193,7 +193,7 @@ public class LinhKhiScreen extends Screen {
 		g.text(font, Component.translatable(data.lossPercent() == 0 ? "glowore.menu.loss" : "glowore.menu.loss_locked", loss),
 				tx, y + 30, Holo.TEXT, false);
 		g.text(font, keptLine(data.keptSlot()), tx, y + 44, Holo.TEXT, false);
-		if (ClientQiState.active()) {
+		if (CultivationClientState.active()) {
 			Holo.glowText(g, font, Component.translatable("glowore.menu.qi.active"), tx, y + 58, Holo.LIME, glow);
 		}
 

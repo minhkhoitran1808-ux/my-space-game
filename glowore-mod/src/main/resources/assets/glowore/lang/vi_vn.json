@@ -42,7 +42,7 @@
 	"glowore.reincarnation.name": "Vạn Kiếp Luân Hồi",
 	"glowore.reincarnation.choose.desc1": "Bạn có thể chết vô hạn lần và hồi sinh như thường (giường vẫn dùng được).",
 	"glowore.reincarnation.choose.desc2": "Nhưng mỗi lần chết sẽ mất một phần tu vi (tim tu luyện và kinh nghiệm).",
-	"glowore.reincarnation.choose.desc3": "Được giữ lại 1 món đồ khi chết: cầm món đó rồi bấm phím đánh dấu (mặc định G).",
+	"glowore.reincarnation.choose.desc3": "Được giữ lại 1 món đồ khi chết: cầm món đó rồi bấm phím đánh dấu (mặc định H).",
 	"glowore.reincarnation.choose.locked": "Chỉ chọn một lần — không thể đổi lại.",
 	"glowore.reincarnation.choose.option": "Mất %1$s%% tu vi",
 	"glowore.reincarnation.chosen": "%1$s: mỗi lần chết mất %2$s%% tu vi (đã khóa).",
@@ -56,7 +56,6 @@
 	"glowore.menu.kept.empty": "ô trống",
 	"glowore.cmd.penalty_set": "Đã đặt mức mất tu vi của %1$s: %2$s%%",
 	"glowore.cmd.penalty_invalid": "Chỉ được chọn: %1$s",
-	"key.glowore.mark_kept": "Đánh dấu món đồ giữ khi chết",
 	"glowore.qi.started": "Bắt đầu tu luyện. Bấm vào hạt khí để thu kinh nghiệm.",
 	"glowore.qi.already": "Bạn đang tu luyện rồi.",
 	"glowore.qi.not_active": "Bạn chưa tu luyện.",
@@ -77,5 +76,11 @@
 	"glowore.menu.milestone_header": "MỐC LINH KHÍ:",
 	"glowore.menu.quests": "NHIỆM VỤ LÊN MỐC",
 	"glowore.menu.stats": "CHỈ SỐ",
-	"glowore.menu.qi.active": "◆ Đang tu luyện"
+	"glowore.menu.qi.active": "◆ Đang tu luyện",
+	"key.glowore.toggle_cultivation": "Bật/tắt tu luyện",
+	"glowore.hud.press_to_cultivate": "Nhấn %1$s để tu luyện",
+	"glowore.hud.hearts": "Tim %1$s / trần %2$s",
+	"glowore.hud.fortune": "Cơ duyên +%1$s%%",
+	"glowore.hud.exp": "%1$s / %2$s KN → +½ tim",
+	"key.glowore.mark_kept_item": "Đánh dấu món đồ giữ khi chết"
 }

@@ -36,3 +36,10 @@ Ngôn ngữ giao diện/thông báo: tiếng Việt. Toàn bộ số liệu nằ
  Cụm thạch anh tím mọc lại phải chờ 30 phút mới dùng được.
 
 ## Raid pháo đài / Đại Ngục Hộ Vệ / Phù phép Đoạn Mệnh: xem phần tương ứng.
+
+=== BỔ SUNG CONTEXT (thêm vào cuối CONTEXT.md) ===
+## Phần 6 (client)
+- Client code chỉ ở source set client; server không tham chiếu lớp client.
+- Bấm hạt: ngắm bằng tâm màn hình + chuột trái (tia cắt quả cầu hạt). Con trỏ tự do để sau.
+- Làm mờ: bản đơn giản (lớp tối phủ màn hình). Blur shader chỉ thử khi mọi thứ khác xong.
+- Tên và cấu trúc gói mạng lấy từ code Phần 5.

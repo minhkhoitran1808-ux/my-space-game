@@ -108,7 +108,7 @@ public final class ClientQiEffects {
 
 	// ==================== Hào quang khi đang tu luyện ====================
 	public static void tickAura() {
-		if (!ClientQiState.active()) return;
+		if (!CultivationClientState.active()) return;
 		Minecraft mc = Minecraft.getInstance();
 		LocalPlayer player = mc.player;
 		ClientLevel level = mc.level;

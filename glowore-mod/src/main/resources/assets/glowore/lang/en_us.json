@@ -42,7 +42,7 @@
 	"glowore.reincarnation.name": "Endless Reincarnation",
 	"glowore.reincarnation.choose.desc1": "You can die any number of times and respawn normally (beds still work).",
 	"glowore.reincarnation.choose.desc2": "But every death costs part of your cultivation (cultivated hearts and exp).",
-	"glowore.reincarnation.choose.desc3": "You may keep 1 item on death: hold it and press the mark key (default G).",
+	"glowore.reincarnation.choose.desc3": "You may keep 1 item on death: hold it and press the mark key (default H).",
 	"glowore.reincarnation.choose.locked": "You choose once — this cannot be changed.",
 	"glowore.reincarnation.choose.option": "Lose %1$s%% cultivation",
 	"glowore.reincarnation.chosen": "%1$s: each death costs %2$s%% cultivation (locked).",
@@ -56,7 +56,6 @@
 	"glowore.menu.kept.empty": "empty slot",
 	"glowore.cmd.penalty_set": "Set %1$s's death penalty to %2$s%%",
 	"glowore.cmd.penalty_invalid": "Allowed values: %1$s",
-	"key.glowore.mark_kept": "Mark item kept on death",
 	"glowore.qi.started": "Cultivation started. Click qi particles to gain exp.",
 	"glowore.qi.already": "You are already cultivating.",
 	"glowore.qi.not_active": "You are not cultivating.",
@@ -77,5 +76,11 @@
 	"glowore.menu.milestone_header": "MILESTONES:",
 	"glowore.menu.quests": "MILESTONE QUESTS",
 	"glowore.menu.stats": "STATS",
-	"glowore.menu.qi.active": "◆ Cultivating"
+	"glowore.menu.qi.active": "◆ Cultivating",
+	"key.glowore.toggle_cultivation": "Toggle cultivation",
+	"glowore.hud.press_to_cultivate": "Press %1$s to cultivate",
+	"glowore.hud.hearts": "Hearts %1$s / cap %2$s",
+	"glowore.hud.fortune": "Fortune +%1$s%%",
+	"glowore.hud.exp": "%1$s / %2$s exp → +½ heart",
+	"key.glowore.mark_kept_item": "Mark item kept on death"
 }

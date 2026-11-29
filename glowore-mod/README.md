@@ -32,7 +32,7 @@ Bấm **K** trong game để mở menu (đổi phím trong *Options → Controls
 
 ## Tu luyện bằng hạt khí (server là nguồn sự thật)
 
-- Bắt đầu: nút trong menu (K), lệnh `/linhkhi tuluyen batdau`, hoặc gói `qi_start`. Cần n ≥ 1 và chưa chạm trần tim của n
+- Bắt đầu / dừng: phím **G**, nút trong menu (K), lệnh `/linhkhi tuluyen batdau|dung`, hoặc gói `qi_start` / `qi_stop`. Cần n ≥ 1 và chưa chạm trần tim của n
   (chạm trần → "Đã đạt giới hạn của mốc hiện tại").
 - Mỗi 20 tick server sinh `spawnPerSecond × (1 + cơ duyên)` hạt (bộ tích lũy phần lẻ: 1.5 → xen kẽ 1 và 2),
   vị trí ngẫu nhiên trong khối cầu bán kính `spawnRadius` (2.5) quanh người, màu theo bảng tỉ lệ của n, sống 60 tick.
@@ -41,14 +41,15 @@ Bấm **K** trong game để mở menu (đổi phím trong *Options → Controls
   `maxClicksPerSecond` (20) gói/giây. Hợp lệ → +KN theo màu; không hợp lệ → bỏ qua, không phạt.
 - Thoát: bị sát thương, dừng, chết, đổi chiều, rời game, chạm trần. Kinh nghiệm dở giữ nguyên, hạt còn sống bị xóa.
 - Log server: tốc độ KN/giây trung bình mỗi `rateLogIntervalSeconds` (60) và lúc dừng.
-- Giao diện vẽ/bấm hạt: làm ở phần sau (client hiện chỉ lưu danh sách hạt).
+- HUD (6A): "Nhấn G để tu luyện" khi n ≥ 1; khi tu luyện hiện tim / trần, cơ duyên %, thanh KN tới +½ tim; lý do dừng 3 giây.
+- Vẽ hạt / bấm hạt / làm mờ: 6B–6D (xem PLAN_PHAN6.md). Tên API client: API_NOTES.md.
 
 ## Vạn Kiếp Luân Hồi
 
 Tên hệ thống nằm trong lang (`glowore.reincarnation.name`), đổi ở `vi_vn.json` / `en_us.json`.
 - Lần đầu vào thế giới: màn hình bắt buộc chọn mất **50 / 75 / 100%** tu vi khi chết (danh sách trong config
   `reincarnation.lossPercentOptions`). Chọn xong bị khóa. Chưa chọn thì không nhận sát thương.
-- Phím **G** (đổi được trong Controls): cầm món đồ rồi bấm để đánh dấu giữ khi chết; tay trống bấm để bỏ chọn.
+- Phím **H** (đổi được trong Controls; trước bản 0.1.8 là G): cầm món đồ rồi bấm để đánh dấu giữ khi chết; tay trống bấm để bỏ chọn.
   Đánh dấu theo vị trí ô; nếu ô trống lúc chết/hồi sinh thì tự bỏ chọn.
 - Khi chết: món đồ đánh dấu được lấy ra trước khi vanilla rơi đồ và trả lại khi hồi sinh (giữ nguyên enchant, tên...);
   đồ còn lại rơi như vanilla. `extraHp` và kinh nghiệm còn `floor(x × (1 − p))`. Hồi sinh như vanilla (giường / điểm spawn).

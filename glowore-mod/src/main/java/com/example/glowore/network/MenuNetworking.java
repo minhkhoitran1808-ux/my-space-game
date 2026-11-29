@@ -34,6 +34,12 @@ public final class MenuNetworking {
 			sendData(player);
 		});
 
+		// HUD tu luyện cần trạng thái ngay khi vào game và sau khi đổi chiều (client reset khi đổi chiều).
+		net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register(
+				(handler, sender, server) -> sendData(handler.getPlayer()));
+		net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL.register(
+				(player, origin, destination) -> sendData(player));
+
 		// Mốc đổi (do giết boss, lệnh, hay menu) → cập nhật menu của mọi người đang chơi.
 		MilestoneService.MILESTONE_CHANGED.register((server, milestone, newCount, granted) -> {
 			for (ServerPlayer p : server.getPlayerList().getPlayers()) sendData(p);
@@ -74,9 +80,11 @@ public final class MenuNetworking {
 		PlayerCultivation c = ModAttachments.get(player);
 		LinhKhiConfig cfg = LinhKhiConfig.get();
 		int n = world.count();
+		if (!ServerPlayNetworking.canSend(player, MenuPayloads.Data.TYPE)) return; // client không cài mod
 		ServerPlayNetworking.send(player, new MenuPayloads.Data(mask, c.extraHp(), c.exp(), c.lossPercent(),
 				cfg.baseHp() + CultivationMath.effectiveBonus(c.extraHp(), n, cfg), cfg.capHp(n),
 				CultivationMath.expForNextStep(c.extraHp(), cfg), CultivationMath.atCap(c.extraHp(), n, cfg),
-				c.keptSlot(), canEdit(player)));
+				c.keptSlot(), (int) Math.round(com.example.glowore.cultivation.FortuneService.getBonus(player) * 100),
+				canEdit(player)));
 	}
 }

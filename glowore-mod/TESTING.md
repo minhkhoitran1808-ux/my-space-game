@@ -4,6 +4,29 @@ Môi trường: `./gradlew runClient` (Minecraft 26.3, Fabric Loader 0.20.1, Fab
 Quái được triệu hồi với `{NoAI:1b}` và trời tối để số đo không bị nhiễu (cháy nắng, bay đi).
 Đọc số bằng `/attribute <sel> minecraft:max_health get` và `/data get entity <sel> Health`.
 
+## Phần 6A — phím G, trạng thái client, HUD tiến độ (2026-11-29, mod 0.1.8)
+
+Dedicated server + client (game tiếng Việt), n = 1, `/linhkhi auto-click on`. Tiêu chí: auto-click, nhấn G bật/tắt,
+thanh tiến độ tăng đúng, chết / đổi chiều không crash.
+
+| Bước | Kết quả |
+|---|---|
+| Vào game, n = 1, chưa tu luyện | dòng nhỏ "Nhấn G để tu luyện" phía trên thanh máu (có nền tối mờ) |
+| Nhấn **G** | server: "Bắt đầu tu luyện..."; HUD: "Tim 10 / trần 20   Cơ duyên +0%", thanh "x / 108 KN → +½ tim"; lời nhắc ẩn |
+| 20 giây auto-click | HUD "22 / 108 KN", thanh ≈ 1/5 — khớp server "+22 KN" |
+| Nhấn **G** lần nữa | dừng; HUD hiện lý do "Đã dừng tu luyện." 3 giây, rồi lại "Nhấn G để tu luyện" |
+| Đang tu luyện → `/kill @s` → Hồi sinh | không crash; HUD về lời nhắc |
+| Đang tu luyện → dịch chuyển sang Nether | server "Đổi chiều không gian — dừng tu luyện."; client reset; ở Nether nhấn G bật lại được, HUD "Tim 10 / trần 20", "23 / 108 KN" |
+| Đang tu luyện ở Nether → về Overworld | dừng đúng lý do, không crash |
+| Log client | không có exception |
+
+Lỗi tìm ra khi test và đã sửa:
+- **Trùng phím G**: `options.txt` của bản cũ đã lưu G cho "đánh dấu đồ giữ khi chết" (mã `key.glowore.mark_kept`) → nhấn G vừa
+  bật tu luyện vừa bỏ chọn đồ. Đổi mã phím thành `key.glowore.mark_kept_item` (mặc định **H**) để phím đã lưu cũ không còn áp dụng.
+- **Mất lời nhắc sau khi đổi chiều**: `ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE` chạy SAU khi gói `menu_data` mới đã tới, reset xóa
+  mất dữ liệu. Giờ đổi chiều chỉ reset phiên tu luyện (đang tu luyện?, hạt), giữ ảnh chụp mốc/tim và xin server gửi lại.
+- Chữ HUD khó đọc trên nền tuyết → thêm nền tối mờ.
+
 ## Hiệu ứng hạt khí phía client + QiMath tối ưu (2026-11-29, mod 0.1.7)
 
 Code do người dùng viết (`QiMath` tính sẵn bảng trọng số, `ClientQiEffects`), đã chỉnh cho 26.3 và giữ hành vi cũ.
