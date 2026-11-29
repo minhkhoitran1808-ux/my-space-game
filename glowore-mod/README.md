@@ -22,6 +22,13 @@ Mod Fabric cho **Minecraft 26.3**. Thiết kế đầy đủ: xem [CONTEXT.md](C
 
 Lần chạy đầu sẽ tự tạo `run/config/glowore.json` với mọi hằng số gameplay.
 
+## Menu Linh Khí (phím **K**)
+
+Bấm **K** trong game để mở menu (đổi phím trong *Options → Controls → Linh Khí*).
+- Ai cũng xem được: số mốc n/4, từng mốc ✔/✘, tu vi (HP tu luyện, kinh nghiệm dở, mức mất tu vi khi chết).
+- Người có quyền (op, hoặc thế giới đơn bật *Allow Commands*): nút **Đạt/Bỏ** từng mốc, **Đặt nhanh số mốc 0–4**, **Xóa tu vi về 0**.
+  Server kiểm tra quyền cho từng thao tác; menu tự cập nhật khi mốc thay đổi.
+
 ## Lệnh test trong game
 
 Cần bật *Allow Commands* khi tạo thế giới (hoặc op).
@@ -53,8 +60,9 @@ src/main/java/com/example/glowore/
   monster/          MobScaling, MinorScaling (x1.5 từ n>=1), BossScaling (chốt hệ số theo n lúc xuất hiện)
   raid/             raid pháo đài, Đại Ngục Hộ Vệ
   enchant/          phù phép
-  network/          gói tin
+  network/          MenuPayloads, MenuNetworking (menu ↔ server)
 src/client/java/com/example/glowore/client/
-  GlowOreClient.java  entrypoint client (ClientModInitializer) — chỉ client
+  GlowOreClient.java  entrypoint client: phím K, nhận dữ liệu menu
+  LinhKhiScreen.java  giao diện menu
 src/main/resources/assets/glowore/lang/  vi_vn.json, en_us.json
 ```

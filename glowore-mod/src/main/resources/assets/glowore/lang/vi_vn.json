@@ -2,14 +2,12 @@
 	"glowore.mod.name": "Linh Khí",
 	"glowore.config.loaded": "Đã tải cấu hình Linh Khí",
 	"glowore.config.error": "Lỗi đọc cấu hình Linh Khí, dùng giá trị mặc định",
-
 	"glowore.milestone.ender_dragon": "Giết Ender Dragon",
 	"glowore.milestone.wither_trio": "Giết 3 Wither trong 10 giây",
 	"glowore.milestone.fortress_raid": "Hoàn thành raid pháo đài Nether",
 	"glowore.milestone.warden": "Giết Warden",
 	"glowore.milestone.reached": "✦ Linh khí thức tỉnh! Đạt mốc: %1$s (%2$s/%3$s)",
 	"glowore.milestone.revoked": "Mốc linh khí bị thu hồi: %1$s (%2$s/%3$s)",
-
 	"glowore.cmd.status.header": "Linh khí: đã đạt %1$s/%2$s mốc",
 	"glowore.cmd.status.milestone.yes": " ✔ %1$s",
 	"glowore.cmd.status.milestone.no": " ✘ %1$s",
@@ -19,5 +17,18 @@
 	"glowore.cmd.already_has": "Mốc '%1$s' đã đạt rồi",
 	"glowore.cmd.not_has": "Mốc '%1$s' chưa đạt",
 	"glowore.cmd.cultivation_set": "Đã đặt tu vi: +%1$s HP tu luyện, %2$s kinh nghiệm",
-	"glowore.cmd.milestone_set": "Đã đặt số mốc linh khí: %1$s/%2$s"
+	"glowore.cmd.milestone_set": "Đã đặt số mốc linh khí: %1$s/%2$s",
+	"key.glowore.open_menu": "Mở menu Linh Khí",
+	"key.category.glowore.linhkhi": "Linh Khí",
+	"glowore.menu.title": "☯ Linh Khí",
+	"glowore.menu.loading": "Đang tải...",
+	"glowore.menu.milestones": "Mốc linh khí: %1$s/%2$s",
+	"glowore.menu.grant": "Đạt",
+	"glowore.menu.revoke": "Bỏ",
+	"glowore.menu.cultivation": "Tu vi: +%1$s HP (+%2$s tim), %3$s kinh nghiệm dở",
+	"glowore.menu.loss": "Mất tu vi khi chết: %1$s",
+	"glowore.menu.quick_set": "Đặt nhanh số mốc:",
+	"glowore.menu.reset_cultivation": "Xóa tu vi về 0",
+	"glowore.menu.no_permission": "Cần quyền op (hoặc bật cheat) để chỉnh.",
+	"glowore.menu.close": "Đóng"
 }

@@ -4,6 +4,20 @@ Môi trường: `./gradlew runClient` (Minecraft 26.3, Fabric Loader 0.20.1, Fab
 Quái được triệu hồi với `{NoAI:1b}` và trời tối để số đo không bị nhiễu (cháy nắng, bay đi).
 Đọc số bằng `/attribute <sel> minecraft:max_health get` và `/data get entity <sel> Health`.
 
+## Menu Linh Khí (2026-11-29, mod 0.1.3)
+
+Game để tiếng Việt, thế giới Creative bật lệnh, n = 3, tu vi +37 HP / 55 exp.
+
+| Thao tác | Kết quả |
+|---|---|
+| Bấm **K** | menu mở, hiện 3/4, ✔ 3 mốc đầu, ✘ Giết Warden, "Tu vi: +37 HP (+18.5 tim), 55 kinh nghiệm dở", nút "3" bị mờ |
+| Bấm **Đạt** cạnh "Giết Warden" | 4/4, chat: "✦ Linh khí thức tỉnh! Đạt mốc: Giết Warden (4/4)", nút đổi thành **Bỏ** |
+| Bấm **1** ở "Đặt nhanh số mốc" | 1/4, thu hồi lần lượt Warden → raid → Wither, nút "1" bị mờ |
+| Bấm **Xóa tu vi về 0** | "Tu vi: +0 HP (+0 tim), 0 kinh nghiệm dở" |
+| Màn hình nhỏ (cửa sổ 854×480) | không có nút chồng lên nhau |
+
+Chưa thử: người chơi không có quyền op trên server nhiều người (menu chỉ hiện thông tin + dòng "Cần quyền op...").
+
 ## Phần 3 — Quái mạnh lên theo mốc (2026-11-29, mod 0.1.2)
 
 | Bước | Lệnh | Kỳ vọng | Đo được |

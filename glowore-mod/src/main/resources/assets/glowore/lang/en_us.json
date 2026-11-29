@@ -2,14 +2,12 @@
 	"glowore.mod.name": "Linh Khi",
 	"glowore.config.loaded": "Linh Khi config loaded",
 	"glowore.config.error": "Failed to read Linh Khi config, using defaults",
-
 	"glowore.milestone.ender_dragon": "Slay the Ender Dragon",
 	"glowore.milestone.wither_trio": "Slay 3 Withers within 10 seconds",
 	"glowore.milestone.fortress_raid": "Complete a Nether fortress raid",
 	"glowore.milestone.warden": "Slay the Warden",
 	"glowore.milestone.reached": "✦ Spirit energy awakens! Milestone reached: %1$s (%2$s/%3$s)",
 	"glowore.milestone.revoked": "Spirit milestone revoked: %1$s (%2$s/%3$s)",
-
 	"glowore.cmd.status.header": "Spirit energy: %1$s/%2$s milestones reached",
 	"glowore.cmd.status.milestone.yes": " ✔ %1$s",
 	"glowore.cmd.status.milestone.no": " ✘ %1$s",
@@ -19,5 +17,18 @@
 	"glowore.cmd.already_has": "Milestone '%1$s' is already reached",
 	"glowore.cmd.not_has": "Milestone '%1$s' is not reached",
 	"glowore.cmd.cultivation_set": "Cultivation set: +%1$s HP, %2$s exp",
-	"glowore.cmd.milestone_set": "Spirit milestones set to %1$s/%2$s"
+	"glowore.cmd.milestone_set": "Spirit milestones set to %1$s/%2$s",
+	"key.glowore.open_menu": "Open Linh Khi menu",
+	"key.category.glowore.linhkhi": "Linh Khi",
+	"glowore.menu.title": "☯ Linh Khi",
+	"glowore.menu.loading": "Loading...",
+	"glowore.menu.milestones": "Spirit milestones: %1$s/%2$s",
+	"glowore.menu.grant": "Grant",
+	"glowore.menu.revoke": "Revoke",
+	"glowore.menu.cultivation": "Cultivation: +%1$s HP (+%2$s hearts), %3$s partial exp",
+	"glowore.menu.loss": "Cultivation lost on death: %1$s",
+	"glowore.menu.quick_set": "Quick set milestones:",
+	"glowore.menu.reset_cultivation": "Reset cultivation",
+	"glowore.menu.no_permission": "Requires op (or cheats) to edit.",
+	"glowore.menu.close": "Close"
 }
