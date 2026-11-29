@@ -56,5 +56,21 @@
 	"glowore.menu.kept.empty": "empty slot",
 	"glowore.cmd.penalty_set": "Set %1$s's death penalty to %2$s%%",
 	"glowore.cmd.penalty_invalid": "Allowed values: %1$s",
-	"key.glowore.mark_kept": "Mark item kept on death"
+	"key.glowore.mark_kept": "Mark item kept on death",
+	"glowore.qi.started": "Cultivation started. Click qi particles to gain exp.",
+	"glowore.qi.already": "You are already cultivating.",
+	"glowore.qi.not_active": "You are not cultivating.",
+	"glowore.qi.need_milestone": "Reach at least 1 spirit milestone to cultivate.",
+	"glowore.qi.cap": "Reached the limit of the current milestone",
+	"glowore.qi.stopped.manual": "Cultivation stopped.",
+	"glowore.qi.stopped.damaged": "Took damage — cultivation stopped.",
+	"glowore.qi.stopped.died": "Died — cultivation stopped.",
+	"glowore.qi.stopped.dimension": "Changed dimension — cultivation stopped.",
+	"glowore.qi.stopped.cap": "Reached the limit of the current milestone — cultivation stopped.",
+	"glowore.qi.stopped.no_milestone": "No spirit milestone left — cultivation stopped.",
+	"glowore.qi.stopped.disconnect": "Left the game — cultivation stopped.",
+	"glowore.qi.stats": "Cultivated %1$s s: %2$s particles, %3$s clicked, +%4$s exp (%5$s exp/s)",
+	"glowore.qi.autoclick": "Auto-click qi particles (debug): %1$s",
+	"glowore.menu.qi.start": "Start cultivating",
+	"glowore.menu.qi.stop": "Stop cultivating"
 }

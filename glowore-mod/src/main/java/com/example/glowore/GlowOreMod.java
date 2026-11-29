@@ -5,8 +5,10 @@ import com.example.glowore.config.LinhKhiConfig;
 import com.example.glowore.core.MilestoneTracker;
 import com.example.glowore.core.ModAttachments;
 import com.example.glowore.cultivation.CultivationService;
+import com.example.glowore.cultivation.QiService;
 import com.example.glowore.monster.MonsterScalingEvents;
 import com.example.glowore.network.MenuNetworking;
+import com.example.glowore.network.ModPayloads;
 import com.example.glowore.reincarnation.ReincarnationService;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.resources.Identifier;
@@ -21,10 +23,12 @@ public class GlowOreMod implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		LinhKhiConfig.load();
+		ModPayloads.registerAll();
 		ModAttachments.init();
 		MilestoneTracker.register();
 		MonsterScalingEvents.register();
 		CultivationService.register();
+		QiService.register();
 		LinhKhiCommand.register();
 		MenuNetworking.register();
 		ReincarnationService.register();

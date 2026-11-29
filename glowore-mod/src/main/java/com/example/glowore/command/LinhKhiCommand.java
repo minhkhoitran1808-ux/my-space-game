@@ -45,6 +45,25 @@ public final class LinhKhiCommand {
 						.then(Commands.literal("set")
 								.then(Commands.argument("n", IntegerArgumentType.integer(0, LinhKhiConfig.MAX_MILESTONES))
 										.executes(LinhKhiCommand::setMilestoneCount))))
+				.then(Commands.literal("tuluyen")
+						.then(Commands.literal("batdau").executes(c -> {
+							com.example.glowore.cultivation.QiService.start(c.getSource().getPlayerOrException());
+							return 1;
+						}))
+						.then(Commands.literal("dung").executes(c -> {
+							com.example.glowore.cultivation.QiService.stop(c.getSource().getPlayerOrException(),
+									com.example.glowore.cultivation.QiService.StopReason.MANUAL);
+							return 1;
+						}))
+						.then(Commands.literal("thongke").executes(c -> {
+							var player = c.getSource().getPlayerOrException();
+							c.getSource().sendSuccess(() -> com.example.glowore.cultivation.QiService.stats(player), false);
+							return 1;
+						})))
+				.then(Commands.literal("auto-click").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+						.executes(c -> autoClick(c, null))
+						.then(Commands.literal("on").executes(c -> autoClick(c, true)))
+						.then(Commands.literal("off").executes(c -> autoClick(c, false))))
 				.then(Commands.literal("penalty").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
 						.then(Commands.literal("set")
 								.then(Commands.argument("percent", IntegerArgumentType.integer(1, 100))
@@ -113,6 +132,13 @@ public final class LinhKhiCommand {
 		for (int i = 0; i < n; i++) MilestoneService.grant(src.getServer(), all[i]);
 		src.sendSuccess(() -> Component.translatable("glowore.cmd.milestone_set", n, LinhKhiConfig.MAX_MILESTONES), true);
 		return n;
+	}
+
+	private static int autoClick(CommandContext<CommandSourceStack> ctx, Boolean value) throws CommandSyntaxException {
+		boolean on = com.example.glowore.cultivation.QiService.toggleAutoClick(ctx.getSource().getPlayerOrException(), value);
+		ctx.getSource().sendSuccess(() -> Component.translatable("glowore.qi.autoclick",
+				Component.translatable(on ? "options.on" : "options.off")), false);
+		return on ? 1 : 0;
 	}
 
 	private static int setPenalty(CommandContext<CommandSourceStack> ctx, ServerPlayer target) {

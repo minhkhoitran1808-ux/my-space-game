@@ -8,7 +8,6 @@ import com.example.glowore.core.ModAttachments;
 import com.example.glowore.core.PlayerCultivation;
 import com.example.glowore.cultivation.CultivationMath;
 import com.example.glowore.cultivation.CultivationService;
-import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -21,8 +20,6 @@ public final class MenuNetworking {
 	}
 
 	public static void register() {
-		MenuPayloads.registerTypes(PayloadTypeRegistry.serverboundPlay(), PayloadTypeRegistry.clientboundPlay());
-		ReincarnationPayloads.registerTypes(PayloadTypeRegistry.serverboundPlay(), PayloadTypeRegistry.clientboundPlay());
 
 		ServerPlayNetworking.registerGlobalReceiver(MenuPayloads.Request.TYPE,
 				(payload, ctx) -> sendData(ctx.player()));

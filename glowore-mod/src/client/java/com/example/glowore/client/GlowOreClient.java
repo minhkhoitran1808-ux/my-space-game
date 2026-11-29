@@ -2,6 +2,7 @@ package com.example.glowore.client;
 
 import com.example.glowore.GlowOreMod;
 import com.example.glowore.network.MenuPayloads;
+import com.example.glowore.network.QiPayloads;
 import com.example.glowore.network.ReincarnationPayloads;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
@@ -33,13 +34,17 @@ public class GlowOreClient implements ClientModInitializer {
 				(payload, ctx) -> ClientMenuState.update(ctx.client(), payload));
 		ClientPlayNetworking.registerGlobalReceiver(ReincarnationPayloads.PenaltyPrompt.TYPE,
 				(payload, ctx) -> ClientReincarnationState.onPrompt(ctx.client(), payload.options()));
+		ClientPlayNetworking.registerGlobalReceiver(QiPayloads.Spawn.TYPE, (payload, ctx) -> ClientQiState.onSpawn(payload));
+		ClientPlayNetworking.registerGlobalReceiver(QiPayloads.State.TYPE, (payload, ctx) -> ClientQiState.onState(payload.active()));
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+			ClientQiState.clear();
 			ClientMenuState.clear();
 			ClientReincarnationState.clear();
 		});
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			ClientReincarnationState.tick(client);
+			ClientQiState.tick();
 			while (openMenu.consumeClick()) {
 				if (client.player != null && client.gui.screen() == null) {
 					ClientPlayNetworking.send(new MenuPayloads.Request());

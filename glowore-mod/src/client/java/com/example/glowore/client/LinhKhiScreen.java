@@ -55,6 +55,14 @@ public class LinhKhiScreen extends Screen {
 		int left = left();
 		boolean editor = data != null && data.canEdit();
 
+		if (data != null) {
+			boolean active = ClientQiState.active();
+			addRenderableWidget(Button.builder(Component.translatable(active ? "glowore.menu.qi.stop" : "glowore.menu.qi.start"),
+							b -> ClientPlayNetworking.send(active ? new com.example.glowore.network.QiPayloads.Stop()
+									: new com.example.glowore.network.QiPayloads.Start()))
+					.bounds(left + PANEL_W - 110, cultivationY() - 5, 110, 18).build());
+		}
+
 		if (editor) {
 			Milestone[] all = Milestone.values();
 			for (int i = 0; i < all.length; i++) {

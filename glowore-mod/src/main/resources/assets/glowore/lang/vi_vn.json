@@ -56,5 +56,21 @@
 	"glowore.menu.kept.empty": "ô trống",
 	"glowore.cmd.penalty_set": "Đã đặt mức mất tu vi của %1$s: %2$s%%",
 	"glowore.cmd.penalty_invalid": "Chỉ được chọn: %1$s",
-	"key.glowore.mark_kept": "Đánh dấu món đồ giữ khi chết"
+	"key.glowore.mark_kept": "Đánh dấu món đồ giữ khi chết",
+	"glowore.qi.started": "Bắt đầu tu luyện. Bấm vào hạt khí để thu kinh nghiệm.",
+	"glowore.qi.already": "Bạn đang tu luyện rồi.",
+	"glowore.qi.not_active": "Bạn chưa tu luyện.",
+	"glowore.qi.need_milestone": "Cần đạt ít nhất 1 mốc linh khí để tu luyện.",
+	"glowore.qi.cap": "Đã đạt giới hạn của mốc hiện tại",
+	"glowore.qi.stopped.manual": "Đã dừng tu luyện.",
+	"glowore.qi.stopped.damaged": "Bị sát thương — dừng tu luyện.",
+	"glowore.qi.stopped.died": "Đã chết — dừng tu luyện.",
+	"glowore.qi.stopped.dimension": "Đổi chiều không gian — dừng tu luyện.",
+	"glowore.qi.stopped.cap": "Đã đạt giới hạn của mốc hiện tại — dừng tu luyện.",
+	"glowore.qi.stopped.no_milestone": "Không còn mốc linh khí — dừng tu luyện.",
+	"glowore.qi.stopped.disconnect": "Rời game — dừng tu luyện.",
+	"glowore.qi.stats": "Tu luyện %1$s giây: %2$s hạt, bấm %3$s, +%4$s KN (%5$s KN/giây)",
+	"glowore.qi.autoclick": "Tự bấm hạt khí (debug): %1$s",
+	"glowore.menu.qi.start": "Bắt đầu tu luyện",
+	"glowore.menu.qi.stop": "Dừng tu luyện"
 }

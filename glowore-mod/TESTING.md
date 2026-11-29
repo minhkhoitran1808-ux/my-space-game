@@ -4,6 +4,36 @@ Môi trường: `./gradlew runClient` (Minecraft 26.3, Fabric Loader 0.20.1, Fab
 Quái được triệu hồi với `{NoAI:1b}` và trời tối để số đo không bị nhiễu (cháy nắng, bay đi).
 Đọc số bằng `/attribute <sel> minecraft:max_health get` và `/data get entity <sel> Health`.
 
+## Phần 5 — Hạt khí, logic server (2026-11-29, mod 0.1.6)
+
+Dedicated server (`runServer`, peaceful) + 1 client kết nối `localhost`. Số liệu đọc từ log server (`Tu luyện ...`).
+
+### Điều kiện bắt đầu / thoát
+| Tình huống | Kết quả |
+|---|---|
+| n=0, bắt đầu | "Cần đạt ít nhất 1 mốc linh khí để tu luyện." — không bắt đầu |
+| n=1, extraHp=20 (chạm trần 20 tim), bắt đầu | "Đã đạt giới hạn của mốc hiện tại" — không bắt đầu |
+| n=1, extraHp=0, bắt đầu | bắt đầu; 1 hạt/giây (11.5 giây → 11 hạt) |
+| `/damage @s 1` | "Bị sát thương — dừng tu luyện." |
+| dịch chuyển sang Nether | "Đổi chiều không gian — dừng tu luyện." |
+| `/kill @s` | "Đã chết — dừng tu luyện." |
+| `/linhkhi tuluyen dung` (rồi gọi lại lần nữa) | "Đã dừng tu luyện." / "Bạn chưa tu luyện." |
+
+### Đo tốc độ: `/linhkhi auto-click on`, n=1, từ 10 tim (extraHp 0, exp 0)
+Kỳ vọng: 0.8 × 1 + 0.2 × 2 = **1.2 KN/giây**; 20 bước × 108 KN = 2160 KN → **1800 giây (30 phút)**, cho phép lệch 10% (1620–1980 giây).
+
+| Lượt | Cách chạy | Thời gian tới 20 tim (giây game) | Thời gian thực | Hạt sinh / bấm / bỏ qua | KN | KN/giây |
+|---|---|---|---|---|---|---|
+| 1 | `/tick sprint` | 1828.5 (30.5 phút) | 100.0 s | 1828 / 1828 / 0 | 2160 | 1.1813 |
+| 2 | `/tick sprint` | 1794.5 (29.9 phút) | 101.2 s | 1794 / 1794 / 0 | 2160 | 1.2037 |
+| 3 | `/tick sprint` | 1787.5 (29.8 phút) | 96.8 s | 1787 / 1787 / 0 | 2160 | 1.2084 |
+| **TB** | | **1803.5 (30.1 phút, lệch +0.2%)** | | | | **1.198** |
+
+`/tick sprint` chỉ chạy nhanh đồng hồ game; logic tính theo tick nên số đo theo giây game giữ nguyên ý nghĩa.
+
+Unit test `QiMathTest`: bộ tích lũy 1.5 → 1,2,1,2…; tỉ lệ màu n=1 ≈ 80/20 (100 000 lần); giới hạn 20 gói/giây;
+mô phỏng 100% trúng ở n=1 → 20 tim sau 1800 ± 180 giây.
+
 ## Phần 4 — Vạn Kiếp Luân Hồi (2026-11-29, mod 0.1.5)
 
 Thế giới đơn, game tiếng Việt, n = 2 (trần 50 tim), Survival, Hòa bình + ban ngày (để quái không làm nhiễu).

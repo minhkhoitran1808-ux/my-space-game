@@ -101,6 +101,14 @@ public final class LinhKhiConfig {
 		public double lifetimeSeconds = 3.0;
 		/** Kinh nghiệm bị trừ khi bấm trượt (0 = không trừ). */
 		public int missPenaltyExp = 0;
+		/** Hạt sinh ở vị trí ngẫu nhiên trong khối cầu bán kính này quanh người chơi (block). */
+		public double spawnRadius = 2.5;
+		/** Chống spam: số gói "bấm hạt" tối đa mỗi giây mỗi người; vượt quá thì bỏ qua. */
+		public int maxClicksPerSecond = 20;
+		/** Lệnh debug /linhkhi auto-click: bấm mỗi hạt sau bao nhiêu tick kể từ lúc sinh. */
+		public int debugAutoClickDelayTicks = 10;
+		/** Ghi log tốc độ tu luyện (exp/giây trung bình) mỗi bấy nhiêu giây khi đang tu luyện (0 = chỉ lúc dừng). */
+		public int rateLogIntervalSeconds = 60;
 		/** Kinh nghiệm theo màu. Thứ tự màu dùng chung cho bảng tỉ lệ bên dưới. */
 		public Map<String, Integer> expByColor = orderedMap(
 				"white", 1, "green", 2, "blue", 3, "purple", 5, "orange", 8);

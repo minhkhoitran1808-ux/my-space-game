@@ -33,9 +33,8 @@ public final class CultivationMath {
 	}
 
 	/**
-	 * Cộng kinh nghiệm và đột phá liên tục khi đủ. Kinh nghiệm của mỗi bước tính theo đoạn tim hiện tại.
-	 * Khi chạm trần: kinh nghiệm giữ tối đa bằng mức cần cho bước tiếp (thanh đầy, chờ mốc mới).
-	 * Khi đạt 200 tim: kinh nghiệm về 0.
+	 * Cộng kinh nghiệm và đột phá liên tục: while exp >= cost(đoạn tim hiện tại) và extraHp < trần(n):
+	 * exp -= cost; extraHp += 1. Khi chạm trần (hoặc 200 tim): kinh nghiệm giữ nguyên, chờ mốc mới.
 	 */
 	public static Result addExp(PlayerCultivation c, int amount, int milestones, LinhKhiConfig cfg) {
 		int extra = c.extraHp();
@@ -45,19 +44,11 @@ public final class CultivationMath {
 		int steps = 0;
 		while (true) {
 			int need = expForNextStep(extra, cfg);
-			if (need <= 0) {
-				exp = 0;
-				break;
-			}
-			if (extra >= maxExtra) {
-				exp = Math.min(exp, need);
-				break;
-			}
-			if (exp < need) break;
+			if (need <= 0 || extra >= maxExtra || exp < need) break;
 			exp -= need;
 			extra = Math.min(extra + step, maxExtra);
 			steps++;
 		}
-		return new Result(c.withExtraHp(extra).withExp((int) exp), steps);
+		return new Result(c.withExtraHp(extra).withExp((int) Math.min(Integer.MAX_VALUE, exp)), steps);
 	}
 }

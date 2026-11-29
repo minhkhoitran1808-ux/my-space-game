@@ -30,6 +30,19 @@ Bấm **K** trong game để mở menu (đổi phím trong *Options → Controls
 - Người có quyền (op, hoặc thế giới đơn bật *Allow Commands*): nút **Đạt/Bỏ** từng mốc, **Đặt nhanh số mốc 0–4**, **Xóa tu vi**, **+100 / +1000 KN** (test).
   Server kiểm tra quyền cho từng thao tác; menu tự cập nhật khi mốc thay đổi.
 
+## Tu luyện bằng hạt khí (server là nguồn sự thật)
+
+- Bắt đầu: nút trong menu (K), lệnh `/linhkhi tuluyen batdau`, hoặc gói `qi_start`. Cần n ≥ 1 và chưa chạm trần tim của n
+  (chạm trần → "Đã đạt giới hạn của mốc hiện tại").
+- Mỗi 20 tick server sinh `spawnPerSecond × (1 + cơ duyên)` hạt (bộ tích lũy phần lẻ: 1.5 → xen kẽ 1 và 2),
+  vị trí ngẫu nhiên trong khối cầu bán kính `spawnRadius` (2.5) quanh người, màu theo bảng tỉ lệ của n, sống 60 tick.
+  Gói `qi_spawn` chỉ gửi cho đúng người đó. Cơ duyên: `FortuneService.getBonus` (tạm = 0, Phần 7).
+- Client gửi `qi_click(id)`; server kiểm tra hạt thuộc phiên của người đó, chưa hết hạn, chưa bị bấm, tối đa
+  `maxClicksPerSecond` (20) gói/giây. Hợp lệ → +KN theo màu; không hợp lệ → bỏ qua, không phạt.
+- Thoát: bị sát thương, dừng, chết, đổi chiều, rời game, chạm trần. Kinh nghiệm dở giữ nguyên, hạt còn sống bị xóa.
+- Log server: tốc độ KN/giây trung bình mỗi `rateLogIntervalSeconds` (60) và lúc dừng.
+- Giao diện vẽ/bấm hạt: làm ở phần sau (client hiện chỉ lưu danh sách hạt).
+
 ## Vạn Kiếp Luân Hồi
 
 Tên hệ thống nằm trong lang (`glowore.reincarnation.name`), đổi ở `vi_vn.json` / `en_us.json`.
@@ -53,6 +66,8 @@ Cần bật *Allow Commands* khi tạo thế giới (hoặc op).
 | `/linhkhi milestone set <0..4>` | op | đặt nhanh số mốc n (đạt n mốc đầu, thu hồi phần còn lại) |
 | `/linhkhi tuvi dat <extraHp> <exp>` | op | đặt tu vi của bản thân (test lưu dữ liệu) |
 | `/linhkhi tuvi exp <số>` | op | cộng kinh nghiệm (đột phá nếu đủ) |
+| `/linhkhi tuluyen batdau\|dung\|thongke` | mọi người | bắt đầu / dừng tu luyện, xem thống kê phiên |
+| `/linhkhi auto-click [on\|off]` | op | debug: server tự bấm trúng 100% hạt (đi qua đúng đường kiểm tra) |
 | `/linhkhi penalty set <50\|75\|100> [người chơi]` | op | sửa mức mất tu vi (kể cả khi đã khóa) |
 
 Mốc tự động: giết Ender Dragon / Warden, giết 3 Wither trong 10 giây — **phải do người chơi (hoặc thú nuôi của họ) giết**

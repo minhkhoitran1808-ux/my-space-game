@@ -27,7 +27,7 @@ class CultivationMathTest {
 		var r = CultivationMath.addExp(state(0, 0), 10_000, 0, cfg);
 		assertEquals(0, r.state().extraHp());
 		assertEquals(0, r.stepsGained());
-		assertEquals(108, r.state().exp()); // thanh đầy, chờ mốc
+		assertEquals(10_000, r.state().exp()); // chạm trần: kinh nghiệm giữ nguyên
 	}
 
 	@Test
@@ -45,16 +45,16 @@ class CultivationMathTest {
 		var r = CultivationMath.addExp(state(0, 0), 108 * 20 + 500, 1, cfg);
 		assertEquals(20, r.state().extraHp());          // 20 tim
 		assertEquals(20, r.stepsGained());
-		assertEquals(110, r.state().exp());              // giữ đầy cho bước kế (đoạn 20-50 tim = 110)
+		assertEquals(500, r.state().exp());              // phần dư giữ nguyên
 		assertTrue(CultivationMath.atCap(20, 1, cfg));
 	}
 
 	@Test
 	void heldExpBreaksThroughWhenCapRises() {
 		var capped = CultivationMath.addExp(state(20, 0), 10_000, 1, cfg).state();
-		var r = CultivationMath.addExp(capped, 0, 2, cfg);
-		assertEquals(21, r.state().extraHp());
-		assertEquals(0, r.state().exp());
+		var r = CultivationMath.addExp(capped, 0, 2, cfg);   // 10 000 KN chờ sẵn
+		assertEquals(80, r.state().extraHp());               // lên thẳng trần n=2 (50 tim)
+		assertEquals(10_000 - 60 * 110, r.state().exp());
 	}
 
 	@Test
