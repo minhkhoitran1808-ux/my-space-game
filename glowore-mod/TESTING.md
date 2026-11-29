@@ -4,6 +4,21 @@ Môi trường: `./gradlew runClient` (Minecraft 26.3, Fabric Loader 0.20.1, Fab
 Quái được triệu hồi với `{NoAI:1b}` và trời tối để số đo không bị nhiễu (cháy nắng, bay đi).
 Đọc số bằng `/attribute <sel> minecraft:max_health get` và `/data get entity <sel> Health`.
 
+## Menu hologram (2026-11-29, mod 0.1.6)
+
+Dedicated server + client, game tiếng Việt, cửa sổ 854×480 (GUI 427×240).
+
+| Thao tác | Kết quả |
+|---|---|
+| Bấm **K** | logo ⚡ LINH KHÍ, vòng sáng + "MỐC LINH KHÍ: 2/4" (gạch chân xanh lá), khung Nhiệm vụ lên mốc / Chỉ số, nền lưới |
+| Rê chuột vào hàng nhiệm vụ | hàng có khung sáng |
+| Bấm hàng "Hoàn thành raid pháo đài Nether" | 3/4, hàng chuyển xanh lá ✔ |
+| **+1000 KN** (tu vi 20 HP, 30 KN, n=3) | Tim 24.5 / 80, 40 / 110 KN |
+| **BẮT ĐẦU TU LUYỆN** | nút → "DỪNG TU LUYỆN", hiện "◆ Đang tu luyện" |
+| Bấm **[1]** | 1/4, Tim 20 / 20, thanh KN đỏ "chạm trần"; nút đang chọn mờ đi |
+
+Đã sửa sau lần chụp đầu: vòng sáng đè chữ "MỐC"; chat phía sau lộ qua nền.
+
 ## Phần 5 — Hạt khí, logic server (2026-11-29, mod 0.1.6)
 
 Dedicated server (`runServer`, peaceful) + 1 client kết nối `localhost`. Số liệu đọc từ log server (`Tu luyện ...`).
@@ -18,6 +33,7 @@ Dedicated server (`runServer`, peaceful) + 1 client kết nối `localhost`. S�
 | dịch chuyển sang Nether | "Đổi chiều không gian — dừng tu luyện." |
 | `/kill @s` | "Đã chết — dừng tu luyện." |
 | `/linhkhi tuluyen dung` (rồi gọi lại lần nữa) | "Đã dừng tu luyện." / "Bạn chưa tu luyện." |
+| tắt client khi đang tu luyện | log server: "kết thúc (disconnect)"; kinh nghiệm dở (5) giữ nguyên |
 
 ### Đo tốc độ: `/linhkhi auto-click on`, n=1, từ 10 tim (extraHp 0, exp 0)
 Kỳ vọng: 0.8 × 1 + 0.2 × 2 = **1.2 KN/giây**; 20 bước × 108 KN = 2160 KN → **1800 giây (30 phút)**, cho phép lệch 10% (1620–1980 giây).
@@ -27,7 +43,8 @@ Kỳ vọng: 0.8 × 1 + 0.2 × 2 = **1.2 KN/giây**; 20 bước × 108 KN = 2160
 | 1 | `/tick sprint` | 1828.5 (30.5 phút) | 100.0 s | 1828 / 1828 / 0 | 2160 | 1.1813 |
 | 2 | `/tick sprint` | 1794.5 (29.9 phút) | 101.2 s | 1794 / 1794 / 0 | 2160 | 1.2037 |
 | 3 | `/tick sprint` | 1787.5 (29.8 phút) | 96.8 s | 1787 / 1787 / 0 | 2160 | 1.2084 |
-| **TB** | | **1803.5 (30.1 phút, lệch +0.2%)** | | | | **1.198** |
+| 4 | **thời gian thực** (20 TPS) | 1804.5 (30.1 phút) | **1804.5 s (30.1 phút)** | 1804 / 1804 / 0 | 2160 | 1.1970 |
+| **TB** | | **1803.75 (30.1 phút, lệch +0.2%)** | | | | **1.198** |
 
 `/tick sprint` chỉ chạy nhanh đồng hồ game; logic tính theo tick nên số đo theo giây game giữ nguyên ý nghĩa.
 

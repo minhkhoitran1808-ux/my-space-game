@@ -11,7 +11,7 @@ public final class Holo {
 	public static final int LIME = 0xFFC6FF4D;
 	public static final int TEXT = 0xFFE4FBFF;
 	public static final int TEXT_DIM = 0xFF8FB4BA;
-	public static final int BG = 0xE0081419;
+	public static final int BG = 0xF4081419;
 	public static final int PANEL_BG = 0xB00C1E24;
 	public static final int GRID = 0x182FD6DC;
 

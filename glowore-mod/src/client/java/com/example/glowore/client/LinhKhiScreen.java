@@ -134,10 +134,10 @@ public class LinhKhiScreen extends Screen {
 		}
 
 		// Vòng sáng + MỐC LINH KHÍ: n/4
-		int ringX = afterLogo + 12;
+		int ringX = afterLogo + 10;
 		Holo.ring(g, ringX, oy + 12, 11, Holo.alpha(Holo.CYAN, 0.8f), glow);
 		Component label = Component.translatable("glowore.menu.milestone_header");
-		int lx = ringX + 4;
+		int lx = ringX + 16;
 		Holo.glowText(g, font, label, lx, oy + 8, Holo.TEXT, glow);
 		Component count = Component.literal(data.count() + "/" + Milestone.values().length);
 		int cx = lx + font.width(label) + 3;
