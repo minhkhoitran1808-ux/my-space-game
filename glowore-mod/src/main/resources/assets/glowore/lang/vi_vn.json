@@ -18,5 +18,6 @@
 	"glowore.cmd.unknown_milestone": "Không có mốc tên '%1$s' (ender_dragon, wither_trio, fortress_raid, warden)",
 	"glowore.cmd.already_has": "Mốc '%1$s' đã đạt rồi",
 	"glowore.cmd.not_has": "Mốc '%1$s' chưa đạt",
-	"glowore.cmd.cultivation_set": "Đã đặt tu vi: +%1$s HP tu luyện, %2$s kinh nghiệm"
+	"glowore.cmd.cultivation_set": "Đã đặt tu vi: +%1$s HP tu luyện, %2$s kinh nghiệm",
+	"glowore.cmd.milestone_set": "Đã đặt số mốc linh khí: %1$s/%2$s"
 }

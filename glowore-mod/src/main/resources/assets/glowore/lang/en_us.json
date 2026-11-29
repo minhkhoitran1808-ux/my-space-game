@@ -18,5 +18,6 @@
 	"glowore.cmd.unknown_milestone": "No milestone named '%1$s' (ender_dragon, wither_trio, fortress_raid, warden)",
 	"glowore.cmd.already_has": "Milestone '%1$s' is already reached",
 	"glowore.cmd.not_has": "Milestone '%1$s' is not reached",
-	"glowore.cmd.cultivation_set": "Cultivation set: +%1$s HP, %2$s exp"
+	"glowore.cmd.cultivation_set": "Cultivation set: +%1$s HP, %2$s exp",
+	"glowore.cmd.milestone_set": "Spirit milestones set to %1$s/%2$s"
 }

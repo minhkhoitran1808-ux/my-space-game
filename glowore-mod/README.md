@@ -31,12 +31,15 @@ Cần bật *Allow Commands* khi tạo thế giới (hoặc op).
 | `/linhkhi` | mọi người | số mốc n/4, từng mốc ✔/✘, tu vi của bạn |
 | `/linhkhi moc them <moc>` | op | cấp mốc (`ender_dragon`, `wither_trio`, `fortress_raid`, `warden`) |
 | `/linhkhi moc xoa <moc>` | op | thu hồi mốc |
+| `/linhkhi milestone set <0..4>` | op | đặt nhanh số mốc n (đạt n mốc đầu, thu hồi phần còn lại) |
 | `/linhkhi tuvi dat <extraHp> <exp>` | op | đặt tu vi của bản thân (test lưu dữ liệu) |
 
 Mốc tự động: giết Ender Dragon / Warden, giết 3 Wither trong 10 giây — **phải do người chơi (hoặc thú nuôi của họ) giết**
 (`milestones.requirePlayerKill` trong config). Mốc `fortress_raid` hiện chỉ cấp được bằng lệnh (chờ phần Raid).
 
 Dữ liệu: mốc lưu theo thế giới (`saves/<thế giới>/data/glowore/linh_khi.dat`), tu vi lưu theo người chơi (Fabric attachment).
+
+Số liệu test trong game: xem [TESTING.md](TESTING.md).
 
 ## Cấu trúc
 
@@ -47,7 +50,7 @@ src/main/java/com/example/glowore/
   core/             Milestone, LinhKhiWorldData, PlayerCultivation, MilestoneService/Tracker
   command/          /linhkhi
   cultivation/      tu luyện, hạt khí, cơ duyên, luân hồi
-  monster/          quái phụ, boss mốc
+  monster/          MobScaling, MinorScaling (x1.5 từ n>=1), BossScaling (chốt hệ số theo n lúc xuất hiện)
   raid/             raid pháo đài, Đại Ngục Hộ Vệ
   enchant/          phù phép
   network/          gói tin

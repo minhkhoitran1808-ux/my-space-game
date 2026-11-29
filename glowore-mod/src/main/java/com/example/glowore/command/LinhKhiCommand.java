@@ -41,6 +41,10 @@ public final class LinhKhiCommand {
 										.suggests((c, b) -> SharedSuggestionProvider.suggest(
 												Arrays.stream(Milestone.values()).map(Milestone::id), b))
 										.executes(c -> changeMilestone(c, false)))))
+				.then(Commands.literal("milestone").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+						.then(Commands.literal("set")
+								.then(Commands.argument("n", IntegerArgumentType.integer(0, LinhKhiConfig.MAX_MILESTONES))
+										.executes(LinhKhiCommand::setMilestoneCount))))
 				.then(Commands.literal("tuvi").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
 						.then(Commands.literal("dat")
 								.then(Commands.argument("extraHp", IntegerArgumentType.integer(0))
@@ -87,6 +91,17 @@ public final class LinhKhiCommand {
 			return 0;
 		}
 		return 1;
+	}
+
+	/** Đạt đúng n mốc đầu tiên (theo thứ tự), thu hồi phần còn lại. */
+	private static int setMilestoneCount(CommandContext<CommandSourceStack> ctx) {
+		CommandSourceStack src = ctx.getSource();
+		int n = IntegerArgumentType.getInteger(ctx, "n");
+		Milestone[] all = Milestone.values();
+		for (int i = all.length - 1; i >= n; i--) MilestoneService.revoke(src.getServer(), all[i]);
+		for (int i = 0; i < n; i++) MilestoneService.grant(src.getServer(), all[i]);
+		src.sendSuccess(() -> Component.translatable("glowore.cmd.milestone_set", n, LinhKhiConfig.MAX_MILESTONES), true);
+		return n;
 	}
 
 	private static int setCultivation(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
