@@ -1,6 +1,9 @@
 package com.example.glowore;
 
+import com.example.glowore.command.LinhKhiCommand;
 import com.example.glowore.config.LinhKhiConfig;
+import com.example.glowore.core.MilestoneTracker;
+import com.example.glowore.core.ModAttachments;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
@@ -14,6 +17,9 @@ public class GlowOreMod implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		LinhKhiConfig.load();
+		ModAttachments.init();
+		MilestoneTracker.register();
+		LinhKhiCommand.register();
 		LOGGER.info("Linh khí loaded");
 	}
 

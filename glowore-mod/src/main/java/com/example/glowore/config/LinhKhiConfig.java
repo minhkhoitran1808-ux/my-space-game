@@ -56,6 +56,8 @@ public final class LinhKhiConfig {
 		public int witherKillCount = 3;
 		/** ... trong khoảng thời gian này (giây). */
 		public int witherKillWindowSeconds = 10;
+		/** Boss mốc phải do người chơi (hoặc thú nuôi của họ) giết mới tính. */
+		public boolean requirePlayerKill = true;
 	}
 
 	/** Tim và kinh nghiệm tu luyện. */

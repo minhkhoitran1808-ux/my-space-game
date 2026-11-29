@@ -1,5 +1,22 @@
 {
 	"glowore.mod.name": "Linh Khí",
 	"glowore.config.loaded": "Đã tải cấu hình Linh Khí",
-	"glowore.config.error": "Lỗi đọc cấu hình Linh Khí, dùng giá trị mặc định"
+	"glowore.config.error": "Lỗi đọc cấu hình Linh Khí, dùng giá trị mặc định",
+
+	"glowore.milestone.ender_dragon": "Giết Ender Dragon",
+	"glowore.milestone.wither_trio": "Giết 3 Wither trong 10 giây",
+	"glowore.milestone.fortress_raid": "Hoàn thành raid pháo đài Nether",
+	"glowore.milestone.warden": "Giết Warden",
+	"glowore.milestone.reached": "✦ Linh khí thức tỉnh! Đạt mốc: %1$s (%2$s/%3$s)",
+	"glowore.milestone.revoked": "Mốc linh khí bị thu hồi: %1$s (%2$s/%3$s)",
+
+	"glowore.cmd.status.header": "Linh khí: đã đạt %1$s/%2$s mốc",
+	"glowore.cmd.status.milestone.yes": " ✔ %1$s",
+	"glowore.cmd.status.milestone.no": " ✘ %1$s",
+	"glowore.cmd.status.cultivation": "Tu vi của bạn: +%1$s HP tu luyện, %2$s kinh nghiệm dở, mức mất tu vi khi chết: %3$s",
+	"glowore.cmd.status.loss.unset": "chưa chọn",
+	"glowore.cmd.unknown_milestone": "Không có mốc tên '%1$s' (ender_dragon, wither_trio, fortress_raid, warden)",
+	"glowore.cmd.already_has": "Mốc '%1$s' đã đạt rồi",
+	"glowore.cmd.not_has": "Mốc '%1$s' chưa đạt",
+	"glowore.cmd.cultivation_set": "Đã đặt tu vi: +%1$s HP tu luyện, %2$s kinh nghiệm"
 }

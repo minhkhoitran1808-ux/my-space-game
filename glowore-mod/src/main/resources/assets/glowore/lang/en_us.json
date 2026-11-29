@@ -1,5 +1,22 @@
 {
 	"glowore.mod.name": "Linh Khi",
 	"glowore.config.loaded": "Linh Khi config loaded",
-	"glowore.config.error": "Failed to read Linh Khi config, using defaults"
+	"glowore.config.error": "Failed to read Linh Khi config, using defaults",
+
+	"glowore.milestone.ender_dragon": "Slay the Ender Dragon",
+	"glowore.milestone.wither_trio": "Slay 3 Withers within 10 seconds",
+	"glowore.milestone.fortress_raid": "Complete a Nether fortress raid",
+	"glowore.milestone.warden": "Slay the Warden",
+	"glowore.milestone.reached": "✦ Spirit energy awakens! Milestone reached: %1$s (%2$s/%3$s)",
+	"glowore.milestone.revoked": "Spirit milestone revoked: %1$s (%2$s/%3$s)",
+
+	"glowore.cmd.status.header": "Spirit energy: %1$s/%2$s milestones reached",
+	"glowore.cmd.status.milestone.yes": " ✔ %1$s",
+	"glowore.cmd.status.milestone.no": " ✘ %1$s",
+	"glowore.cmd.status.cultivation": "Your cultivation: +%1$s cultivated HP, %2$s partial exp, death loss: %3$s",
+	"glowore.cmd.status.loss.unset": "not chosen",
+	"glowore.cmd.unknown_milestone": "No milestone named '%1$s' (ender_dragon, wither_trio, fortress_raid, warden)",
+	"glowore.cmd.already_has": "Milestone '%1$s' is already reached",
+	"glowore.cmd.not_has": "Milestone '%1$s' is not reached",
+	"glowore.cmd.cultivation_set": "Cultivation set: +%1$s HP, %2$s exp"
 }

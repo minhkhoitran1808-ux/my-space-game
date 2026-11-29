@@ -22,13 +22,30 @@ Mod Fabric cho **Minecraft 26.3**. Thiết kế đầy đủ: xem [CONTEXT.md](C
 
 Lần chạy đầu sẽ tự tạo `run/config/glowore.json` với mọi hằng số gameplay.
 
+## Lệnh test trong game
+
+Cần bật *Allow Commands* khi tạo thế giới (hoặc op).
+
+| Lệnh | Quyền | Tác dụng |
+|---|---|---|
+| `/linhkhi` | mọi người | số mốc n/4, từng mốc ✔/✘, tu vi của bạn |
+| `/linhkhi moc them <moc>` | op | cấp mốc (`ender_dragon`, `wither_trio`, `fortress_raid`, `warden`) |
+| `/linhkhi moc xoa <moc>` | op | thu hồi mốc |
+| `/linhkhi tuvi dat <extraHp> <exp>` | op | đặt tu vi của bản thân (test lưu dữ liệu) |
+
+Mốc tự động: giết Ender Dragon / Warden, giết 3 Wither trong 10 giây — **phải do người chơi (hoặc thú nuôi của họ) giết**
+(`milestones.requirePlayerKill` trong config). Mốc `fortress_raid` hiện chỉ cấp được bằng lệnh (chờ phần Raid).
+
+Dữ liệu: mốc lưu theo thế giới (`saves/<thế giới>/data/glowore/linh_khi.dat`), tu vi lưu theo người chơi (Fabric attachment).
+
 ## Cấu trúc
 
 ```
 src/main/java/com/example/glowore/
   GlowOreMod.java   entrypoint chung (ModInitializer)
   config/           LinhKhiConfig — đọc/ghi config/glowore.json
-  core/             trạng thái, dữ liệu lưu trữ
+  core/             Milestone, LinhKhiWorldData, PlayerCultivation, MilestoneService/Tracker
+  command/          /linhkhi
   cultivation/      tu luyện, hạt khí, cơ duyên, luân hồi
   monster/          quái phụ, boss mốc
   raid/             raid pháo đài, Đại Ngục Hộ Vệ
