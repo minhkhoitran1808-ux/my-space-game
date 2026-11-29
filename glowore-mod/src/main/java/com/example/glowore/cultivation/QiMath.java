@@ -102,6 +102,29 @@ public final class QiMath {
 		return new double[] {x * r, y * r, z * r};
 	}
 
+	/**
+	 * Tia (gốc o, hướng d — không cần chuẩn hóa) cắt quả cầu (tâm c, bán kính r): trả về khoảng cách dọc tia tới điểm
+	 * chạm đầu tiên (đơn vị block, &gt;= 0), hoặc -1 nếu không cắt / quá {@code maxDistance}.
+	 * Nếu gốc nằm trong quả cầu, trả về 0.
+	 */
+	public static double raySphere(double ox, double oy, double oz, double dx, double dy, double dz,
+			double cx, double cy, double cz, double r, double maxDistance) {
+		double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+		if (len == 0) return -1;
+		dx /= len;
+		dy /= len;
+		dz /= len;
+		double lx = cx - ox, ly = cy - oy, lz = cz - oz;
+		double c = lx * lx + ly * ly + lz * lz - r * r;
+		if (c <= 0) return 0; // gốc nằm trong quả cầu
+		double b = lx * dx + ly * dy + lz * dz; // hình chiếu tâm lên tia
+		if (b < 0) return -1; // quả cầu ở phía sau
+		double disc = b * b - c;
+		if (disc < 0) return -1;
+		double t = b - Math.sqrt(disc);
+		return t <= maxDistance ? t : -1;
+	}
+
 	/** Giới hạn số sự kiện mỗi giây (cửa sổ theo giây tick). */
 	public static final class RateLimiter {
 		private final int maxPerSecond;

@@ -72,6 +72,8 @@ public class GlowOreClient implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			ClientReincarnationState.tick(client);
 			CultivationClientState.tick();
+			QiClickHandler.tick();
+			QiClickHandler.debugAutoAim(client);
 			ClientQiEffects.tickAura();
 			while (openMenu.consumeClick()) {
 				if (client.player != null && client.gui.screen() == null) {
@@ -90,6 +92,8 @@ public class GlowOreClient implements ClientModInitializer {
 				}
 			}
 		});
+
+		QiClickHandler.register();
 
 		GlowOreMod.LOGGER.info("Linh khí loaded (client)");
 	}

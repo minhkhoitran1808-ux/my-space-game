@@ -241,6 +241,9 @@ public final class QiService {
 		}
 		LinhKhiConfig cfg = LinhKhiConfig.get();
 		int exp = QiMath.expOf(p.color(), cfg);
+		if (cfg.qiParticles.debugLogClicks) {
+			GlowOreMod.LOGGER.info("Bấm hạt: {} hạt #{} màu {} → +{} KN", player.getScoreboardName(), particleId, p.color(), exp);
+		}
 		s.clicked++;
 		s.expGained += exp;
 		CultivationService.addExp(player, exp);

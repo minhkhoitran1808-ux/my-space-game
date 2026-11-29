@@ -45,11 +45,23 @@ Mọi tên dưới đây đã tra bằng `javap` trên jar thật trong gradle c
 | Sprite trong atlas particle | `Minecraft.getAtlasManager().getAtlasOrThrow(net.minecraft.data.AtlasIds.PARTICLES).getSprite(Identifier.withDefaultNamespace("glow"))` — **phải** dùng `AtlasIds.PARTICLES`; truyền `TextureAtlas.LOCATION_PARTICLES` (đường dẫn ảnh) sẽ ném `IllegalArgumentException: Invalid atlas id` |
 | Ngẫu nhiên / âm thanh | `ClientLevel#getRandom()` (field `random` là protected); `ClientLevel#playLocalSound(x, y, z, SoundEvent, SoundSource, volume, pitch, distanceDelay)` |
 
-## Input chuột (cho 6C — chưa dùng ở 6A)
+## Input chuột (6C)
 | Việc | API |
 |---|---|
 | Chặn đánh/đào phía client | `net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback.EVENT` — `boolean onClientPlayerPreAttack(Minecraft, LocalPlayer, int clicks)`; trả `true` = hủy đòn đánh/đào (module `fabric-events-interaction-v0`) |
+| Phạm vi chặn | Fabric gọi callback trong `Minecraft.handleKeybinds` (`MinecraftMixin`), rồi hủy ở HEAD của **cả** `Minecraft.startAttack` (một lần bấm) **và** `continueAttack` (giữ chuột để đào). `clicks` = số lần bấm trong tick (0 khi chỉ đang giữ) |
+| Tia nhìn | `Entity#getEyePosition(float partialTick)`, `Entity#getViewVector(float)` → `Vec3`; xoay: `setYRot/setXRot(float)` |
 | Phía server (dự phòng) | `AttackBlockCallback`, `AttackEntityCallback`, `UseItemCallback` (cùng module) |
+
+## Khóa di chuyển khi tu luyện (6C)
+- Không có sự kiện Fabric cho input di chuyển → dùng **mixin client** `KeyboardInputMixin` (`glowore.client.mixins.json`, khai báo
+  trong `fabric.mod.json` với `"environment": "client"`).
+- Đích: `net.minecraft.client.player.KeyboardInput#tick()` tại `TAIL` (sau khi đọc phím). Khi đang tu luyện:
+  `this.keyPresses = net.minecraft.world.entity.player.Input.EMPTY` (đi/nhảy/ngồi/chạy = false) và
+  `this.moveVector = net.minecraft.world.phys.Vec2.ZERO`.
+- `keyPresses` là field `public` của `ClientInput`, `moveVector` là `protected` → lớp mixin `extends ClientInput` để gán.
+- Chuột (xoay góc nhìn) không đi qua `KeyboardInput` nên vẫn nhìn quanh được. Dừng tu luyện → tick sau đọc phím bình thường.
+- Đã kiểm chứng trong game: giữ W 2 giây khi tu luyện → vị trí không đổi; sau khi dừng → đi được.
 
 ## Mạng phía client
 | Việc | API |

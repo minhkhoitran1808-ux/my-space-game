@@ -43,7 +43,10 @@ Bấm **K** trong game để mở menu (đổi phím trong *Options → Controls
 - Log server: tốc độ KN/giây trung bình mỗi `rateLogIntervalSeconds` (60) và lúc dừng.
 - HUD (6A): "Nhấn G để tu luyện" khi n ≥ 1; khi tu luyện hiện tim / trần, cơ duyên %, thanh KN tới +½ tim; lý do dừng 3 giây.
 - Vẽ hạt (6B): quả cầu sáng theo màu (lõi + quầng, hạt cam lấp lánh), lơ lửng, mờ dần 0.5 giây cuối, tối đa 30 hạt.
-- Bấm hạt / làm mờ: 6C–6D (xem PLAN_PHAN6.md). Tên API client: API_NOTES.md.
+- Bấm hạt (6C): nhìn vào hạt bằng tâm màn hình + chuột trái (tia 6 block, quả cầu 0.4). Khi tu luyện: không đánh/đào,
+  không di chuyển được (vẫn nhìn quanh). Debug: biến môi trường `GLOWORE_DEBUG_AUTOAIM=1` cho client tự ngắm;
+  config `qiParticles.debugLogClicks` để server ghi từng lần bấm.
+- Làm mờ: 6D (xem PLAN_PHAN6.md). Tên API client: API_NOTES.md.
 
 ## Vạn Kiếp Luân Hồi
 

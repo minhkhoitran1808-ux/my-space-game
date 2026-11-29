@@ -60,6 +60,21 @@ class QiMathTest {
 	}
 
 	@Test
+	void raySphereHitsAndMisses() {
+		// Nhìn thẳng theo +Z, hạt ở (0, 0, 3), r = 0.4 → chạm ở khoảng 2.6
+		assertEquals(2.6, QiMath.raySphere(0, 0, 0, 0, 0, 1, 0, 0, 3, 0.4, 6), 1e-9);
+		// Lệch 0.39 vẫn trúng, lệch 0.41 thì trượt
+		assertTrue(QiMath.raySphere(0, 0, 0, 0, 0, 1, 0.39, 0, 3, 0.4, 6) > 0);
+		assertEquals(-1, QiMath.raySphere(0, 0, 0, 0, 0, 1, 0.41, 0, 3, 0.4, 6));
+		// Ở phía sau → trượt; xa hơn tầm 6 → trượt
+		assertEquals(-1, QiMath.raySphere(0, 0, 0, 0, 0, 1, 0, 0, -3, 0.4, 6));
+		assertEquals(-1, QiMath.raySphere(0, 0, 0, 0, 0, 1, 0, 0, 7, 0.4, 6));
+		// Hướng không chuẩn hóa vẫn đúng; gốc trong quả cầu → 0
+		assertEquals(2.6, QiMath.raySphere(0, 0, 0, 0, 0, 5, 0, 0, 3, 0.4, 6), 1e-9);
+		assertEquals(0, QiMath.raySphere(0, 0, 0, 0, 0, 1, 0.1, 0, 0, 0.4, 6));
+	}
+
+	@Test
 	void rateLimiterAllows20PerSecond() {
 		QiMath.RateLimiter limiter = new QiMath.RateLimiter(20);
 		int allowed = 0;

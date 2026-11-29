@@ -4,6 +4,38 @@ Môi trường: `./gradlew runClient` (Minecraft 26.3, Fabric Loader 0.20.1, Fab
 Quái được triệu hồi với `{NoAI:1b}` và trời tối để số đo không bị nhiễu (cháy nắng, bay đi).
 Đọc số bằng `/attribute <sel> minecraft:max_health get` và `/data get entity <sel> Health`.
 
+## Phần 6C — bấm hạt bằng tâm ngắm + chuột trái (2026-11-29, mod 0.2.0)
+
+Dedicated server + client. Tia từ mắt dài 6 block, quả cầu va chạm bán kính 0.4, tối đa 10 lần bấm/giây phía client.
+
+### Màu → kinh nghiệm (server bật `debugLogClicks`, client chạy với `GLOWORE_DEBUG_AUTOAIM=1`)
+Chế độ tự ngắm chỉ đặt góc nhìn rồi gọi đúng `QiClickHandler.clickFromCrosshair` như chuột thật; cứ 4 lần thì 1 lần nhắm lên trời.
+n = 4, 45 giây.
+
+| Màu | KN mỗi lần (log server) | Số lần |
+|---|---|---|
+| trắng | 1 | 11 |
+| xanh lá | 2 | 13 |
+| xanh dương | 3 | 14 |
+| tím | 5 | 3 |
+| cam | 8 | 3 |
+
+- 44/44 lần nhắm vào hạt: trúng; 28/28 lần nhắm lên trời: trượt (không gửi gói nào).
+- Server: 44 hạt sinh, bấm 44, bỏ qua 0, **+118 KN** = tổng theo màu (11 + 26 + 42 + 15 + 24); tu vi 0 → 1 HP, dư 10 KN (118 = 108 + 10).
+
+### Chuột / phím thật (xdotool, tắt tự ngắm), n = 1, survival
+| Thao tác | Kết quả |
+|---|---|
+| Đang tu luyện, nhìn xuống, **giữ chuột trái 4 giây** vào khối kính dưới chân | kính **còn nguyên** (không đào) |
+| Đang tu luyện, **giữ W 2 giây** | vị trí không đổi (4.5, 114.0, 5.5) — khóa di chuyển |
+| Đang tu luyện, nhìn lên trời, bấm chuột trái 6 lần | bấm hợp lệ: 0, **+0 KN** |
+| Nhấn G dừng, giữ W 1.5 giây | đi được (z 5.5 → 12.9) |
+| Đã dừng, giữ chuột trái vào kính | kính **vỡ** (console: ô (4,113,5) = air, ô bên cạnh vẫn là kính) → đào lại bình thường |
+| Log client | không có exception |
+
+Unit test: `QiMathTest.raySphereHitsAndMisses` (trúng / lệch 0.39 vẫn trúng / lệch 0.41 trượt / phía sau / quá 6 block).
+Chưa thử trong game: đánh thực thể khi tu luyện (cùng đường `startAttack` đã chặn), đếm trực tiếp giới hạn 10 lần/giây.
+
 ## Phần 6B — vẽ hạt khí (2026-11-29, mod 0.1.9)
 
 Cách vẽ: mỗi hạt khí = 1 `QiOrbParticle` (lõi, ảnh `flash`) + 1 quầng mờ (ảnh `flash`, to hơn, trong suốt hơn), hạt cam thêm

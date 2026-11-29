@@ -105,6 +105,14 @@ public final class LinhKhiConfig {
 		public double spawnRadius = 2.5;
 		/** Chống spam: số gói "bấm hạt" tối đa mỗi giây mỗi người; vượt quá thì bỏ qua. */
 		public int maxClicksPerSecond = 20;
+		/** Bấm hạt (client): tia từ mắt dài bấy nhiêu block. */
+		public double clickRange = 6.0;
+		/** Bấm hạt (client): bán kính quả cầu va chạm của mỗi hạt (block). */
+		public double clickRadius = 0.4;
+		/** Bấm hạt (client): tối đa số lần bấm mỗi giây phía client. */
+		public int clientMaxClicksPerSecond = 10;
+		/** Ghi log từng lần bấm hạt hợp lệ ở server (màu, +KN) — để kiểm chứng; mặc định tắt. */
+		public boolean debugLogClicks = false;
 		/** Lệnh debug /linhkhi auto-click: bấm mỗi hạt sau bao nhiêu tick kể từ lúc sinh. */
 		public int debugAutoClickDelayTicks = 10;
 		/** Ghi log tốc độ tu luyện (exp/giây trung bình) mỗi bấy nhiêu giây khi đang tu luyện (0 = chỉ lúc dừng). */

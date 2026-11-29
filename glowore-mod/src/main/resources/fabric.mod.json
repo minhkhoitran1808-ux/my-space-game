@@ -16,7 +16,11 @@
 		]
 	},
 	"mixins": [
-		"glowore.mixins.json"
+		"glowore.mixins.json",
+		{
+			"config": "glowore.client.mixins.json",
+			"environment": "client"
+		}
 	],
 	"depends": {
 		"fabricloader": ">=0.20.1",
