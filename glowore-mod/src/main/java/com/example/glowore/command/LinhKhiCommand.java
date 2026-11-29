@@ -45,6 +45,14 @@ public final class LinhKhiCommand {
 						.then(Commands.literal("set")
 								.then(Commands.argument("n", IntegerArgumentType.integer(0, LinhKhiConfig.MAX_MILESTONES))
 										.executes(LinhKhiCommand::setMilestoneCount))))
+				.then(Commands.literal("penalty").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+						.then(Commands.literal("set")
+								.then(Commands.argument("percent", IntegerArgumentType.integer(1, 100))
+										.suggests((c, b) -> SharedSuggestionProvider.suggest(
+												com.example.glowore.reincarnation.ReincarnationService.options().stream().map(String::valueOf), b))
+										.executes(c -> setPenalty(c, c.getSource().getPlayerOrException()))
+										.then(Commands.argument("player", net.minecraft.commands.arguments.EntityArgument.player())
+												.executes(c -> setPenalty(c, net.minecraft.commands.arguments.EntityArgument.getPlayer(c, "player")))))))
 				.then(Commands.literal("tuvi").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
 						.then(Commands.literal("exp")
 								.then(Commands.argument("amount", IntegerArgumentType.integer(1, 1_000_000))
@@ -105,6 +113,18 @@ public final class LinhKhiCommand {
 		for (int i = 0; i < n; i++) MilestoneService.grant(src.getServer(), all[i]);
 		src.sendSuccess(() -> Component.translatable("glowore.cmd.milestone_set", n, LinhKhiConfig.MAX_MILESTONES), true);
 		return n;
+	}
+
+	private static int setPenalty(CommandContext<CommandSourceStack> ctx, ServerPlayer target) {
+		int percent = IntegerArgumentType.getInteger(ctx, "percent");
+		var options = com.example.glowore.reincarnation.ReincarnationService.options();
+		if (!options.contains(percent)) {
+			ctx.getSource().sendFailure(Component.translatable("glowore.cmd.penalty_invalid", options.toString()));
+			return 0;
+		}
+		com.example.glowore.reincarnation.ReincarnationService.adminSetPenalty(target, percent);
+		ctx.getSource().sendSuccess(() -> Component.translatable("glowore.cmd.penalty_set", target.getDisplayName(), percent), true);
+		return 1;
 	}
 
 	private static int addExp(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {

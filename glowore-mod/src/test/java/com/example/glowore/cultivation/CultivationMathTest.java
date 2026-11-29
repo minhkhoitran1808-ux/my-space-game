@@ -10,7 +10,7 @@ class CultivationMathTest {
 	private final LinhKhiConfig cfg = new LinhKhiConfig();
 
 	private static PlayerCultivation state(int extraHp, int exp) {
-		return new PlayerCultivation(extraHp, exp, 0);
+		return new PlayerCultivation(extraHp, exp, 0, PlayerCultivation.NO_SLOT);
 	}
 
 	@Test

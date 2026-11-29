@@ -31,10 +31,11 @@ public final class MenuPayloads {
 	 * @param capHp         trần máu theo n mốc
 	 * @param expNeed       kinh nghiệm cần cho bước kế tiếp (-1 = đã tối đa)
 	 * @param atCap         đã chạm trần của n hiện tại
+	 * @param keptSlot      ô đồ giữ khi chết (-1 = chưa chọn)
 	 * @param canEdit       người chơi có quyền chỉnh (op / bật cheat)
 	 */
 	public record Data(int milestoneMask, int extraHp, int exp, int lossPercent,
-			int maxHp, int capHp, int expNeed, boolean atCap, boolean canEdit) implements CustomPacketPayload {
+			int maxHp, int capHp, int expNeed, boolean atCap, int keptSlot, boolean canEdit) implements CustomPacketPayload {
 		public static final Type<Data> TYPE = new Type<>(GlowOreMod.id("menu_data"));
 		public static final StreamCodec<ByteBuf, Data> CODEC = new StreamCodec<>() {
 			@Override
@@ -42,7 +43,8 @@ public final class MenuPayloads {
 				return new Data(ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
 						ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
 						ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
-						ByteBufCodecs.INT.decode(buf), ByteBufCodecs.BOOL.decode(buf), ByteBufCodecs.BOOL.decode(buf));
+						ByteBufCodecs.INT.decode(buf), ByteBufCodecs.BOOL.decode(buf), ByteBufCodecs.INT.decode(buf),
+						ByteBufCodecs.BOOL.decode(buf));
 			}
 
 			@Override
@@ -55,6 +57,7 @@ public final class MenuPayloads {
 				ByteBufCodecs.VAR_INT.encode(buf, d.capHp);
 				ByteBufCodecs.INT.encode(buf, d.expNeed);
 				ByteBufCodecs.BOOL.encode(buf, d.atCap);
+				ByteBufCodecs.INT.encode(buf, d.keptSlot);
 				ByteBufCodecs.BOOL.encode(buf, d.canEdit);
 			}
 		};

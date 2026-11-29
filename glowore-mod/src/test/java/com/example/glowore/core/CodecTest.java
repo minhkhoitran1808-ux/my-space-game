@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 class CodecTest {
 	@Test
 	void playerCultivationRoundTrip() {
-		PlayerCultivation original = new PlayerCultivation(37, 55, 75);
+		PlayerCultivation original = new PlayerCultivation(37, 55, 75, 4);
 		var json = PlayerCultivation.CODEC.encodeStart(JsonOps.INSTANCE, original).getOrThrow();
 		assertEquals(original, PlayerCultivation.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow());
 	}

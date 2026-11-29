@@ -7,6 +7,7 @@ import com.example.glowore.core.ModAttachments;
 import com.example.glowore.cultivation.CultivationService;
 import com.example.glowore.monster.MonsterScalingEvents;
 import com.example.glowore.network.MenuNetworking;
+import com.example.glowore.reincarnation.ReincarnationService;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
@@ -26,6 +27,7 @@ public class GlowOreMod implements ModInitializer {
 		CultivationService.register();
 		LinhKhiCommand.register();
 		MenuNetworking.register();
+		ReincarnationService.register();
 		LOGGER.info("Linh khí loaded");
 	}
 

@@ -151,13 +151,24 @@ public class LinhKhiScreen extends Screen {
 		Component loss = data.lossPercent() == 0
 				? Component.translatable("glowore.cmd.status.loss.unset")
 				: Component.literal(data.lossPercent() + "%");
-		g.text(font, Component.translatable("glowore.menu.loss", loss), left, y + 26, WHITE);
+		g.text(font, Component.translatable(data.lossPercent() == 0 ? "glowore.menu.loss" : "glowore.menu.loss_locked", loss),
+				left, y + 26, WHITE);
+		g.text(font, keptLine(data.keptSlot()), left, y + 38, WHITE);
 
 		if (data.canEdit()) {
 			g.text(font, Component.translatable("glowore.menu.quick_set"), left, quickSetY() + 6, WHITE);
 		} else {
 			g.text(font, Component.translatable("glowore.menu.no_permission"), left, quickSetY() + 6, GRAY);
 		}
+	}
+
+	private Component keptLine(int slot) {
+		if (slot < 0 || minecraft.player == null) {
+			return Component.translatable("glowore.menu.kept.none", GlowOreClient.markKeptKey().getTranslatedKeyMessage());
+		}
+		var stack = minecraft.player.getInventory().getItem(slot);
+		Component name = stack.isEmpty() ? Component.translatable("glowore.menu.kept.empty") : stack.getHoverName();
+		return Component.translatable("glowore.menu.kept", name, slot + 1);
 	}
 
 	/** HP → số tim ("18" hoặc "18.5"). */

@@ -4,6 +4,32 @@ Môi trường: `./gradlew runClient` (Minecraft 26.3, Fabric Loader 0.20.1, Fab
 Quái được triệu hồi với `{NoAI:1b}` và trời tối để số đo không bị nhiễu (cháy nắng, bay đi).
 Đọc số bằng `/attribute <sel> minecraft:max_health get` và `/data get entity <sel> Health`.
 
+## Phần 4 — Vạn Kiếp Luân Hồi (2026-11-29, mod 0.1.5)
+
+Thế giới đơn, game tiếng Việt, n = 2 (trần 50 tim), Survival, Hòa bình + ban ngày (để quái không làm nhiễu).
+
+| Bước | Kỳ vọng | Đo được |
+|---|---|---|
+| Vào thế giới khi chưa chọn | hiện màn hình chọn 50/75/100%, Esc không đóng, không đi được | đúng |
+| Bấm "Mất 50% tu vi" | chat: "Vạn Kiếp Luân Hồi: mỗi lần chết mất 50% tu vi (đã khóa)." | đúng; menu hiện "50% (đã khóa)" |
+| `/linhkhi tuvi dat 40 30`, cầm kiếm (Sắc bén V, Không thể phá vỡ III, tên "Kiem Thu") ở ô 1, bấm **G** | "Đã chọn giữ: Kiem Thu"; menu "Giữ khi chết: Kiem Thu (ô 1)"; máu tối đa 60 | đúng / 60.0 |
+| `/kill @s` → Hồi sinh | extraHp 40 → **20**, KN 30 → 15, máu tối đa 40 | +20 HP, 15 KN, 40.0 |
+| | kiếm về lại ô 1, giữ nguyên enchant + tên | `{enchantments: {sharpness: 5, unbreaking: 3}, custom_name: "Kiem Thu"}`, Slot 0 |
+| | đất ×32, phôi sắt ×10 rơi ra đất | có 2 thực thể vật phẩm đúng số lượng |
+| | thông báo | "Đã giữ lại: Kiem Thu", "Mất 10 tim và 15 kinh nghiệm tu vi" |
+| Chết lần 2, không bấm G lại | vẫn giữ theo vị trí ô; 20 → 10 | kiếm giữ lại; "Mất 5 tim và 8 kinh nghiệm tu vi" |
+| Tay trống (ô 5) bấm **G**, chết lần 3 | bỏ chọn; kiếm rơi; 10 → 5 | túi trống; "Mất 2.5 tim và 4 kinh nghiệm tu vi" |
+| Tắt game khi đang ở màn hình chết, vào lại, Hồi sinh | món đồ chờ trả không mất | "Đã giữ lại: Bóng tuyết" (lưu trong dữ liệu người chơi) |
+| Dedicated server (`runServer`) | mod khởi động không crash | "Linh khí loaded", mixin áp dụng; server dừng ở bước EULA (chưa đồng ý EULA nên chưa vào thế giới được) |
+
+### Thứ tự sự kiện trong 26.3 (đã kiểm tra)
+1. `LivingEntity.hurtServer` → Fabric `ALLOW_DEATH` (trước vật tổ — không dùng để lấy đồ).
+2. `ServerPlayer.die` → `dropAllDeathLoot` → `Player.dropEquipment` (mixin HEAD: lấy món đồ giữ lại) → `Inventory.dropAll`.
+3. Cuối `ServerPlayer.die` → Fabric `AFTER_DEATH` (trừ tu vi).
+4. `PlayerList.respawn` → `restoreFrom` → `COPY_FROM` → `AFTER_RESPAWN`.
+   **Lưu ý:** attachment `copyOnDeath` của Fabric được sao chép SAU cả `COPY_FROM` và `AFTER_RESPAWN` (log: tại `AFTER_RESPAWN`
+   người chơi mới vẫn mang giá trị mặc định). Vì vậy mod tự sao chép tu vi và món đồ chờ trả ở `COPY_FROM`.
+
 ## Phần 2 — Trần tim + tu luyện (2026-11-29, mod 0.1.4)
 
 Survival, tu vi bắt đầu từ 0. Kinh nghiệm cộng bằng nút **+1000 KN** trong menu (tạm, trước khi có hạt khí).

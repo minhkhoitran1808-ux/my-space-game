@@ -22,6 +22,7 @@ public final class MenuNetworking {
 
 	public static void register() {
 		MenuPayloads.registerTypes(PayloadTypeRegistry.serverboundPlay(), PayloadTypeRegistry.clientboundPlay());
+		ReincarnationPayloads.registerTypes(PayloadTypeRegistry.serverboundPlay(), PayloadTypeRegistry.clientboundPlay());
 
 		ServerPlayNetworking.registerGlobalReceiver(MenuPayloads.Request.TYPE,
 				(payload, ctx) -> sendData(ctx.player()));
@@ -79,6 +80,6 @@ public final class MenuNetworking {
 		ServerPlayNetworking.send(player, new MenuPayloads.Data(mask, c.extraHp(), c.exp(), c.lossPercent(),
 				cfg.baseHp() + CultivationMath.effectiveBonus(c.extraHp(), n, cfg), cfg.capHp(n),
 				CultivationMath.expForNextStep(c.extraHp(), cfg), CultivationMath.atCap(c.extraHp(), n, cfg),
-				canEdit(player)));
+				c.keptSlot(), canEdit(player)));
 	}
 }

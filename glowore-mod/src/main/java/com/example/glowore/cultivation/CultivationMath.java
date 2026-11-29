@@ -58,6 +58,6 @@ public final class CultivationMath {
 			extra = Math.min(extra + step, maxExtra);
 			steps++;
 		}
-		return new Result(new PlayerCultivation(extra, (int) exp, c.lossPercent()), steps);
+		return new Result(c.withExtraHp(extra).withExp((int) exp), steps);
 	}
 }
