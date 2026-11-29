@@ -88,10 +88,17 @@ public final class QiPayloads {
 		}
 	}
 
-	/** Server → client: trạng thái tu luyện. active=false → client xóa mọi hạt đang hiển thị. */
-	public record State(boolean active) implements CustomPacketPayload {
+	/**
+	 * Server → client: trạng thái tu luyện. active=false → client xóa mọi hạt đang hiển thị.
+	 *
+	 * @param reason khi dừng: khóa lý do (manual, damaged, died, dimension, cap, no_milestone); rỗng khi bắt đầu
+	 */
+	public record State(boolean active, String reason) implements CustomPacketPayload {
 		public static final Type<State> TYPE = new Type<>(GlowOreMod.id("qi_state"));
-		public static final StreamCodec<ByteBuf, State> CODEC = ByteBufCodecs.BOOL.map(State::new, State::active);
+		public static final StreamCodec<ByteBuf, State> CODEC = StreamCodec.composite(
+				ByteBufCodecs.BOOL, State::active,
+				ByteBufCodecs.STRING_UTF8, State::reason,
+				State::new);
 
 		@Override
 		public Type<State> type() {

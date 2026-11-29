@@ -48,6 +48,18 @@ class QiMathTest {
 	}
 
 	@Test
+	void tablesRebuildWhenConfigChanges() {
+		Random random = new Random(3);
+		assertNotNull(QiMath.pickColor(1, cfg, random)); // dựng bảng cho cfg
+		LinhKhiConfig onlyOrange = new LinhKhiConfig();
+		onlyOrange.qiParticles.colorWeightsByMilestones.put("1",
+				new java.util.LinkedHashMap<>(Map.of("orange", 1)));
+		for (int i = 0; i < 100; i++) assertEquals("orange", QiMath.pickColor(1, onlyOrange, random));
+		assertEquals(8.0, QiMath.expectedExpPerParticle(1, onlyOrange), 1e-9);
+		assertEquals(1.2, QiMath.expectedExpPerParticle(1, cfg), 1e-9); // quay lại cfg cũ → bảng cũ
+	}
+
+	@Test
 	void rateLimiterAllows20PerSecond() {
 		QiMath.RateLimiter limiter = new QiMath.RateLimiter(20);
 		int allowed = 0;

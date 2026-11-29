@@ -4,6 +4,22 @@ Môi trường: `./gradlew runClient` (Minecraft 26.3, Fabric Loader 0.20.1, Fab
 Quái được triệu hồi với `{NoAI:1b}` và trời tối để số đo không bị nhiễu (cháy nắng, bay đi).
 Đọc số bằng `/attribute <sel> minecraft:max_health get` và `/data get entity <sel> Health`.
 
+## Hiệu ứng hạt khí phía client + QiMath tối ưu (2026-11-29, mod 0.1.7)
+
+Code do người dùng viết (`QiMath` tính sẵn bảng trọng số, `ClientQiEffects`), đã chỉnh cho 26.3 và giữ hành vi cũ.
+Dedicated server + client, n = 4, góc nhìn thứ ba, bệ kính trên không.
+
+| Thao tác | Kết quả |
+|---|---|
+| Bắt đầu tu luyện | vòng hạt xanh nhạt bốc lên quanh chân + tiếng beacon |
+| Đang tu luyện | hạt cam / tím lơ lửng quanh người (vẽ lại mỗi 4 tick suốt 3 giây sống), tia END_ROD trắng; hào quang xanh quay quanh người |
+| `/damage @s 1` | khói POOF quanh người, hạt biến mất; server gửi lý do `damaged` → tiếng kính vỡ |
+| Log client | không có lỗi |
+| Unit test | 35/35 (thêm: bảng tự dựng lại khi config đổi; n=0 không ra hạt) |
+
+Chưa thử được: hiệu ứng **bấm trúng hạt** (`onParticleClick`) — chưa có thao tác chuột nào gọi `ClientQiState.click(id)`
+(phần bấm hạt làm ở phần sau). `/linhkhi auto-click` bấm phía server nên client không hiện hiệu ứng này.
+
 ## Menu hologram (2026-11-29, mod 0.1.6)
 
 Dedicated server + client, game tiếng Việt, cửa sổ 854×480 (GUI 427×240).

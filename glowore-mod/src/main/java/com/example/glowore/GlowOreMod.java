@@ -23,6 +23,7 @@ public class GlowOreMod implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		LinhKhiConfig.load();
+		com.example.glowore.cultivation.QiMath.rebuildTables(LinhKhiConfig.get());
 		ModPayloads.registerAll();
 		ModAttachments.init();
 		MilestoneTracker.register();

@@ -126,7 +126,7 @@ public final class QiService {
 		}
 		long now = player.level().getServer().getTickCount();
 		SESSIONS.put(player.getUUID(), new Session(now, extra, cfg));
-		send(player, new QiPayloads.State(true));
+		send(player, new QiPayloads.State(true, ""));
 		player.sendSystemMessage(Component.translatable("glowore.qi.started"));
 		GlowOreMod.LOGGER.info("Tu luyện: {} bắt đầu (n={}, extraHp={}, exp={})", player.getScoreboardName(), n, extra,
 				ModAttachments.get(player).exp());
@@ -142,7 +142,7 @@ public final class QiService {
 		}
 		long now = player.level().getServer().getTickCount();
 		if (reason != StopReason.DISCONNECT) {
-			send(player, new QiPayloads.State(false));
+			send(player, new QiPayloads.State(false, reason.key));
 			player.sendSystemMessage(Component.translatable("glowore.qi.stopped." + reason.key));
 			player.sendSystemMessage(statsLine(s, now));
 		}

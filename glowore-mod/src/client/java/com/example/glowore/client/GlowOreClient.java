@@ -35,7 +35,7 @@ public class GlowOreClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(ReincarnationPayloads.PenaltyPrompt.TYPE,
 				(payload, ctx) -> ClientReincarnationState.onPrompt(ctx.client(), payload.options()));
 		ClientPlayNetworking.registerGlobalReceiver(QiPayloads.Spawn.TYPE, (payload, ctx) -> ClientQiState.onSpawn(payload));
-		ClientPlayNetworking.registerGlobalReceiver(QiPayloads.State.TYPE, (payload, ctx) -> ClientQiState.onState(payload.active()));
+		ClientPlayNetworking.registerGlobalReceiver(QiPayloads.State.TYPE, (payload, ctx) -> ClientQiState.onState(payload.active(), payload.reason()));
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
 			ClientQiState.clear();
 			ClientMenuState.clear();
@@ -45,6 +45,7 @@ public class GlowOreClient implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			ClientReincarnationState.tick(client);
 			ClientQiState.tick();
+			ClientQiEffects.tickAura();
 			while (openMenu.consumeClick()) {
 				if (client.player != null && client.gui.screen() == null) {
 					ClientPlayNetworking.send(new MenuPayloads.Request());
