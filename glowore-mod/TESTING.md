@@ -4,6 +4,31 @@ Môi trường: `./gradlew runClient` (Minecraft 26.3, Fabric Loader 0.20.1, Fab
 Quái được triệu hồi với `{NoAI:1b}` và trời tối để số đo không bị nhiễu (cháy nắng, bay đi).
 Đọc số bằng `/attribute <sel> minecraft:max_health get` và `/data get entity <sel> Health`.
 
+## Phần 6B — vẽ hạt khí (2026-11-29, mod 0.1.9)
+
+Cách vẽ: mỗi hạt khí = 1 `QiOrbParticle` (lõi, ảnh `flash`) + 1 quầng mờ (ảnh `flash`, to hơn, trong suốt hơn), hạt cam thêm
+1 ngôi sao `glow` lấp lánh; đưa thẳng vào `ParticleEngine`. Lý do chọn ghi trong comment của `QiOrbParticle`.
+Dedicated server + client, ban đêm, góc nhìn thứ ba, bệ kính trên không.
+
+| Bước | Kết quả |
+|---|---|
+| n = 1, nhấn G | thấy quả cầu sáng **trắng** và **xanh lá** quanh người (lõi sáng + quầng màu) |
+| n = 4, `spawnPerSecond` tạm = 12 (chỉ trong config server test, để có ≈36 hạt sống cùng lúc) | thấy đủ **trắng, xanh lá, xanh dương, tím, cam**; hạt cam to hơn, có sao lấp lánh |
+| FPS (máy test render bằng CPU, 5 mẫu F3) | đang tu luyện ≈30 hạt: 10, 10, 8, 8, 9 (TB 9.0) — đã dừng: 9, 9, 10, 10, 11 (TB 9.8) → chênh ≈8%, trong mức dao động |
+| Nhấn G dừng | mọi quả cầu biến mất ngay |
+| Log client | không có exception |
+
+Đã sửa khi test:
+- **Client bị ngắt kết nối ("Lỗi giao thức mạng")** khi hạt đầu tiên tới: `getAtlasOrThrow(TextureAtlas.LOCATION_PARTICLES)`
+  ném `Invalid atlas id` trong bộ xử lý gói tin. Đúng là `AtlasIds.PARTICLES`. Thêm try/catch: lỗi hiển thị chỉ ghi log một lần,
+  không bao giờ làm rớt kết nối.
+- Ảnh `glow` có hình dấu cộng/ngôi sao, không giống quả cầu → đổi lõi + quầng sang `flash` (chấm tròn mờ dần ra rìa).
+
+Chưa kiểm chứng bằng mắt / tai:
+- Dao động sin và mờ dần 0.5 giây cuối — có trong code (`QiOrbParticle.tick`), ảnh chụp tĩnh không thể hiện được.
+- Âm thanh hạt cam (`AMETHYST_BLOCK_RESONATE`) — máy test không có thiết bị âm thanh.
+- Giới hạn 30 hạt — logic trong `CultivationClientState.onSpawn` (bỏ hạt cũ nhất), chưa đếm trực tiếp trong game.
+
 ## Phần 6A — phím G, trạng thái client, HUD tiến độ (2026-11-29, mod 0.1.8)
 
 Dedicated server + client (game tiếng Việt), n = 1, `/linhkhi auto-click on`. Tiêu chí: auto-click, nhấn G bật/tắt,

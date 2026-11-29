@@ -41,6 +41,8 @@ Mọi tên dưới đây đã tra bằng `javap` trên jar thật trong gradle c
 | Sự kiện vẽ thế giới | `net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents` (thay cho `WorldRenderEvents` cũ): `START_MAIN, AFTER_OPAQUE_TERRAIN, COLLECT_SUBMITS, AFTER_SOLID_FEATURES, AFTER_TRANSLUCENT_FEATURES, BEFORE_TRANSLUCENT_TERRAIN, AFTER_TRANSLUCENT_TERRAIN, BEFORE_BLOCK_OUTLINE, BEFORE_GIZMOS, END_MAIN, ...` |
 | Ngữ cảnh | `LevelRenderContext`: `submitNodeCollector()`, `poseStack()`, `gameRenderer()`, `levelRenderer()`, `levelState()` |
 | Particle vanilla | `ClientLevel#addParticle(ParticleOptions, x, y, z, vx, vy, vz)`; `new DustParticleOptions(int rgb, float scale)` (26.3: màu dạng int, không còn Vector3f); `ParticleTypes.END_ROD/FLAME/WITCH/POOF` |
+| Hạt tự viết | kế thừa `net.minecraft.client.particle.SingleQuadParticle(ClientLevel, x, y, z, TextureAtlasSprite)`; field `quadSize`, `alpha` (qua `setAlpha`), `setColor(r,g,b)`, `lifetime`, `age`, `xo/yo/zo`; override `tick()`, `getLayer()` → `SingleQuadParticle.Layer.TRANSLUCENT`, `getLightCoords(float)` (0xF000F0 = sáng tối đa). Thêm vào: `Minecraft.particleEngine.add(Particle)` (không qua `ClientLevel.addParticle` nên không bị cài đặt "Hạt: Tối thiểu" lọc) |
+| Sprite trong atlas particle | `Minecraft.getAtlasManager().getAtlasOrThrow(net.minecraft.data.AtlasIds.PARTICLES).getSprite(Identifier.withDefaultNamespace("glow"))` — **phải** dùng `AtlasIds.PARTICLES`; truyền `TextureAtlas.LOCATION_PARTICLES` (đường dẫn ảnh) sẽ ném `IllegalArgumentException: Invalid atlas id` |
 | Ngẫu nhiên / âm thanh | `ClientLevel#getRandom()` (field `random` là protected); `ClientLevel#playLocalSound(x, y, z, SoundEvent, SoundSource, volume, pitch, distanceDelay)` |
 
 ## Input chuột (cho 6C — chưa dùng ở 6A)

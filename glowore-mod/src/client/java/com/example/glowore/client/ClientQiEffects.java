@@ -28,7 +28,7 @@ public final class ClientQiEffects {
 	private ClientQiEffects() {
 	}
 
-	private static int colorOf(String color) {
+	static int colorOf(String color) {
 		return COLOR_RGB.getOrDefault(color, COLOR_RGB.get("white"));
 	}
 
@@ -48,33 +48,63 @@ public final class ClientQiEffects {
 		return (r.nextDouble() - 0.5) * amount;
 	}
 
-	// ==================== Hạt sinh ra ====================
-	public static void onParticleSpawn(QiPayloads.Particle p) {
-		ClientLevel level = Minecraft.getInstance().level;
-		if (level == null) return;
-		RandomSource r = level.getRandom();
-		int rgb = colorOf(p.color());
-		float size = sizeOf(p.color());
+	// ==================== Hạt sinh ra (Phần 6B) ====================
 
-		level.addParticle(new DustParticleOptions(rgb, size), p.x(), p.y(), p.z(), 0, 0.01, 0);
-		for (int i = 0; i < 2; i++) {
-			level.addParticle(new DustParticleOptions(rgb, size * 0.6f),
-					p.x() + jitter(r, 0.15), p.y() + jitter(r, 0.15), p.z() + jitter(r, 0.15), 0, 0.008, 0);
-		}
-		if (rare(p.color())) {
-			level.addParticle(ParticleTypes.END_ROD, p.x(), p.y(), p.z(), 0, 0.02, 0);
+	/** Một hạt khí trên màn hình: lõi sáng + quầng mờ (+ sao lấp lánh nếu là hạt cam). Sống suốt đời hạt. */
+	public record Orb(QiOrbParticle core, QiOrbParticle halo, QiOrbParticle star) {
+		public void remove() {
+			core.remove();
+			halo.remove();
+			if (star != null) star.remove();
 		}
 	}
 
-	/** Vẽ duy trì hạt đang sống (gọi mỗi tick; chỉ phát hạt mỗi {@link #SUSTAIN_INTERVAL} tick). */
-	public static void sustain(QiPayloads.Particle p, long clientTick) {
-		if ((clientTick + p.id()) % SUSTAIN_INTERVAL != 0) return;
-		ClientLevel level = Minecraft.getInstance().level;
-		if (level == null) return;
-		level.addParticle(new DustParticleOptions(colorOf(p.color()), sizeOf(p.color())), p.x(), p.y(), p.z(), 0, 0, 0);
-		if (rare(p.color()) && level.getRandom().nextInt(3) == 0) {
-			level.addParticle(ParticleTypes.END_ROD, p.x(), p.y(), p.z(), 0, 0.01, 0);
+	/** Tạo quả cầu sáng cho hạt (đưa thẳng vào ParticleEngine). Hạt cam: sáng hơn, lấp lánh, âm thanh riêng. */
+	public static Orb spawnOrb(QiPayloads.Particle p, int lifetime) {
+		// Lỗi hiển thị không được làm hỏng bộ xử lý gói tin (ném lỗi ở đó = client bị ngắt kết nối).
+		try {
+			return createOrb(p, lifetime);
+		} catch (RuntimeException e) {
+			if (!orbErrorLogged) {
+				orbErrorLogged = true;
+				com.example.glowore.GlowOreMod.LOGGER.error("Không vẽ được hạt khí (chỉ báo một lần)", e);
+			}
+			return null;
 		}
+	}
+
+	private static boolean orbErrorLogged;
+
+	private static Orb createOrb(QiPayloads.Particle p, int lifetime) {
+		Minecraft mc = Minecraft.getInstance();
+		ClientLevel level = mc.level;
+		if (level == null) return null;
+		int rgb = colorOf(p.color());
+		boolean orange = "orange".equals(p.color());
+		float core = switch (p.color()) {
+			case "orange" -> 0.30f;
+			case "purple" -> 0.27f;
+			case "blue" -> 0.24f;
+			default -> 0.22f;
+		};
+		float phase = (p.id() * 37) % 40;
+		QiOrbParticle coreP = new QiOrbParticle(level, p.x(), p.y(), p.z(), "flash", rgb, core, 1.0f, lifetime, phase, orange);
+		QiOrbParticle haloP = new QiOrbParticle(level, p.x(), p.y(), p.z(), "flash", rgb, core * 2.4f,
+				orange ? 0.45f : 0.3f, lifetime, phase, orange);
+		QiOrbParticle starP = orange
+				? new QiOrbParticle(level, p.x(), p.y(), p.z(), "glow", 0xFFF2C0, core * 1.3f, 0.9f, lifetime, phase + 7, true)
+				: null;
+		mc.particleEngine.add(haloP);
+		mc.particleEngine.add(coreP);
+		if (starP != null) mc.particleEngine.add(starP);
+
+		if (rare(p.color())) {
+			level.addParticle(ParticleTypes.END_ROD, p.x(), p.y(), p.z(), 0, 0.02, 0);
+		}
+		if (orange) {
+			level.playLocalSound(p.x(), p.y(), p.z(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 0.8f, 1.5f, false);
+		}
+		return new Orb(coreP, haloP, starP);
 	}
 
 	// ==================== Bấm trúng hạt ====================

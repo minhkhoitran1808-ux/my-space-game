@@ -15,8 +15,15 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
  * và {@code menu_data} (tim hiện tại / trần, exp / cost, cơ duyên %). Reset khi ngắt kết nối và khi đổi chiều.
  */
 public final class CultivationClientState {
-	public record Shown(QiPayloads.Particle particle, long expireClientTick) {
+	/** Hạt đang hiển thị: dữ liệu từ server, hạn (tick client), quả cầu sáng đang vẽ (có thể null nếu chưa có level). */
+	public record Shown(QiPayloads.Particle particle, long expireClientTick, ClientQiEffects.Orb orb) {
+		void removeOrb() {
+			if (orb != null) orb.remove();
+		}
 	}
+
+	/** Tối đa số hạt hiển thị cùng lúc (6B). */
+	public static final int MAX_PARTICLES = 30;
 
 	/** Hiện lý do dừng trên HUD trong bấy nhiêu tick. */
 	private static final int STOP_REASON_TICKS = 60;
@@ -107,7 +114,7 @@ public final class CultivationClientState {
 		boolean wasActive = active;
 		active = isActive;
 		if (!isActive) {
-			PARTICLES.clear();
+			clearParticles();
 			if (wasActive) ClientQiEffects.onStopCultivation(reason);
 			// Hiện lý do kể cả khi client đã tự reset trước (vd đổi chiều: gói tới sau khi đổi thế giới)
 			if (reason != null && !reason.isEmpty()) {
@@ -124,15 +131,23 @@ public final class CultivationClientState {
 	static void onSpawn(QiPayloads.Spawn spawn) {
 		if (!active) return; // gói tới muộn sau khi đã dừng
 		for (QiPayloads.Particle p : spawn.particles()) {
-			PARTICLES.put(p.id(), new Shown(p, clientTick + p.lifetimeTicks()));
-			ClientQiEffects.onParticleSpawn(p);
+			while (PARTICLES.size() >= MAX_PARTICLES) { // bỏ hạt cũ nhất
+				var it = PARTICLES.values().iterator();
+				it.next().removeOrb();
+				it.remove();
+			}
+			ClientQiEffects.Orb orb = ClientQiEffects.spawnOrb(p, p.lifetimeTicks());
+			PARTICLES.put(p.id(), new Shown(p, clientTick + p.lifetimeTicks(), orb));
 		}
 	}
 
 	static void tick() {
 		clientTick++;
-		PARTICLES.values().removeIf(s -> clientTick > s.expireClientTick());
-		for (Shown s : PARTICLES.values()) ClientQiEffects.sustain(s.particle(), clientTick);
+		PARTICLES.values().removeIf(s -> {
+			if (clientTick <= s.expireClientTick()) return false;
+			s.removeOrb();
+			return true;
+		});
 	}
 
 	// ------------------------------------------------------------------ hành động
@@ -146,6 +161,7 @@ public final class CultivationClientState {
 	public static void click(int id) {
 		Shown shown = PARTICLES.remove(id);
 		if (shown == null) return;
+		shown.removeOrb();
 		ClientPlayNetworking.send(new QiPayloads.Click(id));
 		QiPayloads.Particle p = shown.particle();
 		ClientQiEffects.onParticleClick(p.color(), p.x(), p.y(), p.z());
@@ -159,6 +175,11 @@ public final class CultivationClientState {
 	 */
 	static void resetForLevelChange() {
 		active = false;
+		clearParticles();
+	}
+
+	private static void clearParticles() {
+		for (Shown s : PARTICLES.values()) s.removeOrb();
 		PARTICLES.clear();
 	}
 
