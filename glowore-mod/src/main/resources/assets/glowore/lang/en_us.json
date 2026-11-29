@@ -28,7 +28,15 @@
 	"glowore.menu.cultivation": "Cultivation: +%1$s HP (+%2$s hearts), %3$s partial exp",
 	"glowore.menu.loss": "Cultivation lost on death: %1$s",
 	"glowore.menu.quick_set": "Quick set milestones:",
-	"glowore.menu.reset_cultivation": "Reset cultivation",
+	"glowore.menu.reset_cultivation": "Reset",
 	"glowore.menu.no_permission": "Requires op (or cheats) to edit.",
-	"glowore.menu.close": "Close"
+	"glowore.menu.close": "Close",
+	"glowore.menu.hearts": "Hearts: %1$s / %2$s (cap by milestones)",
+	"glowore.menu.exp": "%1$s / %2$s exp → +½ heart",
+	"glowore.menu.exp_capped": "%1$s / %2$s exp · capped",
+	"glowore.menu.exp_max": "Maximum reached",
+	"glowore.menu.add_exp": "+%1$s exp",
+	"glowore.cultivation.step": "Cultivation up! Hearts: %1$s / %2$s",
+	"glowore.cultivation.capped": "Capped at %1$s hearts. Reach more spirit milestones to break through.",
+	"glowore.cmd.exp_added": "Added %1$s exp (+%2$s cultivation steps)"
 }

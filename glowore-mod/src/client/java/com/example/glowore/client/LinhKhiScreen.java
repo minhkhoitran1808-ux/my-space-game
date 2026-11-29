@@ -15,8 +15,14 @@ public class LinhKhiScreen extends Screen {
 	private static final int GOLD = 0xFFFFD36B;
 	private static final int GREEN = 0xFF7CFC8A;
 	private static final int GRAY = 0xFFA0A0A0;
+	private static final int RED = 0xFFFF6B6B;
+	private static final int BAR_BG = 0xFF303030;
+	private static final int BAR_FG = 0xFF4FC3F7;
 	private static final int PANEL_W = 300;
-	private static final int ROW_H = 22;
+	private static final int ROW_H = 20;
+	private static final int MILESTONE_Y = 30;
+	/** Kinh nghiệm cộng nhanh khi bấm nút (chỉ để test trước khi có hạt khí). */
+	private static final int[] EXP_BUTTONS = {100, 1000};
 
 	public LinhKhiScreen() {
 		super(Component.translatable("glowore.menu.title"));
@@ -27,46 +33,58 @@ public class LinhKhiScreen extends Screen {
 	}
 
 	private int top() {
-		return Math.max(8, (height - 216) / 2);
+		return Math.max(6, (height - 232) / 2);
 	}
 
-	/** Hàng nút cuối (Xóa tu vi / Đóng). */
+	/** Dòng đầu phần tu vi (sau danh sách mốc). */
+	private int cultivationY() {
+		return top() + MILESTONE_Y + Milestone.values().length * ROW_H + 4;
+	}
+
+	private int quickSetY() {
+		return cultivationY() + 52;
+	}
+
 	private int bottomY() {
-		return top() + 34 + Milestone.values().length * ROW_H + 66;
+		return quickSetY() + 26;
 	}
 
 	@Override
 	protected void init() {
 		MenuPayloads.Data data = ClientMenuState.data();
 		int left = left();
-		int top = top();
+		boolean editor = data != null && data.canEdit();
 
-		if (data != null && data.canEdit()) {
+		if (editor) {
 			Milestone[] all = Milestone.values();
 			for (int i = 0; i < all.length; i++) {
 				int index = i;
-				boolean has = data.has(i);
 				addRenderableWidget(Button.builder(
-								Component.translatable(has ? "glowore.menu.revoke" : "glowore.menu.grant"),
+								Component.translatable(data.has(i) ? "glowore.menu.revoke" : "glowore.menu.grant"),
 								b -> send(Action.TOGGLE_MILESTONE, index))
-						.bounds(left + PANEL_W - 60, top + 34 + i * ROW_H, 60, 20).build());
+						.bounds(left + PANEL_W - 56, top() + MILESTONE_Y + i * ROW_H - 4, 56, 18).build());
 			}
-			int quickY = top + 34 + all.length * ROW_H + 40;
 			for (int n = 0; n <= all.length; n++) {
 				int value = n;
 				Button button = Button.builder(Component.literal(String.valueOf(n)), b -> send(Action.SET_COUNT, value))
-						.bounds(left + 130 + n * 34, quickY, 30, 20).build();
+						.bounds(left + 130 + n * 34, quickSetY(), 30, 20).build();
 				button.active = n != data.count();
 				addRenderableWidget(button);
 			}
 			addRenderableWidget(Button.builder(Component.translatable("glowore.menu.reset_cultivation"),
 							b -> send(Action.RESET_CULTIVATION, 0))
-					.bounds(left, bottomY(), 140, 20).build());
+					.bounds(left, bottomY(), 92, 20).build());
+			int x = left + 96;
+			for (int amount : EXP_BUTTONS) {
+				addRenderableWidget(Button.builder(Component.translatable("glowore.menu.add_exp", amount),
+								b -> send(Action.ADD_EXP, amount))
+						.bounds(x, bottomY(), 58, 20).build());
+				x += 62;
+			}
 		}
 
-		boolean editor = data != null && data.canEdit();
 		addRenderableWidget(Button.builder(Component.translatable("glowore.menu.close"), b -> onClose())
-				.bounds(editor ? left + PANEL_W - 100 : width / 2 - 50, bottomY(), 100, 20).build());
+				.bounds(editor ? left + PANEL_W - 76 : width / 2 - 50, bottomY(), editor ? 76 : 100, 20).build());
 	}
 
 	private static void send(Action action, int value) {
@@ -86,9 +104,9 @@ public class LinhKhiScreen extends Screen {
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+		super.extractRenderState(g, mouseX, mouseY, delta);
 		int left = left();
 		int top = top();
-		super.extractRenderState(g, mouseX, mouseY, delta);
 		g.centeredText(font, title, width / 2, top, GOLD);
 
 		MenuPayloads.Data data = ClientMenuState.data();
@@ -98,31 +116,52 @@ public class LinhKhiScreen extends Screen {
 		}
 
 		g.text(font, Component.translatable("glowore.menu.milestones", data.count(), Milestone.values().length),
-				left, top + 18, WHITE);
+				left, top + 14, WHITE);
 		Milestone[] all = Milestone.values();
 		for (int i = 0; i < all.length; i++) {
 			boolean has = data.has(i);
 			Component line = Component.literal(has ? "✔ " : "✘ ")
 					.append(Component.translatable(all[i].translationKey()));
-			g.text(font, line, left + 6, top + 40 + i * ROW_H, has ? GREEN : GRAY);
+			g.text(font, line, left + 6, top + MILESTONE_Y + i * ROW_H, has ? GREEN : GRAY);
 		}
 
-		int y = top + 34 + all.length * ROW_H + 4;
-		g.text(font, Component.translatable("glowore.menu.cultivation", data.extraHp(),
-				formatHearts(data.extraHp()), data.exp()), left, y, WHITE);
+		int y = cultivationY();
+		g.text(font, Component.translatable("glowore.menu.hearts", hearts(data.maxHp()), hearts(data.capHp())),
+				left, y, WHITE);
+
+		// Thanh kinh nghiệm
+		int barY = y + 12;
+		int barW = 150;
+		g.fill(left, barY, left + barW, barY + 8, BAR_BG);
+		Component expText;
+		int color = WHITE;
+		if (data.expNeed() <= 0) {
+			g.fill(left, barY, left + barW, barY + 8, GOLD);
+			expText = Component.translatable("glowore.menu.exp_max");
+			color = GOLD;
+		} else {
+			int filled = (int) Math.min(barW, (long) barW * data.exp() / data.expNeed());
+			g.fill(left, barY, left + filled, barY + 8, BAR_FG);
+			expText = Component.translatable(data.atCap() ? "glowore.menu.exp_capped" : "glowore.menu.exp",
+					data.exp(), data.expNeed());
+			if (data.atCap()) color = RED;
+		}
+		g.text(font, expText, left + barW + 6, barY, color);
+
 		Component loss = data.lossPercent() == 0
 				? Component.translatable("glowore.cmd.status.loss.unset")
 				: Component.literal(data.lossPercent() + "%");
-		g.text(font, Component.translatable("glowore.menu.loss", loss), left, y + 12, WHITE);
+		g.text(font, Component.translatable("glowore.menu.loss", loss), left, y + 26, WHITE);
 
 		if (data.canEdit()) {
-			g.text(font, Component.translatable("glowore.menu.quick_set"), left, y + 42, WHITE);
+			g.text(font, Component.translatable("glowore.menu.quick_set"), left, quickSetY() + 6, WHITE);
 		} else {
-			g.text(font, Component.translatable("glowore.menu.no_permission"), left, y + 36, GRAY);
+			g.text(font, Component.translatable("glowore.menu.no_permission"), left, quickSetY() + 6, GRAY);
 		}
 	}
 
-	private static String formatHearts(int hp) {
+	/** HP → số tim ("18" hoặc "18.5"). */
+	private static String hearts(int hp) {
 		return hp % 2 == 0 ? String.valueOf(hp / 2) : (hp / 2) + ".5";
 	}
 

@@ -27,16 +27,22 @@ public final class MenuPayloads {
 	 * Server → client: trạng thái hiện tại.
 	 *
 	 * @param milestoneMask bit i = mốc thứ i (theo thứ tự enum Milestone) đã đạt
+	 * @param maxHp         máu tối đa hiện tại từ tu vi (gốc + phần cộng đang có hiệu lực)
+	 * @param capHp         trần máu theo n mốc
+	 * @param expNeed       kinh nghiệm cần cho bước kế tiếp (-1 = đã tối đa)
+	 * @param atCap         đã chạm trần của n hiện tại
 	 * @param canEdit       người chơi có quyền chỉnh (op / bật cheat)
 	 */
-	public record Data(int milestoneMask, int extraHp, int exp, int lossPercent, boolean canEdit)
-			implements CustomPacketPayload {
+	public record Data(int milestoneMask, int extraHp, int exp, int lossPercent,
+			int maxHp, int capHp, int expNeed, boolean atCap, boolean canEdit) implements CustomPacketPayload {
 		public static final Type<Data> TYPE = new Type<>(GlowOreMod.id("menu_data"));
 		public static final StreamCodec<ByteBuf, Data> CODEC = new StreamCodec<>() {
 			@Override
 			public Data decode(ByteBuf buf) {
 				return new Data(ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
-						ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.BOOL.decode(buf));
+						ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
+						ByteBufCodecs.VAR_INT.decode(buf), ByteBufCodecs.VAR_INT.decode(buf),
+						ByteBufCodecs.INT.decode(buf), ByteBufCodecs.BOOL.decode(buf), ByteBufCodecs.BOOL.decode(buf));
 			}
 
 			@Override
@@ -45,6 +51,10 @@ public final class MenuPayloads {
 				ByteBufCodecs.VAR_INT.encode(buf, d.extraHp);
 				ByteBufCodecs.VAR_INT.encode(buf, d.exp);
 				ByteBufCodecs.VAR_INT.encode(buf, d.lossPercent);
+				ByteBufCodecs.VAR_INT.encode(buf, d.maxHp);
+				ByteBufCodecs.VAR_INT.encode(buf, d.capHp);
+				ByteBufCodecs.INT.encode(buf, d.expNeed);
+				ByteBufCodecs.BOOL.encode(buf, d.atCap);
 				ByteBufCodecs.BOOL.encode(buf, d.canEdit);
 			}
 		};
@@ -70,7 +80,9 @@ public final class MenuPayloads {
 		/** value = chỉ số mốc: bật/tắt mốc đó. */
 		TOGGLE_MILESTONE,
 		/** Đưa tu vi (extraHp, exp) về 0. */
-		RESET_CULTIVATION
+		RESET_CULTIVATION,
+		/** value = số kinh nghiệm cộng thêm (để test trước khi có hạt khí). */
+		ADD_EXP
 	}
 
 	/** Client → server: thực hiện thao tác. */

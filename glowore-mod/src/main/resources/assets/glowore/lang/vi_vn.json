@@ -28,7 +28,15 @@
 	"glowore.menu.cultivation": "Tu vi: +%1$s HP (+%2$s tim), %3$s kinh nghiệm dở",
 	"glowore.menu.loss": "Mất tu vi khi chết: %1$s",
 	"glowore.menu.quick_set": "Đặt nhanh số mốc:",
-	"glowore.menu.reset_cultivation": "Xóa tu vi về 0",
+	"glowore.menu.reset_cultivation": "Xóa tu vi",
 	"glowore.menu.no_permission": "Cần quyền op (hoặc bật cheat) để chỉnh.",
-	"glowore.menu.close": "Đóng"
+	"glowore.menu.close": "Đóng",
+	"glowore.menu.hearts": "Tim: %1$s / %2$s (trần theo số mốc)",
+	"glowore.menu.exp": "%1$s / %2$s KN → +½ tim",
+	"glowore.menu.exp_capped": "%1$s / %2$s KN · chạm trần",
+	"glowore.menu.exp_max": "Đã đạt tối đa",
+	"glowore.menu.add_exp": "+%1$s KN",
+	"glowore.cultivation.step": "Tu vi tăng! Tim: %1$s / %2$s",
+	"glowore.cultivation.capped": "Đã chạm trần %1$s tim. Cần thêm mốc linh khí để đột phá.",
+	"glowore.cmd.exp_added": "Đã cộng %1$s kinh nghiệm (+%2$s bước tu vi)"
 }

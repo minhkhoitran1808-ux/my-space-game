@@ -26,7 +26,8 @@ Lần chạy đầu sẽ tự tạo `run/config/glowore.json` với mọi hằng
 
 Bấm **K** trong game để mở menu (đổi phím trong *Options → Controls → Linh Khí*).
 - Ai cũng xem được: số mốc n/4, từng mốc ✔/✘, tu vi (HP tu luyện, kinh nghiệm dở, mức mất tu vi khi chết).
-- Người có quyền (op, hoặc thế giới đơn bật *Allow Commands*): nút **Đạt/Bỏ** từng mốc, **Đặt nhanh số mốc 0–4**, **Xóa tu vi về 0**.
+- Tim hiện tại / trần tim theo n, thanh kinh nghiệm tới +½ tim (đỏ khi chạm trần).
+- Người có quyền (op, hoặc thế giới đơn bật *Allow Commands*): nút **Đạt/Bỏ** từng mốc, **Đặt nhanh số mốc 0–4**, **Xóa tu vi**, **+100 / +1000 KN** (test).
   Server kiểm tra quyền cho từng thao tác; menu tự cập nhật khi mốc thay đổi.
 
 ## Lệnh test trong game
@@ -40,6 +41,7 @@ Cần bật *Allow Commands* khi tạo thế giới (hoặc op).
 | `/linhkhi moc xoa <moc>` | op | thu hồi mốc |
 | `/linhkhi milestone set <0..4>` | op | đặt nhanh số mốc n (đạt n mốc đầu, thu hồi phần còn lại) |
 | `/linhkhi tuvi dat <extraHp> <exp>` | op | đặt tu vi của bản thân (test lưu dữ liệu) |
+| `/linhkhi tuvi exp <số>` | op | cộng kinh nghiệm (đột phá nếu đủ) |
 
 Mốc tự động: giết Ender Dragon / Warden, giết 3 Wither trong 10 giây — **phải do người chơi (hoặc thú nuôi của họ) giết**
 (`milestones.requirePlayerKill` trong config). Mốc `fortress_raid` hiện chỉ cấp được bằng lệnh (chờ phần Raid).
@@ -56,7 +58,7 @@ src/main/java/com/example/glowore/
   config/           LinhKhiConfig — đọc/ghi config/glowore.json
   core/             Milestone, LinhKhiWorldData, PlayerCultivation, MilestoneService/Tracker
   command/          /linhkhi
-  cultivation/      tu luyện, hạt khí, cơ duyên, luân hồi
+  cultivation/      CultivationMath (trần tim, bảng KN), PlayerHealth (modifier máu), CultivationService
   monster/          MobScaling, MinorScaling (x1.5 từ n>=1), BossScaling (chốt hệ số theo n lúc xuất hiện)
   raid/             raid pháo đài, Đại Ngục Hộ Vệ
   enchant/          phù phép

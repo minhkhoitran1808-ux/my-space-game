@@ -46,6 +46,9 @@ public final class LinhKhiCommand {
 								.then(Commands.argument("n", IntegerArgumentType.integer(0, LinhKhiConfig.MAX_MILESTONES))
 										.executes(LinhKhiCommand::setMilestoneCount))))
 				.then(Commands.literal("tuvi").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+						.then(Commands.literal("exp")
+								.then(Commands.argument("amount", IntegerArgumentType.integer(1, 1_000_000))
+										.executes(LinhKhiCommand::addExp)))
 						.then(Commands.literal("dat")
 								.then(Commands.argument("extraHp", IntegerArgumentType.integer(0))
 										.then(Commands.argument("exp", IntegerArgumentType.integer(0))
@@ -104,12 +107,20 @@ public final class LinhKhiCommand {
 		return n;
 	}
 
+	private static int addExp(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+		CommandSourceStack src = ctx.getSource();
+		int amount = IntegerArgumentType.getInteger(ctx, "amount");
+		int steps = com.example.glowore.cultivation.CultivationService.addExp(src.getPlayerOrException(), amount);
+		src.sendSuccess(() -> Component.translatable("glowore.cmd.exp_added", amount, steps), false);
+		return steps;
+	}
+
 	private static int setCultivation(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
 		CommandSourceStack src = ctx.getSource();
 		ServerPlayer player = src.getPlayerOrException();
 		int extraHp = Math.min(IntegerArgumentType.getInteger(ctx, "extraHp"), LinhKhiConfig.get().maxExtraHp());
 		int exp = IntegerArgumentType.getInteger(ctx, "exp");
-		ModAttachments.set(player, ModAttachments.get(player).withExtraHp(extraHp).withExp(exp));
+		com.example.glowore.cultivation.CultivationService.set(player, ModAttachments.get(player).withExtraHp(extraHp).withExp(exp));
 		src.sendSuccess(() -> Component.translatable("glowore.cmd.cultivation_set", extraHp, exp), false);
 		return 1;
 	}

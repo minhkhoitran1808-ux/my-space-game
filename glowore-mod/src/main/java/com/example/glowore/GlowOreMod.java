@@ -4,6 +4,7 @@ import com.example.glowore.command.LinhKhiCommand;
 import com.example.glowore.config.LinhKhiConfig;
 import com.example.glowore.core.MilestoneTracker;
 import com.example.glowore.core.ModAttachments;
+import com.example.glowore.cultivation.CultivationService;
 import com.example.glowore.monster.MonsterScalingEvents;
 import com.example.glowore.network.MenuNetworking;
 import net.fabricmc.api.ModInitializer;
@@ -22,6 +23,7 @@ public class GlowOreMod implements ModInitializer {
 		ModAttachments.init();
 		MilestoneTracker.register();
 		MonsterScalingEvents.register();
+		CultivationService.register();
 		LinhKhiCommand.register();
 		MenuNetworking.register();
 		LOGGER.info("Linh khí loaded");

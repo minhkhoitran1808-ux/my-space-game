@@ -6,6 +6,8 @@ import com.example.glowore.core.Milestone;
 import com.example.glowore.core.MilestoneService;
 import com.example.glowore.core.ModAttachments;
 import com.example.glowore.core.PlayerCultivation;
+import com.example.glowore.cultivation.CultivationMath;
+import com.example.glowore.cultivation.CultivationService;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.commands.CommandSourceStack;
@@ -54,7 +56,8 @@ public final class MenuNetworking {
 				if (LinhKhiWorldData.get(server).has(m)) MilestoneService.revoke(server, m);
 				else MilestoneService.grant(server, m);
 			}
-			case RESET_CULTIVATION -> ModAttachments.set(player, ModAttachments.get(player).withExtraHp(0).withExp(0));
+			case RESET_CULTIVATION -> CultivationService.set(player, ModAttachments.get(player).withExtraHp(0).withExp(0));
+			case ADD_EXP -> CultivationService.addExp(player, Math.max(0, Math.min(1_000_000, action.value())));
 		}
 	}
 
@@ -71,7 +74,11 @@ public final class MenuNetworking {
 			if (world.has(m)) mask |= 1 << m.ordinal();
 		}
 		PlayerCultivation c = ModAttachments.get(player);
-		ServerPlayNetworking.send(player,
-				new MenuPayloads.Data(mask, c.extraHp(), c.exp(), c.lossPercent(), canEdit(player)));
+		LinhKhiConfig cfg = LinhKhiConfig.get();
+		int n = world.count();
+		ServerPlayNetworking.send(player, new MenuPayloads.Data(mask, c.extraHp(), c.exp(), c.lossPercent(),
+				cfg.baseHp() + CultivationMath.effectiveBonus(c.extraHp(), n, cfg), cfg.capHp(n),
+				CultivationMath.expForNextStep(c.extraHp(), cfg), CultivationMath.atCap(c.extraHp(), n, cfg),
+				canEdit(player)));
 	}
 }

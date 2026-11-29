@@ -4,6 +4,26 @@ Môi trường: `./gradlew runClient` (Minecraft 26.3, Fabric Loader 0.20.1, Fab
 Quái được triệu hồi với `{NoAI:1b}` và trời tối để số đo không bị nhiễu (cháy nắng, bay đi).
 Đọc số bằng `/attribute <sel> minecraft:max_health get` và `/data get entity <sel> Health`.
 
+## Phần 2 — Trần tim + tu luyện (2026-11-29, mod 0.1.4)
+
+Survival, tu vi bắt đầu từ 0. Kinh nghiệm cộng bằng nút **+1000 KN** trong menu (tạm, trước khi có hạt khí).
+Đọc số bằng menu, `/attribute @s minecraft:max_health get`, `/data get entity @s Health`.
+
+| Bước | Kỳ vọng | Đo được |
+|---|---|---|
+| n=3, tu vi 0 | Tim 10 / 80, 0/108 KN | đúng |
+| n=1, +1000 KN | 1000 = 9×108 + 28 → +9 HP: Tim 14.5 / 20, 28/108 | 14.5 / 20, 28/108 |
+| n=1, +1000 KN ×2 nữa | chạm trần 20 / 20, KN giữ đầy 110/110 (đoạn 20–50 tim), chữ đỏ "chạm trần" | đúng |
+| Đặt n=2 | tự đột phá 1 bước: Tim 20.5 / 50, 0/110 | 20.5 / 50, 0/110 |
+| Máu tối đa / máu hiện tại | 20 + 21 = 41 / 41 | 41.0 / 41.0 |
+| Save & Quit rồi vào lại | vẫn 41 / 41 (không bị kẹp về 20) | 41.0 / 41.0 |
+| `/kill @s` → Hồi sinh | 41, đầy máu (tu vi giữ nguyên; trừ tu vi khi chết thuộc phần Luân Hồi) | 41.0 / 41.0 |
+| Đặt n=0 | trần 10 tim → 20 / 20 | 20.0 / 20.0 |
+| Đặt n=4 | tu vi không mất, trả lại 41 | 41.0 |
+
+Unit test (`CultivationMathTest`): trần theo n (0/20/80/140/380 HP cộng thêm), 108 KN cho bước đầu, đột phá khi trần nâng,
+ranh giới đoạn tim, tổng KN từ 10 lên 200 tim = 20×108 + 60×110 + 60×168 + 240×70 = 35 520.
+
 ## Menu Linh Khí (2026-11-29, mod 0.1.3)
 
 Game để tiếng Việt, thế giới Creative bật lệnh, n = 3, tu vi +37 HP / 55 exp.
