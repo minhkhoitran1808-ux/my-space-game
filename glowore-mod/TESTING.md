@@ -20,7 +20,17 @@ Thế giới đơn, game tiếng Việt, n = 2 (trần 50 tim), Survival, Hòa b
 | Chết lần 2, không bấm G lại | vẫn giữ theo vị trí ô; 20 → 10 | kiếm giữ lại; "Mất 5 tim và 8 kinh nghiệm tu vi" |
 | Tay trống (ô 5) bấm **G**, chết lần 3 | bỏ chọn; kiếm rơi; 10 → 5 | túi trống; "Mất 2.5 tim và 4 kinh nghiệm tu vi" |
 | Tắt game khi đang ở màn hình chết, vào lại, Hồi sinh | món đồ chờ trả không mất | "Đã giữ lại: Bóng tuyết" (lưu trong dữ liệu người chơi) |
-| Dedicated server (`runServer`) | mod khởi động không crash | "Linh khí loaded", mixin áp dụng; server dừng ở bước EULA (chưa đồng ý EULA nên chưa vào thế giới được) |
+| Dedicated server (`runServer`) khởi động | không crash | "Linh khí loaded", "Done (4.082s)!" |
+
+### Trên dedicated server (người dùng đã đồng ý EULA cho server test; `runServer` + client kết nối `localhost`)
+Server: `online-mode=false`, `difficulty=peaceful`, tắt whitelist, `op` người chơi từ console.
+
+| Bước | Kết quả |
+|---|---|
+| Client vào server lần đầu | hiện màn hình chọn Vạn Kiếp Luân Hồi |
+| Console `kill @a` khi chưa chọn | không có thông báo chết — người chơi không bị giết |
+| Chọn 50%, n=2, `tuvi dat 40 30`, kiếm ở ô 1 + **G**, `/kill @s`, Hồi sinh | +20 HP / 15 KN, máu tối đa 60 → 40, kiếm về ô 1 giữ Sắc bén V + Không thể phá vỡ III + tên; đất ×32, phôi sắt ×10 rơi; "Mất 10 tim và 15 kinh nghiệm tu vi" |
+| `stop` | server tắt bình thường, không lỗi |
 
 ### Thứ tự sự kiện trong 26.3 (đã kiểm tra)
 1. `LivingEntity.hurtServer` → Fabric `ALLOW_DEATH` (trước vật tổ — không dùng để lấy đồ).
