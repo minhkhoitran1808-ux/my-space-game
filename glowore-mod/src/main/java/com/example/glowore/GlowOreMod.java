@@ -1,0 +1,23 @@
+package com.example.glowore;
+
+import com.example.glowore.config.LinhKhiConfig;
+import net.fabricmc.api.ModInitializer;
+import net.minecraft.resources.Identifier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/** Entrypoint chung (chạy cả ở server lẫn client). */
+public class GlowOreMod implements ModInitializer {
+	public static final String MOD_ID = "glowore";
+	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+
+	@Override
+	public void onInitialize() {
+		LinhKhiConfig.load();
+		LOGGER.info("Linh khí loaded");
+	}
+
+	public static Identifier id(String path) {
+		return Identifier.fromNamespaceAndPath(MOD_ID, path);
+	}
+}
