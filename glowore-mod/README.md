@@ -48,6 +48,18 @@ Bấm **K** trong game để mở menu (đổi phím trong *Options → Controls
   config `qiParticles.debugLogClicks` để server ghi từng lần bấm.
 - Làm mờ: 6D (xem PLAN_PHAN6.md). Tên API client: API_NOTES.md.
 
+## Hạt khí, thu hấp bùng nổ, âm thanh (port từ app AI Studio)
+
+Nguồn tham chiếu: `refs/qi-vfx/` (bản sao chỉ-đọc của repo `minhkhoitran1808-ux/mod`, commit `4cc0828`; xem refs/qi-vfx/README.md).
+- **Hạt**: mỗi hạt = quả cầu sáng nhiều lớp (lõi, rìa, quầng; hạt tím/cam có lõi sao 4 cánh; hạt cam có tàn lửa bay lên và nhiễu nhiệt),
+  vẽ bằng particle cộng sáng tự dựng (`client/qi/QiRenderLayers`, cần `glowore.classtweaker`).
+- **Thu hấp bùng nổ**: bấm trúng → hạt bay xoắn ốc về "bàn tay" (đuôi 4 hạt, co dần), rồi nổ: vòng sốc nở ra + tia sao + 26 mảnh vỡ
+  (6 mảnh sao). Toán thuần ở `vfx/QiVfxMath`, có unit test đối chiếu với bản TS.
+- **Hào quang**: 3 dải xoắn ốc quanh người khi tu luyện (shader dải ruy-băng).
+- **Âm thanh**: 12 sự kiện `glowore:qi.pull.<màu>`, `qi.burst.<màu>`, `qi.shift.start/stop` — ogg dựng lại từ thông số WebAudio.
+- Ảnh và âm thanh được sinh bằng `python3 tools/gen_qi_assets.py` (cần numpy, Pillow, ffmpeg); kết quả đã commit trong `src/client/resources`.
+- Debug: `GLOWORE_DEBUG_AUTOAIM=1` (tự ngắm + bấm), `=2` (bấm hạt đầu tiên, camera đứng yên — để quay video).
+
 ## Vạn Kiếp Luân Hồi
 
 Tên hệ thống nằm trong lang (`glowore.reincarnation.name`), đổi ở `vi_vn.json` / `en_us.json`.

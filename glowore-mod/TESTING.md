@@ -4,6 +4,53 @@ Môi trường: `./gradlew runClient` (Minecraft 26.3, Fabric Loader 0.20.1, Fab
 Quái được triệu hồi với `{NoAI:1b}` và trời tối để số đo không bị nhiễu (cháy nắng, bay đi).
 Đọc số bằng `/attribute <sel> minecraft:max_health get` và `/data get entity <sel> Health`.
 
+## Port hệ thống hạt / thu hấp bùng nổ / âm thanh từ refs/qi-vfx (2026-11-29, mod 0.2.1)
+
+### Đối chiếu logic với bản TypeScript (unit test `QiVfxParityTest`)
+Số liệu chuẩn được sinh bằng cách CHẠY chính `qiSystem.ts` bằng Node 22 (không tính tay), sai số cho phép 1e-9:
+
+| Hàm gốc (TS) | Bản Java | Kết quả |
+|---|---|---|
+| `createSeededRng(12345)` 6 giá trị đầu | `QiVfxMath.SeededRng` | khớp |
+| `createBurstFragments` burstId = 1 và 7 (6 mảnh mỗi lần: hướng, tốc độ, kích thước, mảnh sao) | `createBurstFragments` | khớp |
+| `stepParticles` nhánh thu hấp: 10 bước dt = 0.05 (tiến trình + vị trí) + bước thứ 11 chạm tay | `absorbPosition`, `ABSORB_RATE` | khớp |
+| `computeOrbitPosition` (độ cao lơ lửng) | `bobY` | khớp |
+| `QI_TIERS` (cờ đuôi / khúc xạ / lõi sao / nhiệt, màu, bán kính) | `QiTierVisual` | khớp |
+
+Tổng số unit test: 46 (gồm 11 test mới cho `vfx`).
+
+### Âm thanh (phân tích phổ các file ogg đã sinh — `tools/gen_qi_assets.py`)
+| Kiểm tra | Kết quả |
+|---|---|
+| Đỉnh phổ 0–0.25 s của `burst_*` trùng nốt trong `qiAudioSpec.ts` (sai < 3%) | white 587.5 / 1174.9 Hz, green 659.5 / 987.8, blue 783.9 / 1174.9 / 1567.9, purple 440.1 / 659.5 / 880.2 / 1318.2, orange 293.4 / 440.1 / 587.5 / 880.2 / 1174.9 — **đủ cả 5** |
+| Sub-bass quét xuống 1.6× → 1× trong 0.18 s | green 177.6 → 137.3 (đích 110), blue 121.8, purple 103.0, orange 82.8 Hz |
+| Echo hang động (trễ 0.21 s, hồi tiếp 0.28) | năng lượng `burst_white` tại 0 / 0.21 / 0.42 / 0.63 s = 0.036 / 0.037 / 0.014 / 0.005 |
+| Quét bandpass đi lên của `pull_*` | tâm phổ 589 → 731 Hz (white), 511 → 720 Hz (orange) trong 0.25 s đầu |
+| Định dạng | 12 file Vorbis mono 44.1 kHz, tất cả được tham chiếu đúng từ `sounds.json`, `ffprobe` đọc được |
+
+**Khác bản gốc (có chủ ý):** (1) âm "kéo" nhân ×3 vì bản gốc chỉ bằng ~1/10 âm "nổ", gần như không nghe trong Minecraft;
+(2) mọi âm nhân cùng một hệ số chuẩn hóa đỉnh 0.9 (giữ nguyên độ to tương đối của bản gốc);
+(3) **không port** âm nền (gió hang + drone D-A-E) — Minecraft không lặp liên tục âm kiểu WebAudio, và kế hoạch 6D dùng âm vanilla.
+
+### Trong game (dedicated server + client, ảnh chụp / video màn hình)
+| Hạng mục | Kết quả |
+|---|---|
+| Quả cầu sáng theo 5 phẩm chất | thấy lõi + rìa + quầng mềm; tím có sao 4 cánh; cam to, có sao, tàn lửa |
+| Thu hấp → nổ (bấm bằng `GLOWORE_DEBUG_AUTOAIM=2`, camera đứng yên, góc thứ ba) | hạt bay xoắn về tay; vòng sốc màu theo phẩm chất nở ra, tia sao, mảnh vỡ lấp lánh; server cộng KN đúng màu |
+| Hào quang | 3 dải xoắn (lam→tím, lục→vàng, xanh nhạt) quanh người |
+| Log client | không có exception; không cảnh báo thiếu sprite / âm thanh |
+| FPS (CPU render, 5 mẫu F3 mỗi trạng thái; n = 4, ≈ 30 hạt + hào quang 132 quad + vụ nổ) | bật 11, 9, 10, 9, 11 (TB 10.0) — tắt 10, 11, 10, 10, 9 (TB 10.0) |
+
+Lỗi tìm ra khi test và đã sửa:
+- **Viền cứng quanh quả cầu**: shader particle có `if (color.a < 0.1) discard` → gradient alpha bị cắt. Đổi sang ảnh mã hóa độ mờ trong RGB (alpha = 1) + làm mờ bằng nhân màu (xem API_NOTES.md). Có sẵn biến thể ảnh `_a` mã hóa bằng alpha cho trường hợp lùi về lớp trong suốt.
+- **Góc nhìn thứ nhất bị che kín** (tay thu hấp cách mắt 0.55 block, vụ nổ bung ngay trước mặt): mọi quad mờ dần theo khoảng cách tới CAMERA thật (biến mất dưới 0.45 block, hiện đủ từ 1.6), tay dời ra 0.9 block, hệ số kích thước hạt giảm 3.0 → 2.2.
+- **Hào quang quá mờ**: độ đục 0.4–0.55 của shader gốc áp lên ống 3D mảnh; nhân thêm ×2.2 và tăng mật độ 22 → 44 hạt mỗi dải.
+
+**Chưa kiểm chứng được:**
+- **Nghe âm thanh trong game** (máy test không có thiết bị âm thanh): chỉ kiểm tra file + phổ + log; đã gửi file nghe thử riêng.
+- Chuyển động theo thời gian (lơ lửng, xung nhịp, lấp lánh, mờ dần 0.5 giây cuối) — có trong code, nhưng ảnh chụp tĩnh không thể hiện; video 15 fps chỉ cho thấy tổng thể.
+- Hạt cam ở mốc 4 khi nhiều hạt cùng lúc trên màn hình thật (GPU thật): chưa thử, pipeline cộng sáng chỉ chạy qua bộ render phần mềm của máy test.
+
 ## Phần 6C — bấm hạt bằng tâm ngắm + chuột trái (2026-11-29, mod 0.2.0)
 
 Dedicated server + client. Tia từ mắt dài 6 block, quả cầu va chạm bán kính 0.4, tối đa 10 lần bấm/giây phía client.

@@ -11,6 +11,9 @@ loom {
 	// Tách source set: mọi thứ chỉ chạy ở client nằm trong src/client
 	splitEnvironmentSourceSets()
 
+	// Class-tweaker: mở PARTICLE_SNIPPET (private) để dựng pipeline particle cộng sáng
+	accessWidenerPath = file("src/main/resources/glowore.classtweaker")
+
 	mods {
 		"glowore" {
 			sourceSet sourceSets.main

@@ -74,7 +74,7 @@ public class GlowOreClient implements ClientModInitializer {
 			CultivationClientState.tick();
 			QiClickHandler.tick();
 			QiClickHandler.debugAutoAim(client);
-			ClientQiEffects.tickAura();
+			com.example.glowore.client.qi.QiVfx.tick();
 			while (openMenu.consumeClick()) {
 				if (client.player != null && client.gui.screen() == null) {
 					ClientPlayNetworking.send(new MenuPayloads.Request());

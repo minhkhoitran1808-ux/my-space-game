@@ -55,7 +55,8 @@ public final class QiClickHandler {
 		double bestT = Double.MAX_VALUE;
 		for (CultivationClientState.Shown s : CultivationClientState.particles()) {
 			var p = s.particle();
-			double t = QiMath.raySphere(eye.x, eye.y, eye.z, look.x, look.y, look.z, p.x(), p.y(), p.z(),
+			// vị trí đang hiển thị (hạt lơ lửng lên xuống) để bấm đúng chỗ người chơi thấy
+			double t = QiMath.raySphere(eye.x, eye.y, eye.z, look.x, look.y, look.z, s.x(), s.y(), s.z(),
 					cfg.clickRadius, cfg.clickRange);
 			if (t >= 0 && t < bestT) {
 				bestT = t;
@@ -68,8 +69,13 @@ public final class QiClickHandler {
 
 	// ------------------------------------------------------------------ debug: tự ngắm (chỉ để test)
 
-	/** Bật bằng biến môi trường GLOWORE_DEBUG_AUTOAIM=1. Không có ở bản chơi thường. */
-	private static final boolean AUTO_AIM = "1".equals(System.getenv("GLOWORE_DEBUG_AUTOAIM"));
+	/**
+	 * Bật bằng biến môi trường GLOWORE_DEBUG_AUTOAIM. Không có ở bản chơi thường.
+	 * "1" = tự xoay góc nhìn vào hạt rồi bấm bằng tia ngắm thật; "2" = chỉ bấm hạt đầu tiên, KHÔNG xoay camera
+	 * (để quay video kiểm tra hình ảnh thu hấp / nổ với camera đứng yên).
+	 */
+	private static final String AUTO_AIM_MODE = System.getenv("GLOWORE_DEBUG_AUTOAIM");
+	private static final boolean AUTO_AIM = "1".equals(AUTO_AIM_MODE) || "2".equals(AUTO_AIM_MODE);
 	private static int autoAimStep;
 
 	/**
@@ -79,6 +85,11 @@ public final class QiClickHandler {
 	static void debugAutoAim(Minecraft client) {
 		if (!AUTO_AIM || !CultivationClientState.active() || client.player == null || clientTick % 8 != 0) return;
 		LocalPlayer player = client.player;
+		if ("2".equals(AUTO_AIM_MODE)) {
+			var first = CultivationClientState.particles().iterator();
+			if (first.hasNext()) CultivationClientState.click(first.next().particle().id());
+			return;
+		}
 		autoAimStep++;
 		if (autoAimStep % 4 == 0) {
 			player.setXRot(-90f); // nhìn thẳng lên trời

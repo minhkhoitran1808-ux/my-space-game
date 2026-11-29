@@ -84,3 +84,17 @@ Mọi tên dưới đây đã tra bằng `javap` trên jar thật trong gradle c
 - `ServerEntityLevelChangeEvents.AFTER_PLAYER_CHANGE_LEVEL` (thay cho `ServerEntityWorldChangeEvents`)
 - `ServerPlayerEvents.COPY_FROM / AFTER_RESPAWN / JOIN` — attachment `copyOnDeath` được Fabric sao chép SAU cả `COPY_FROM` và `AFTER_RESPAWN` (đã kiểm chứng), nên mod tự sao chép ở `COPY_FROM`.
 - `ServerPlayConnectionEvents.JOIN / DISCONNECT` — `handler.getPlayer()`
+
+## Vẽ hạt tự viết — phần port refs/qi-vfx (client/qi)
+Tất cả đã tra bằng javap + kiểm chứng trong game.
+
+| Việc | API / kết luận |
+|---|---|
+| Pipeline particle của game | `RenderPipelines.PARTICLE_SNIPPET` là **private** → mở bằng class-tweaker `glowore.classtweaker` (`accessible field ... PARTICLE_SNIPPET`), khai báo `loom { accessWidenerPath = file(...) }` và `"accessWidener": "glowore.classtweaker"` trong fabric.mod.json (định dạng `classTweaker v1 official`, phân cách bằng TAB) |
+| Dựng pipeline cộng sáng | `RenderPipeline.builder(PARTICLE_SNIPPET).withLocation(Identifier).withColorTargetState(new ColorTargetState(BlendFunction.ADDITIVE)).withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false)).build()` — độ sâu **đảo** (so sánh GREATER_THAN_OR_EQUAL như các pipeline particle khác), tắt ghi độ sâu |
+| Lớp vẽ riêng | `new SingleQuadParticle.Layer(false, TextureAtlas.LOCATION_PARTICLES, pipeline)` (3 tham số: không bán trong suốt → không đi qua đường OIT). `getLayer()` của particle trả về lớp này. Pipeline không cần đăng ký thủ công — dùng được ngay |
+| **Cắt alpha** | shader `core/particle.fsh`: `color = texture * vertexColor * ColorModulator; if (color.a < 0.1) discard;` → gradient alpha bị cắt cứng thành viền. Giải pháp: ảnh mã hóa độ mờ trong **RGB** (alpha = 1), mờ dần bằng cách nhân **màu** (không nhân alpha) |
+| Sprite của mod trong atlas particle | đặt ảnh ở `assets/<mod>/textures/particle/x.png` → mã sprite `<mod>:x` (không cần file mô tả); `getAtlasOrThrow(AtlasIds.PARTICLES).getSprite(Identifier)`; thiếu → `atlas.missingSprite()` |
+| Điều khiển từng quad | kế thừa `SingleQuadParticle`: `quadSize` là **nửa** cạnh; `setPos` cập nhật cả AABB (cần cho cắt khung nhìn); đặt `xo/yo/zo` = vị trí cũ trước `setPos` để nội suy mượt; `roll/oRoll` để xoay; `getLightCoords` trả `0xF000F0` = sáng tối đa |
+| Vị trí camera thật | `Minecraft.gameRenderer.mainCamera().position()` (góc nhìn thứ nhất = mắt, thứ ba = sau lưng) |
+| Âm thanh chỉ phát ở client | `SoundEvent.createVariableRangeEvent(Identifier)` **không cần đăng ký registry**; `ClientLevel.playLocalSound(x,y,z,event,SoundSource,vol,pitch,false)`; khai báo trong `assets/<mod>/sounds.json`, file mono ogg ở `assets/<mod>/sounds/...` (không đăng ký → không bắt buộc đồng bộ registry với server) |

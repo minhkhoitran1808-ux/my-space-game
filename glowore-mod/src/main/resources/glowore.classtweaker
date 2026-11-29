@@ -1,0 +1,3 @@
+classTweaker	v1	official
+# Cần để dựng pipeline particle cộng sáng (additive) cho quầng sáng linh khí — xem client/qi/QiRenderLayers.
+accessible	field	net/minecraft/client/renderer/RenderPipelines	PARTICLE_SNIPPET	Lcom/mojang/renderpearl/api/pipeline/RenderPipeline$Snippet;

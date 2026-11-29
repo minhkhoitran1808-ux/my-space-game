@@ -1,0 +1,98 @@
+{
+  "qi.pull.white": {
+    "sounds": [
+      {
+        "name": "glowore:qi/pull_white",
+        "stream": false
+      }
+    ]
+  },
+  "qi.burst.white": {
+    "sounds": [
+      {
+        "name": "glowore:qi/burst_white",
+        "stream": false
+      }
+    ]
+  },
+  "qi.pull.green": {
+    "sounds": [
+      {
+        "name": "glowore:qi/pull_green",
+        "stream": false
+      }
+    ]
+  },
+  "qi.burst.green": {
+    "sounds": [
+      {
+        "name": "glowore:qi/burst_green",
+        "stream": false
+      }
+    ]
+  },
+  "qi.pull.blue": {
+    "sounds": [
+      {
+        "name": "glowore:qi/pull_blue",
+        "stream": false
+      }
+    ]
+  },
+  "qi.burst.blue": {
+    "sounds": [
+      {
+        "name": "glowore:qi/burst_blue",
+        "stream": false
+      }
+    ]
+  },
+  "qi.pull.purple": {
+    "sounds": [
+      {
+        "name": "glowore:qi/pull_purple",
+        "stream": false
+      }
+    ]
+  },
+  "qi.burst.purple": {
+    "sounds": [
+      {
+        "name": "glowore:qi/burst_purple",
+        "stream": false
+      }
+    ]
+  },
+  "qi.pull.orange": {
+    "sounds": [
+      {
+        "name": "glowore:qi/pull_orange",
+        "stream": false
+      }
+    ]
+  },
+  "qi.burst.orange": {
+    "sounds": [
+      {
+        "name": "glowore:qi/burst_orange",
+        "stream": false
+      }
+    ]
+  },
+  "qi.shift.start": {
+    "sounds": [
+      {
+        "name": "glowore:qi/shift_start",
+        "stream": false
+      }
+    ]
+  },
+  "qi.shift.stop": {
+    "sounds": [
+      {
+        "name": "glowore:qi/shift_stop",
+        "stream": false
+      }
+    ]
+  }
+}

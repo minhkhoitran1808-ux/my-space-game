@@ -1,5 +1,7 @@
 package com.example.glowore.client;
 
+import com.example.glowore.client.qi.QiOrb;
+import com.example.glowore.client.qi.QiVfx;
 import com.example.glowore.network.MenuPayloads;
 import com.example.glowore.network.QiPayloads;
 import java.util.Collection;
@@ -15,10 +17,23 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
  * và {@code menu_data} (tim hiện tại / trần, exp / cost, cơ duyên %). Reset khi ngắt kết nối và khi đổi chiều.
  */
 public final class CultivationClientState {
-	/** Hạt đang hiển thị: dữ liệu từ server, hạn (tick client), quả cầu sáng đang vẽ (có thể null nếu chưa có level). */
-	public record Shown(QiPayloads.Particle particle, long expireClientTick, ClientQiEffects.Orb orb) {
+	/** Hạt đang hiển thị: dữ liệu từ server, hạn (tick client), quả cầu sáng đang vẽ (null nếu không vẽ được). */
+	public record Shown(QiPayloads.Particle particle, long expireClientTick, QiOrb orb) {
 		void removeOrb() {
 			if (orb != null) orb.remove();
+		}
+
+		/** Vị trí đang hiển thị (có lơ lửng) — dùng để ngắm trúng; không có quả cầu thì dùng vị trí server. */
+		public double x() {
+			return orb != null ? orb.x() : particle.x();
+		}
+
+		public double y() {
+			return orb != null ? orb.y() : particle.y();
+		}
+
+		public double z() {
+			return orb != null ? orb.z() : particle.z();
 		}
 	}
 
@@ -113,6 +128,7 @@ public final class CultivationClientState {
 	static void onState(boolean isActive, String reason) {
 		boolean wasActive = active;
 		active = isActive;
+		QiVfx.setAura(isActive);
 		if (!isActive) {
 			clearParticles();
 			if (wasActive) ClientQiEffects.onStopCultivation(reason);
@@ -136,7 +152,7 @@ public final class CultivationClientState {
 				it.next().removeOrb();
 				it.remove();
 			}
-			ClientQiEffects.Orb orb = ClientQiEffects.spawnOrb(p, p.lifetimeTicks());
+			QiOrb orb = QiVfx.spawnOrb(p, p.lifetimeTicks());
 			PARTICLES.put(p.id(), new Shown(p, clientTick + p.lifetimeTicks(), orb));
 		}
 	}
@@ -161,10 +177,9 @@ public final class CultivationClientState {
 	public static void click(int id) {
 		Shown shown = PARTICLES.remove(id);
 		if (shown == null) return;
-		shown.removeOrb();
 		ClientPlayNetworking.send(new QiPayloads.Click(id));
-		QiPayloads.Particle p = shown.particle();
-		ClientQiEffects.onParticleClick(p.color(), p.x(), p.y(), p.z());
+		// Hạt bay về tay rồi nổ (QiVfx lo tiếp); server vẫn là nơi quyết định có cộng kinh nghiệm hay không.
+		QiVfx.absorb(shown.orb());
 	}
 
 	// ------------------------------------------------------------------ reset
@@ -176,6 +191,7 @@ public final class CultivationClientState {
 	static void resetForLevelChange() {
 		active = false;
 		clearParticles();
+		QiVfx.clearAll();
 	}
 
 	private static void clearParticles() {
