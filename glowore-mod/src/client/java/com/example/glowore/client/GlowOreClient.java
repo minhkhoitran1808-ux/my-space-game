@@ -1,6 +1,7 @@
 package com.example.glowore.client;
 
 import com.example.glowore.GlowOreMod;
+import com.example.glowore.client.qi.QiDimOverlay;
 import com.example.glowore.network.MenuPayloads;
 import com.example.glowore.network.QiPayloads;
 import com.example.glowore.network.ReincarnationPayloads;
@@ -44,8 +45,19 @@ public class GlowOreClient implements ClientModInitializer {
 		markKept = KeyMappingHelper.registerKeyMapping(
 				new KeyMapping("key.glowore.mark_kept_item", InputConstants.KEY_H, CATEGORY));
 
+		// Lớp tối (6D) nằm dưới mọi phần HUD; HUD tu luyện (6A) nằm trước khung chat.
+		HudElementRegistry.addFirst(GlowOreMod.id("cultivation_dim"), QiDimOverlay::extract);
 		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, GlowOreMod.id("cultivation_hud"),
 				CultivationHud::extract);
+		// Ẩn HUD thừa khi tu luyện: bọc các phần vanilla, giữ thanh máu (HEALTH_BAR), tâm ngắm (CROSSHAIR), chat, thông báo.
+		for (var id : java.util.List.of(VanillaHudElements.HOTBAR, VanillaHudElements.ARMOR_BAR, VanillaHudElements.FOOD_BAR,
+				VanillaHudElements.EXPERIENCE_LEVEL, VanillaHudElements.INFO_BAR, VanillaHudElements.INFO_BAR_FOREGROUND,
+				VanillaHudElements.HELD_ITEM_TOOLTIP, VanillaHudElements.SCOREBOARD, VanillaHudElements.MOB_EFFECTS,
+				VanillaHudElements.BOSS_BAR)) {
+			HudElementRegistry.replaceElement(id, original -> (graphics, delta) -> {
+				if (!QiDimOverlay.hidingVanillaHud()) original.extractRenderState(graphics, delta);
+			});
+		}
 
 		ClientPlayNetworking.registerGlobalReceiver(MenuPayloads.Data.TYPE,
 				(payload, ctx) -> {

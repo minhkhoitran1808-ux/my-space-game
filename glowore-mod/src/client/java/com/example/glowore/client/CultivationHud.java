@@ -1,6 +1,7 @@
 package com.example.glowore.client;
 
 import com.example.glowore.client.holo.Holo;
+import com.example.glowore.client.qi.QiDimOverlay;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -88,7 +89,7 @@ public final class CultivationHud {
 		int rows = (int) Math.ceil(maxHealth / 2.0f / 10.0f);
 		int rowHeight = Math.max(10 - (rows - 2), 3);
 		int top = guiHeight - 39 - (rows - 1) * rowHeight;
-		if (mc.player.getArmorValue() > 0) top -= 10;
+		if (mc.player.getArmorValue() > 0 && !QiDimOverlay.hidingVanillaHud()) top -= 10; // hàng giáp bị ẩn khi tu luyện
 		return top - 2;
 	}
 

@@ -49,6 +49,33 @@ public final class QiSounds {
 		play("qi.shift.start", x, y, z, 0.8f);
 	}
 
+	private static QiAmbientSound ambient;
+
+	/**
+	 * Âm nền khi tu luyện. {@code audible} = đang tu luyện và không mở màn hình khác; false → giảm dần rồi dừng.
+	 * Âm lượng lấy từ config (0 = tắt hẳn).
+	 */
+	public static void ambient(boolean audible) {
+		float volume = (float) com.example.glowore.config.LinhKhiConfig.get().qiParticles.ambientSoundVolume;
+		if (audible && volume > 0f) {
+			if (ambient == null || ambient.isStopped() || ambient.isEnding()) {
+				ambient = new QiAmbientSound(volume);
+				Minecraft.getInstance().getSoundManager().play(ambient);
+			} else {
+				ambient.setTarget(volume);
+			}
+		} else if (ambient != null) {
+			ambient.fadeOut();
+			if (ambient.isStopped()) ambient = null;
+		}
+	}
+
+	/** Ngắt kết nối: bỏ tham chiếu (game tự dọn âm thanh). */
+	static void resetAmbient() {
+		if (ambient != null && !ambient.isStopped()) ambient.fadeOut();
+		ambient = null;
+	}
+
 	/** playPoseShiftSound('standing'): dừng tu luyện. */
 	public static void shiftStop(double x, double y, double z) {
 		play("qi.shift.stop", x, y, z, 0.8f);

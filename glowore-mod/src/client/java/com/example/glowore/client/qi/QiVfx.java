@@ -28,6 +28,8 @@ public final class QiVfx {
 	private static long clientTick;
 	private static long nextBurstId = 1;
 	private static boolean errorLogged;
+	/** Đang mở màn hình khác (túi đồ, menu...): tắt hiệu ứng, bật lại khi đóng nếu vẫn đang tu luyện. */
+	private static boolean suspended;
 
 	private QiVfx() {
 	}
@@ -74,12 +76,24 @@ public final class QiVfx {
 
 	// ------------------------------------------------------------------ tick
 
+	/** Hiệu ứng đang bật: đang tu luyện và không mở màn hình khác. */
+	public static boolean effectsOn() {
+		return CultivationClientState.active() && !suspended;
+	}
+
 	public static void tick() {
 		clientTick++;
 		Minecraft mc = Minecraft.getInstance();
 		LocalPlayer player = mc.player;
 		if (player == null || mc.level == null) return;
 		try {
+			boolean wasSuspended = suspended;
+			suspended = mc.gui.screen() != null;
+			if (suspended != wasSuspended && aura != null) aura.setSuspended(suspended);
+			boolean on = effectsOn();
+			QiDimOverlay.tick(on);
+			QiSounds.ambient(on);
+
 			updateHand(player);
 			Vec3 cam = mc.gameRenderer.mainCamera().position();
 			CAMERA[0] = cam.x;
@@ -107,7 +121,7 @@ public final class QiVfx {
 				if (b.isDone()) BURSTS.remove(i);
 			}
 
-			if (aura != null) aura.tick(clientTick, player);
+			if (aura != null && !suspended) aura.tick(clientTick, player);
 		} catch (RuntimeException e) {
 			logOnce("Lỗi khi cập nhật hiệu ứng hạt khí", e);
 		}
@@ -126,6 +140,7 @@ public final class QiVfx {
 	 * tầm nhìn nên biến mất hẳn dưới 0.45 block và hiện đủ từ 1.6 block.
 	 */
 	public static float nearFade(double x, double y, double z) {
+		if (suspended) return 0f; // mở màn hình khác → ẩn mọi hiệu ứng
 		double dx = x - CAMERA[0], dy = y - CAMERA[1], dz = z - CAMERA[2];
 		return (float) com.example.glowore.vfx.QiVfxMath.smoothstep(0.45, 1.6, Math.sqrt(dx * dx + dy * dy + dz * dz));
 	}
@@ -152,6 +167,8 @@ public final class QiVfx {
 
 	/** Dọn mọi thứ đang bay / nổ / hào quang (ngắt kết nối, đổi chiều). */
 	public static void clearAll() {
+		QiDimOverlay.reset();
+		QiSounds.resetAmbient();
 		for (QiOrb orb : ABSORBING) orb.remove();
 		ABSORBING.clear();
 		for (QiBurst b : BURSTS) b.remove();

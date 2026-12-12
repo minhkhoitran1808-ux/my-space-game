@@ -71,6 +71,12 @@ final class QiAura {
 		return (r << 16) | (g << 8) | bl;
 	}
 
+	/** Mở / đóng màn hình khác: ẩn hết dải ngay khi mở (không tick nữa), tick lại khi đóng. */
+	void setSuspended(boolean suspended) {
+		if (!suspended || removed) return;
+		for (QiQuad[] row : beads) for (QiQuad q : row) q.hide();
+	}
+
 	void remove() {
 		if (removed) return;
 		removed = true;

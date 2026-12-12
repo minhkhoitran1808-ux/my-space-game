@@ -69,4 +69,39 @@ class QiVfxMathTest {
 		assertEquals(0.62 * 0.85, out[0], 1e-9);
 		assertEquals(0.25, out[1], 1e-9);
 	}
+
+	@Test
+	void fadeReachesTargetInConfiguredTime() {
+		float v = 0;
+		int ticks = 0;
+		while (v < 1f && ticks < 100) {
+			v = QiVfxMath.fadeStep(v, 1f, 0.5);
+			ticks++;
+		}
+		assertEquals(10, ticks); // 0.5 giây × 20 tick
+		assertEquals(1f, v, 0f);
+		// giảm dần khi tắt, không vượt quá 0
+		for (int i = 0; i < 30; i++) v = QiVfxMath.fadeStep(v, 0f, 0.5);
+		assertEquals(0f, v, 0f);
+		// đích ở giữa: dừng đúng đích
+		assertEquals(0.3f, QiVfxMath.fadeStep(0.28f, 0.3f, 0.5), 1e-6);
+		// thời gian cực nhỏ không chia cho 0
+		assertEquals(1f, QiVfxMath.fadeStep(0f, 1f, 0.0), 0f);
+	}
+
+	@Test
+	void fadeEaseAndVignette() {
+		assertEquals(0f, QiVfxMath.fadeEase(0f), 0f);
+		assertEquals(1f, QiVfxMath.fadeEase(1f), 0f);
+		assertEquals(0.5f, QiVfxMath.fadeEase(0.5f), 1e-6);
+		assertEquals(0f, QiVfxMath.fadeEase(-3f), 0f); // kẹp
+		assertEquals(0.55, QiVfxMath.vignetteAlpha(0, 0.55), 1e-9); // sát mép = tối đa
+		assertEquals(0.0, QiVfxMath.vignetteAlpha(1, 0.55), 1e-9);  // hết dải = trong suốt
+		double prev = Double.MAX_VALUE;
+		for (double t = 0; t <= 1.0001; t += 0.05) {
+			double a = QiVfxMath.vignetteAlpha(t, 0.55);
+			assertTrue(a <= prev + 1e-12); // giảm đơn điệu vào tâm
+			prev = a;
+		}
+	}
 }

@@ -4,6 +4,27 @@ Môi trường: `./gradlew runClient` (Minecraft 26.3, Fabric Loader 0.20.1, Fab
 Quái được triệu hồi với `{NoAI:1b}` và trời tối để số đo không bị nhiễu (cháy nắng, bay đi).
 Đọc số bằng `/attribute <sel> minecraft:max_health get` và `/data get entity <sel> Health`.
 
+## Phần 6D — lớp tối, ẩn HUD, âm thanh nền, tắt khi mở màn hình khác (mod 0.2.2)
+
+Server chuyên dụng + client trên Xvfb, người chơi n=4, `spawnPerSecond` tạm 6, tự ngắm `GLOWORE_DEBUG_AUTOAIM=1` (click thật qua tia ngắm). Ảnh chụp từ x11grab.
+
+| Tình huống | Kỳ vọng | Quan sát |
+|---|---|---|
+| Bấm G bật tu luyện | tối dần viền màn hình, ẩn hotbar/giáp/đói/XP, GIỮ thanh máu, tâm ngắm, chat, HUD tiến độ | đúng (ảnh a_on: không còn hotbar/đói; còn tim + thanh KN) |
+| Bấm G tắt | HUD vanilla trở lại | đúng (ảnh a_off: hotbar + đói hiện lại) |
+| Mở inventory (E) khi đang tu luyện | hào quang/hạt/lớp tối/âm thanh tắt | đúng (ảnh a_inv: không hào quang, không lỗi) |
+| Đóng inventory | tu luyện tiếp tục | đúng (ảnh a_back: hào quang + hạt trở lại, HUD vanilla ẩn lại) |
+| Vòng lặp: bật → bấm hạt → thanh KN tăng → lên tim | | Tim 10 → 12 → 12.5; server log "Bấm hạt … +N KN" |
+| `/kill @s` khi tu luyện | dừng, không lỗi | log: "kết thúc (died)", màn hình chết bình thường, hồi sinh bật lại được |
+| Đổi chiều (`/execute in the_nether`) khi tu luyện | dừng | log: "kết thúc (dimension)" |
+| Lỗi/Exception do mod trong log client + server | 0 | 0 (chỉ có lỗi môi trường: authlib offline, OpenGL/OpenAL của Xvfb) |
+
+Unit test: 48/48 (thêm `fadeReachesTargetInConfiguredTime`, `fadeEaseAndVignette`).
+Kiểm tra lang: mọi khóa dịch dùng trong code đều có ở `vi_vn` và `en_us`; hai file có cùng tập khóa.
+
+KHÔNG kiểm chứng được: độ to/êm thực tế của âm thanh nền (không có thiết bị âm thanh); blur thật (chưa làm — xem TODO.md).
+Đo thời gian tăng 0.5 giây chỉ bằng unit test `fadeStep`, chưa đo bằng khung hình.
+
 ## Port hệ thống hạt / thu hấp bùng nổ / âm thanh từ refs/qi-vfx (2026-11-29, mod 0.2.1)
 
 ### Đối chiếu logic với bản TypeScript (unit test `QiVfxParityTest`)

@@ -193,4 +193,31 @@ public final class QiVfxMath {
 	public static double ribbonColorMix(double u, double timeSeconds) {
 		return 0.5 + 0.5 * Math.sin(u * Math.PI * 2 - timeSeconds * 1.6);
 	}
+
+	// ------------------------------------------------------------------ làm mờ màn hình (Phần 6D)
+
+	/**
+	 * Tiến {@code current} về {@code target} sao cho đi hết 0 → 1 mất {@code fullSeconds} giây (20 tick/giây).
+	 * Gọi mỗi tick client; không vượt quá đích.
+	 */
+	public static float fadeStep(float current, float target, double fullSeconds) {
+		float step = (float) (1.0 / (Math.max(0.05, fullSeconds) * 20.0));
+		if (current < target) return Math.min(target, current + step);
+		return Math.max(target, current - step);
+	}
+
+	/** Làm mượt tiến trình mờ dần (smoothstep) để lớp tối không "bật" đột ngột. */
+	public static float fadeEase(float t) {
+		float x = Math.max(0f, Math.min(1f, t));
+		return x * x * (3 - 2 * x);
+	}
+
+	/**
+	 * Độ đục của lớp rìa tại vị trí {@code t} ∈ [0,1] tính từ mép vào trong (0 = sát mép, 1 = hết dải): giảm theo bình phương
+	 * từ {@code edgeAlpha} về 0, để rìa tối mềm dần về tâm quang.
+	 */
+	public static double vignetteAlpha(double t, double edgeAlpha) {
+		double k = 1.0 - Math.max(0.0, Math.min(1.0, t));
+		return edgeAlpha * k * k;
+	}
 }

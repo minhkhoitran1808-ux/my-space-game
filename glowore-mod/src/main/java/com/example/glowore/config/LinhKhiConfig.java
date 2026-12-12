@@ -105,6 +105,16 @@ public final class LinhKhiConfig {
 		public double spawnRadius = 2.5;
 		/** Chống spam: số gói "bấm hạt" tối đa mỗi giây mỗi người; vượt quá thì bỏ qua. */
 		public int maxClicksPerSecond = 20;
+		/** Lớp tối (vignette) khi tu luyện: độ đục tối đa ở RÌA màn hình, 0..1 (0 = tắt lớp tối). Tâm màn hình luôn quang hơn. */
+		public double dimEdgeAlpha = 0.55;
+		/** Lớp tối: độ đục phủ đều toàn màn hình, 0..1. */
+		public double dimBaseAlpha = 0.12;
+		/** Lớp tối: thời gian tăng dần khi bật / giảm dần khi tắt (giây). */
+		public double dimFadeSeconds = 0.5;
+		/** Khi tu luyện ẩn các phần HUD thừa (thanh đồ, giáp, đói, kinh nghiệm vanilla...), giữ thanh máu, tâm ngắm và thanh tiến độ. */
+		public boolean hideExtraHud = true;
+		/** Âm nền nhẹ khi tu luyện (âm thanh vanilla, không thêm file): âm lượng 0..1, 0 = tắt. */
+		public double ambientSoundVolume = 0.25;
 		/** Bấm hạt (client): tia từ mắt dài bấy nhiêu block. */
 		public double clickRange = 6.0;
 		/** Bấm hạt (client): bán kính quả cầu va chạm của mỗi hạt (block). */
