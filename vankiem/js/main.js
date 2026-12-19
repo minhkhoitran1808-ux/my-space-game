@@ -1,0 +1,100 @@
+// Vân Kiếm Lục — khởi động
+import { Game } from './game.js';
+import { Net } from './net.js';
+import { initUI, hudTick, toast, modal, closeModal, fmt } from './ui.js';
+import { S, loadLocal, setState, saveLocal, gainExp, ensureDaily } from './state.js';
+import { ZONES } from './data.js';
+
+const $ = id => document.getElementById(id);
+
+function fail(msg) {
+  const l = $('load');
+  l.style.display = 'grid';
+  l.innerHTML = `<div style="max-width:480px;text-align:center;padding:20px;font:500 16px 'Be Vietnam Pro',sans-serif;color:#f3efe4"><h2 style="font-family:'Noto Serif';color:#e6c068">Không khởi động được</h2><p></p></div>`;
+  l.querySelector('p').textContent = msg;
+}
+
+function offline(game) {
+  const mins = Math.min(480, (Date.now() - (S.lastSeen || Date.now())) / 60000);
+  if (!S.name || mins < 5) return;
+  const Z = ZONES[S.zone], L = Math.max(Z.lv[0], Math.min(Z.lv[1], S.lv));
+  const kills = mins * 8;
+  const exp = Math.round(kills * (8 + 3 * L) * 0.4), silver = Math.round(kills * (3 + 1.5 * L) * 0.4), iron = Math.floor(mins / 10);
+  const h = Math.floor(mins / 60), m = Math.round(mins % 60);
+  modal(`<h2>Bế quan tu luyện</h2><p>Bạn đã bế quan ${h ? h + ' giờ ' : ''}${m} phút tại ${ZONES[S.zone].n}.</p>
+    <div class="card"><div>Tu vi +${fmt(exp)}</div><div>Bạc +${fmt(silver)}</div><div>Tinh thiết +${iron}</div></div>
+    <p class="tip">Bế quan tối đa 8 giờ, hiệu quả bằng 40% so với tự tay trảm yêu.</p>
+    <div class="acts"><button class="btn gold" data-a="ok">Xuất quan</button></div>`, false);
+  $('mb').onclick = e => { if (e.target.dataset.a) { gainExp(exp); S.silver += silver; S.iron += iron; saveLocal(); closeModal(); game.refreshPlayer(); } };
+}
+
+function tutorial() {
+  if (S.tutorial) return;
+  S.tutorial = 1; saveLocal();
+  modal(`<h2>Nhập môn</h2>
+    <p>Chào ${S.name ? S.name : 'đạo hữu'}. Thanh Vân Cốc đầy yêu thú, hãy luyện kiếm tại đây.</p>
+    <div class="card" style="font-size:14px">
+      <div><b>Di chuyển:</b> WASD, hoặc chạm nửa trái màn hình trên điện thoại.</div>
+      <div><b>Chém:</b> chuột trái hoặc nút đỏ lớn. Chém liên tiếp ra đủ 3 đòn, đòn thứ ba đánh bật.</div>
+      <div><b>Xoay camera:</b> kéo chuột hoặc vuốt nửa phải màn hình.</div>
+      <div><b>Lướt né:</b> Space. Lúc lướt bạn không bị trúng đòn: dùng nó để tránh vòng đỏ cảnh báo của yêu vương.</div>
+      <div><b>Kỹ năng:</b> 1, 2, 3, tốn linh lực (thanh xanh), hồi dần và hồi thêm khi chém trúng.</div>
+      <div><b>Tự động:</b> phím T hoặc nút Tự động để treo máy cày cấp.</div>
+    </div>
+    <p>Bạn có sẵn 1.600 Linh thạch và 10 vé Thần Binh: mở <b>Triệu hồi</b> để rước linh thú và thần binh đầu tiên.</p>
+    <div class="acts"><button class="btn gold" data-a="ok">Bắt đầu</button></div>`, false);
+  $('mb').onclick = e => { if (e.target.dataset.a) closeModal(); };
+}
+
+function boot(data) {
+  const local = loadLocal();
+  const hot = data && data.S && typeof data.S.lv === 'number' ? data.S : null;
+  if (hot && (!local || (hot.savedAt || 0) >= (local.savedAt || 0))) setState(hot);
+  else if (local) setState(local);
+  ensureDaily();
+
+  let game;
+  try { game = new Game($('cv'), $('ov')); }
+  catch (e) { fail('Trình duyệt này chưa bật WebGL nên không vẽ được thế giới 3D. Hãy thử Chrome, Edge, Firefox hoặc Safari bản mới.'); return; }
+  const net = new Net(game);
+  window.__vk = { game, net, S: () => S };
+  initUI(game, net);
+  game.setQuality(S.set.quality); game.post.setStyle(S.set.style || 'vivid');
+  game.startZone(Math.max(0, Math.min(S.zone, S.unlocked - 1)));
+
+  let last = performance.now();
+  const loop = now => {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    try { game.update(dt); hudTick(dt); } catch (e) { console.error(e); }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+  $('load').style.display = 'none';
+
+  const begin = () => { offline(game); if (!$('modal').classList.contains('open')) tutorial(); };
+  if (!S.name) {
+    $('start').hidden = false;
+    game.toggleAuto(true);
+    const go = () => {
+      const v = $('nameIn').value.trim().slice(0, 16);
+      if (!v) { $('nameIn').focus(); toast('Hãy đặt một đạo hiệu'); return; }
+      S.name = v; saveLocal();
+      $('start').hidden = true;
+      game.toggleAuto(false);
+      game.canvas.focus();
+      tutorial();
+      net.pushRank();
+    };
+    $('startBtn').onclick = go;
+    $('nameIn').onkeydown = e => { if (e.key === 'Enter') go(); };
+  } else begin();
+
+  net.init();
+  setInterval(() => { saveLocal(); net.cloudSave(); }, 20000);
+  addEventListener('visibilitychange', () => { if (document.hidden) { saveLocal(); net.cloudSave(true); } });
+  addEventListener('pagehide', () => saveLocal());
+  window.claude?.hot?.snapshot?.(() => ({ S }));
+}
+
+const hot = window.claude?.hot;
+if (hot?.ready) hot.ready(boot); else boot(hot?.data ?? {});

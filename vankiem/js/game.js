@@ -1,0 +1,1285 @@
+// Vân Kiếm Lục — lõi trò chơi: camera góc nhìn thứ ba, điều khiển, chiến đấu, AI, hiệu ứng
+import * as THREE from 'three';
+import { ZONES, MOBS, SKILLS, BEAST_BY, CRAR, GRADES, PILLS, LEVEL_CAP } from './data.js';
+import {
+  S, emit, on, rnd, ri, pick, calcStats, gainExp, rollDrop, addItem, track, itemName, beastMult, saveLocal,
+} from './state.js';
+import { buildHero, buildCreature } from './models.js';
+import { World, heightAt, BOUND } from './world.js';
+import { Post, U as LOOK } from './look.js';
+
+const V3 = THREE.Vector3;
+const _v = new V3(), _v2 = new V3();
+export const DUEL_HP = 6;
+const ARENA_R = 16;
+const BOSS_KILLS = 40;
+const angDiff = (a, b) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
+const dirOf = y => _v.set(Math.sin(y), 0, Math.cos(y));
+const d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+
+// ---------- hệ hạt ----------
+class Particles {
+  constructor(scene, n = 2000) {
+    this.n = n; this.i = 0;
+    const g = new THREE.BufferGeometry();
+    this.pos = new Float32Array(n * 3); this.col = new Float32Array(n * 3); this.size = new Float32Array(n);
+    this.vel = new Float32Array(n * 3); this.life = new Float32Array(n); this.max = new Float32Array(n); this.grav = new Float32Array(n); this.s0 = new Float32Array(n);
+    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
+    g.setAttribute('pcol', new THREE.BufferAttribute(this.col, 3));
+    g.setAttribute('psize', new THREE.BufferAttribute(this.size, 1));
+    this.g = g;
+    this.mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { scale: { value: 400 } },
+      vertexShader: 'attribute vec3 pcol; attribute float psize; uniform float scale; varying vec3 vc; void main(){ vc=pcol; vec4 mv=modelViewMatrix*vec4(position,1.0); gl_PointSize=psize*scale/max(0.1,-mv.z); gl_Position=projectionMatrix*mv; }',
+      fragmentShader: 'varying vec3 vc; void main(){ vec2 c=gl_PointCoord-0.5; float d=length(c); if(d>0.5) discard; float a=smoothstep(0.5,0.0,d); gl_FragColor=vec4(vc*a*1.2,a); }',
+    });
+    this.pts = new THREE.Points(g, this.mat); this.pts.frustumCulled = false; this.pts.renderOrder = 5;
+    scene.add(this.pts);
+    this.c = new THREE.Color();
+  }
+  emit(x, y, z, o = {}) {
+    const n = o.n ?? 10, spd = o.spd ?? 4, life = o.life ?? 0.7, size = o.size ?? 0.25;
+    this.c.set(o.col ?? 0xffffff);
+    for (let k = 0; k < n; k++) {
+      const i = this.i = (this.i + 1) % this.n, j = i * 3;
+      this.pos[j] = x + (Math.random() - 0.5) * (o.spread ?? 0.3); this.pos[j + 1] = y + (Math.random() - 0.5) * (o.spread ?? 0.3); this.pos[j + 2] = z + (Math.random() - 0.5) * (o.spread ?? 0.3);
+      const a = Math.random() * Math.PI * 2, e = (Math.random() - 0.3) * Math.PI * (o.flat ? 0.15 : 0.6), s = spd * (0.4 + Math.random() * 0.6);
+      this.vel[j] = Math.cos(a) * Math.cos(e) * s + (o.vx || 0); this.vel[j + 1] = Math.sin(e) * s + (o.up ?? 2); this.vel[j + 2] = Math.sin(a) * Math.cos(e) * s + (o.vz || 0);
+      const cc = o.col2 && Math.random() < 0.5 ? new THREE.Color(o.col2) : this.c;
+      this.col[j] = cc.r; this.col[j + 1] = cc.g; this.col[j + 2] = cc.b;
+      this.life[i] = this.max[i] = life * (0.6 + Math.random() * 0.6);
+      this.s0[i] = size * (0.6 + Math.random() * 0.8); this.grav[i] = o.grav ?? 6;
+    }
+  }
+  update(dt) {
+    for (let i = 0; i < this.n; i++) {
+      if (this.life[i] <= 0) { this.size[i] = 0; continue; }
+      this.life[i] -= dt;
+      const j = i * 3;
+      this.vel[j + 1] -= this.grav[i] * dt;
+      this.vel[j] *= 0.98; this.vel[j + 2] *= 0.98;
+      this.pos[j] += this.vel[j] * dt; this.pos[j + 1] += this.vel[j + 1] * dt; this.pos[j + 2] += this.vel[j + 2] * dt;
+      this.size[i] = this.life[i] > 0 ? this.s0[i] * Math.min(1, this.life[i] / this.max[i] * 1.6) : 0;
+    }
+    this.g.attributes.position.needsUpdate = true; this.g.attributes.pcol.needsUpdate = true; this.g.attributes.psize.needsUpdate = true;
+  }
+}
+
+// ---------- vệt kiếm ----------
+class Trail {
+  constructor(scene, n = 14) {
+    this.n = n; this.pts = [];
+    const g = new THREE.BufferGeometry();
+    this.p = new Float32Array(n * 2 * 3); this.a = new Float32Array(n * 2);
+    g.setAttribute('position', new THREE.BufferAttribute(this.p, 3));
+    g.setAttribute('alpha', new THREE.BufferAttribute(this.a, 1));
+    const idx = [];
+    for (let i = 0; i < n - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    g.setIndex(idx);
+    this.g = g;
+    this.mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      uniforms: { col: { value: new THREE.Color(0x9fdcff) } },
+      vertexShader: 'attribute float alpha; varying float va; void main(){ va=alpha; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+      fragmentShader: 'uniform vec3 col; varying float va; void main(){ gl_FragColor=vec4(col*va, va); }',
+    });
+    this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 6;
+    scene.add(this.mesh);
+  }
+  update(active, base, tip) {
+    if (active) { this.pts.unshift([base.clone(), tip.clone()]); if (this.pts.length > this.n) this.pts.pop(); }
+    else if (this.pts.length) { this.pts.pop(); if (this.pts.length) this.pts.pop(); }
+    const m = this.pts.length;
+    for (let i = 0; i < m; i++) {
+      const [b, t] = this.pts[i], f = 1 - i / m;
+      this.p.set([b.x, b.y, b.z, t.x, t.y, t.z], i * 6);
+      this.a[i * 2] = 0.05 * f; this.a[i * 2 + 1] = 0.85 * f;
+    }
+    this.g.setDrawRange(0, Math.max(0, (m - 1) * 6));
+    this.g.attributes.position.needsUpdate = true; this.g.attributes.alpha.needsUpdate = true;
+  }
+}
+
+// ---------- hình khối hiệu ứng dùng chung ----------
+const FXG = {};
+const fxg = (k, f) => FXG[k] || (FXG[k] = f());
+const addMat = (c, o = 0.9) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+
+export class Game {
+  constructor(canvas, overlay) {
+    this.canvas = canvas; this.overlay = overlay;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(55, 1, 0.1, 1000);
+    this.world = new World(this.scene);
+    this.post = new Post(this.renderer);
+    this.post.setStyle(S.set.style || 'vivid');
+    this.parts = new Particles(this.scene);
+    this.trail = new Trail(this.scene);
+    this.units = []; this.pets = []; this.projs = []; this.fx = []; this.teles = [];
+    this.t = 0; this.mode = 'zone'; this.auto = false; this.paused = false;
+    this.cam = { yaw: 0, pitch: 0.44, dist: 9, touched: 0, cur: new V3(), look: new V3() };
+    this.input = { keys: {}, atk: false, joy: { x: 0, z: 0 } };
+    this.zoneKills = 0; this.boss = null; this.shake = 0; this.hitstop = 0;
+    this.dmgPool = []; this.barPool = [];
+    this.netSendT = 0;
+    this.buildOverlay();
+    this.resize();
+    addEventListener('resize', () => this.resize());
+    this.bindInput();
+    on('equip', () => this.refreshPlayer());
+    on('team', () => this.player && this.attachPets(this.player, S.team.map(id => [id, S.beasts[id]?.s || 1])));
+    on('levelup', () => this.onLevel());
+  }
+
+  setQuality(q) {
+    const dpr = window.devicePixelRatio || 1;
+    this.renderer.setPixelRatio(q === 'high' ? Math.min(dpr, 2) : q === 'med' ? Math.min(dpr, 1.25) : 1);
+    this.renderer.shadowMap.enabled = q !== 'low';
+    this.world.setShadowQuality(q);
+    this.post.enabled = q !== 'low';
+    this.resize();
+  }
+  resize() {
+    const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    this.post?.setSize(w, h, this.renderer.getPixelRatio());
+    this.parts.mat.uniforms.scale.value = h * 0.5 / Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    this.W = w; this.H = h;
+  }
+
+  // ======================================================================
+  // ĐIỀU KHIỂN
+  // ======================================================================
+  bindInput() {
+    const K = this.input.keys;
+    addEventListener('keydown', e => {
+      if (e.target.closest && e.target.closest('input,textarea,select')) return;
+      const k = e.key.toLowerCase();
+      K[k] = true;
+      if (k === 'j') this.input.atk = true;
+      if (k === 'k' || k === ' ' || k === 'shift') { this.dodge(); e.preventDefault(); }
+      if (k === '1' || k === 'u') this.useSkill(0);
+      if (k === '2' || k === 'i') this.useSkill(1);
+      if (k === '3' || k === 'o') this.useSkill(2);
+      if (k === 'h' || k === 'r') this.potion();
+      if (k === 't') this.toggleAuto();
+      if (k === 'q') this.cam.yaw += 0.35;
+      if (k === 'e') this.cam.yaw -= 0.35;
+      if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
+    });
+    addEventListener('keyup', e => { const k = e.key.toLowerCase(); K[k] = false; if (k === 'j') this.input.atk = false; });
+    addEventListener('blur', () => { for (const k in K) K[k] = false; this.input.atk = false; });
+
+    const cv = this.canvas;
+    const ptrs = new Map();
+    cv.addEventListener('contextmenu', e => e.preventDefault());
+    cv.addEventListener('pointerdown', e => {
+      cv.setPointerCapture?.(e.pointerId);
+      const touch = e.pointerType === 'touch';
+      const p = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: 0, btn: e.button, joy: false };
+      if (touch && e.clientX < this.W * 0.45 && !this.joyId) { p.joy = true; this.joyId = e.pointerId; this.joyShow(e.clientX, e.clientY); }
+      ptrs.set(e.pointerId, p);
+      if (!touch && e.button === 0) { this.clickT = performance.now(); }
+    });
+    cv.addEventListener('pointermove', e => {
+      const p = ptrs.get(e.pointerId); if (!p) return;
+      const dx = e.clientX - p.x, dy = e.clientY - p.y;
+      p.x = e.clientX; p.y = e.clientY; p.moved += Math.abs(dx) + Math.abs(dy);
+      if (p.joy) {
+        let jx = (p.x - p.sx) / 55, jy = (p.y - p.sy) / 55;
+        const l = Math.hypot(jx, jy); if (l > 1) { jx /= l; jy /= l; }
+        this.input.joy.x = jx; this.input.joy.z = -jy;
+        this.joyKnob(jx, jy);
+      } else if (p.moved > 4) {
+        this.cam.yaw -= dx * 0.0062; this.cam.pitch = clamp(this.cam.pitch + dy * 0.0045, 0.05, 1.25);
+        this.cam.touched = this.t;
+        if (!e.pointerType || e.pointerType === 'mouse') this.input.atk = false;
+      }
+    });
+    const up = e => {
+      const p = ptrs.get(e.pointerId); if (!p) return;
+      ptrs.delete(e.pointerId);
+      if (p.joy) { this.joyId = null; this.input.joy.x = this.input.joy.z = 0; this.joyHide(); }
+      if (e.pointerType === 'mouse' && p.btn === 0) {
+        if (p.moved <= 4) this.queueAttack();
+        this.input.atk = false;
+      }
+    };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    cv.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button === 0) { this.holdT = setTimeout(() => { const p = ptrs.get(e.pointerId); if (p && p.moved <= 4) this.input.atk = true; }, 180); } });
+    cv.addEventListener('wheel', e => { this.cam.dist = clamp(this.cam.dist + e.deltaY * 0.01, 3.5, 16); e.preventDefault(); }, { passive: false });
+  }
+  joyShow(x, y) { const j = this.joyEl; j.style.display = 'block'; j.style.left = x + 'px'; j.style.top = y + 'px'; this.joyKnob(0, 0); }
+  joyKnob(x, y) { this.joyEl.firstChild.style.transform = `translate(${x * 40}px,${y * 40}px)`; }
+  joyHide() { this.joyEl.style.display = 'none'; }
+  press(k, down) {
+    if (k === 'atk') { this.input.atk = down; if (down) this.queueAttack(); }
+    else if (down) {
+      if (k === 'dodge') this.dodge();
+      else if (k === 's1') this.useSkill(0); else if (k === 's2') this.useSkill(1); else if (k === 's3') this.useSkill(2);
+      else if (k === 'pot') this.potion();
+    }
+  }
+  toggleAuto(v) { this.auto = v ?? !this.auto; emit('auto', this.auto); }
+
+  moveInput() {
+    const K = this.input.keys;
+    let f = (K.w || K.arrowup ? 1 : 0) - (K.s || K.arrowdown ? 1 : 0);
+    let r = (K.d || K.arrowright ? 1 : 0) - (K.a || K.arrowleft ? 1 : 0);
+    f += this.input.joy.z; r += this.input.joy.x;
+    const l = Math.hypot(f, r);
+    if (l < 0.12) return null;
+    if (l > 1) { f /= l; r /= l; }
+    const y = this.cam.yaw;
+    return new V3(Math.sin(y) * f - Math.cos(y) * r, 0, Math.cos(y) * f + Math.sin(y) * r);
+  }
+
+  // ======================================================================
+  // DOM: số sát thương, thanh máu
+  // ======================================================================
+  buildOverlay() {
+    const o = this.overlay;
+    for (let i = 0; i < 60; i++) { const el = document.createElement('div'); el.className = 'dmg'; o.appendChild(el); this.dmgPool.push({ el, life: 0, p: new V3() }); }
+    for (let i = 0; i < 28; i++) {
+      const el = document.createElement('div'); el.className = 'hpb';
+      el.innerHTML = '<b></b><i></i><span></span>';
+      o.appendChild(el); this.barPool.push(el);
+    }
+    this.joyEl = document.createElement('div'); this.joyEl.className = 'joy'; this.joyEl.innerHTML = '<i></i>'; o.appendChild(this.joyEl);
+  }
+  text(p, s, cls = '', up = 1) {
+    const d = this.dmgPool.find(x => x.life <= 0) || this.dmgPool[0];
+    d.life = 1; d.p.copy(p); d.p.y += up; d.p.x += rnd(-0.3, 0.3);
+    d.el.textContent = s; d.el.className = 'dmg ' + cls; d.el.style.display = 'block';
+  }
+  project(p) {
+    _v2.copy(p).project(this.camera);
+    if (_v2.z > 1) return null;
+    return [(_v2.x * 0.5 + 0.5) * this.W, (-_v2.y * 0.5 + 0.5) * this.H];
+  }
+  updateOverlay(dt) {
+    for (const d of this.dmgPool) {
+      if (d.life <= 0) continue;
+      d.life -= dt * 1.1; d.p.y += dt * 1.4;
+      const s = this.project(d.p);
+      if (!s || d.life <= 0) { d.el.style.display = 'none'; d.life = 0; continue; }
+      d.el.style.transform = `translate(${s[0]}px,${s[1]}px) translate(-50%,-50%) scale(${0.8 + Math.min(1, (1 - d.life) * 6) * 0.3})`;
+      d.el.style.opacity = Math.min(1, d.life * 2.5);
+    }
+    let bi = 0;
+    const cp = this.camera.position;
+    const list = this.units.filter(u => !u.isPlayer && !u.dead && (u.hp < u.mhp || u.elite || u.boss || u.kind === 'hero') && u.root.position.distanceTo(cp) < 40);
+    for (const u of list) {
+      if (bi >= this.barPool.length) break;
+      _v2.copy(u.root.position); _v2.y += u.h + 0.35;
+      const s = this.project(_v2); if (!s) continue;
+      const el = this.barPool[bi++];
+      el.style.display = 'block';
+      el.style.transform = `translate(${s[0]}px,${s[1]}px) translate(-50%,-100%)`;
+      el.className = 'hpb' + (u.elite ? ' elite' : '') + (u.boss ? ' boss' : '') + (u.kind === 'hero' ? ' foe' : '');
+      el.children[0].style.width = (u.hp / u.mhp * 100) + '%';
+      el.children[1].style.width = (u.ghp / u.mhp * 100) + '%';
+      const nm = u.kind === 'hero' ? u.name : (u.elite ? 'Tinh anh · ' : '') + u.name + ' · ' + u.lv;
+      if (el.children[2].textContent !== nm) el.children[2].textContent = nm;
+    }
+    for (; bi < this.barPool.length; bi++) this.barPool[bi].style.display = 'none';
+  }
+
+  // ======================================================================
+  // ĐƠN VỊ
+  // ======================================================================
+  heroLook(s) { return s.look || { robe: 0xf1f4f2, robe2: 0x2f8a7e, hair: 0x1b1820, ribbon: 0x9fe3d8 }; }
+  ground(x, z) { return this.mode === 'zone' ? heightAt(x, z) : 0; }
+
+  addHero(o) {
+    const m = buildHero(o.look || {});
+    const u = {
+      kind: 'hero', model: m, root: m.root, h: m.height, r: m.radius, pos: new V3(o.x || 0, 0, o.z || 0), yaw: o.yaw || 0,
+      kb: new V3(), team: o.team, st: o.st, lv: o.lv, name: o.name || '', isPlayer: !!o.isPlayer, ai: !!o.ai, remote: !!o.remote,
+      hp: 0, mhp: 0, ghp: 0, mp: 100, mmp: 100, cds: [0, 0, 0], combo: 0, comboT: 0, atkT: -1, atkDur: 0.42, hitDone: false, queued: 0,
+      dodgeT: 0, dodgeCd: 0, dodgeDir: new V3(), shieldT: 0, potCd: 0, invul: 0, flash: 0, dead: false, deadT: 0,
+      castT: 0, slowT: 0, state: { mode: 'idle', p: 0, t: 0, spd: 0, combo: 1 }, spd: 0, pets: [], hpMul: o.hpMul || 1, wanderT: 0,
+      aiT: 0, aiDodgeT: 0,
+    };
+    u.mhp = u.st.hp * u.hpMul; u.hp = u.ghp = u.mhp;
+    u.pos.y = this.ground(u.pos.x, u.pos.z);
+    this.scene.add(u.root);
+    this.units.push(u);
+    if (o.glow) m.setGlow(o.glow);
+    if (o.team !== undefined && o.beasts) this.attachPets(u, o.beasts);
+    return u;
+  }
+  weaponGlow() {
+    const w = S.eq.wpn;
+    if (!w) return 0x6a8090;
+    if (w.dv) return { thanhphong: 0x6ff0c0, tudien: 0xa87cff, huyetam: 0xff4a4a, hansuong: 0x9fdfff, luuvan: 0xffffff, thaihu: 0x5ad0ff, cuutieu: 0xc98cff, vanco: 0x7aff9a }[w.dv] || 0x9fdcff;
+    return [0x8aa0b0, 0x6fe08a, 0x5aaeff, 0xb07cff, 0xffa23c, 0xff4a5a][w.g];
+  }
+  refreshPlayer() {
+    const p = this.player; if (!p || this.mode !== 'zone') return;
+    const ratio = p.hp / p.mhp;
+    p.st = calcStats(); p.lv = S.lv;
+    p.mhp = p.st.hp; p.hp = Math.min(p.mhp, Math.max(1, ratio * p.mhp)); p.ghp = Math.min(p.ghp, p.mhp);
+    p.model.setGlow(this.weaponGlow());
+    this.trail.mat.uniforms.col.value.set(this.weaponGlow());
+  }
+  attachPets(owner, list) {
+    for (const pt of owner.pets) { this.scene.remove(pt.root); pt.model.M.dispose(); this.pets = this.pets.filter(x => x !== pt); }
+    owner.pets = [];
+    list.forEach(([id, star], i) => {
+      const b = BEAST_BY[id]; if (!b) return;
+      const m = buildCreature(b.arch, b.look, b.arch === 'serpent' ? 0.55 : 0.85);
+      const pt = { kind: 'pet', b, star, owner, model: m, root: m.root, pos: owner.pos.clone().add(new V3(i - 1, 0, -1.5)), yaw: 0, cd: rnd(0.2, 1), bcd: rnd(2, 5), hcd: 3, state: { mode: 'idle', p: 0 }, spd: 0, slot: i, target: null };
+      pt.mult = 1 + 0.25 * ((star || 1) - 1);
+      this.scene.add(pt.root);
+      owner.pets.push(pt); this.pets.push(pt);
+    });
+  }
+  addMob(key, lv, x, z, o = {}) {
+    const D = MOBS[key];
+    const elite = !!o.elite, boss = !!D.boss;
+    const m = buildCreature(D.arch, D.look, elite ? 1.35 : 1);
+    if (elite && !m.aura) {
+      const aura = new THREE.Mesh(fxg('ring', () => new THREE.RingGeometry(0.6, 0.95, 32)), addMat(0xffc94a, 0.55));
+      aura.rotation.x = -Math.PI / 2; aura.position.y = 0.05; aura.scale.setScalar(m.radius * 2.2); m.root.add(aura); m.aura = aura;
+    }
+    const hpBase = (40 + 14 * lv + 1.15 * lv * lv) * D.hp;
+    const atkBase = (7 + 2.6 * lv + 0.06 * lv * lv) * D.atk;
+    const u = {
+      kind: 'mob', key, D, model: m, root: m.root, h: m.height, r: Math.max(0.45, m.radius), flyer: m.flyer,
+      pos: new V3(x, 0, z), yaw: rnd(0, 6.28), kb: new V3(), team: 1, lv, name: D.n, elite, boss,
+      mhp: hpBase * (boss ? 28 : elite ? 5 : 1), atk: atkBase * (boss ? 2.2 : elite ? 1.6 : 1), def: 2 + 1.6 * lv,
+      spd: D.spd * (elite ? 1.1 : 1), at: D.at, state: { mode: 'idle', p: 0 }, cd: rnd(0.5, 1.5), aggro: false, home: new V3(x, 0, z),
+      wander: new V3(x, 0, z), wanderT: rnd(1, 4), atkT: -1, flash: 0, dead: false, deadT: 0, slowT: 0, chargeT: 0, chargeCd: rnd(2, 4),
+      special: 6, invul: boss ? 1.5 : 0,
+    };
+    u.hp = u.ghp = u.mhp;
+    u.pos.y = this.ground(x, z);
+    this.scene.add(u.root);
+    this.units.push(u);
+    return u;
+  }
+  removeUnit(u) {
+    this.scene.remove(u.root); u.model.M.dispose();
+    for (const pt of u.pets || []) { this.scene.remove(pt.root); pt.model.M.dispose(); }
+    this.pets = this.pets.filter(p => p.owner !== u);
+    this.units = this.units.filter(x => x !== u);
+  }
+  clearAll() {
+    for (const u of this.units.slice()) this.removeUnit(u);
+    for (const p of this.projs) this.scene.remove(p.mesh);
+    for (const f of this.fx) this.scene.remove(f.mesh);
+    for (const t of this.teles) this.scene.remove(t.mesh);
+    this.projs = []; this.fx = []; this.teles = []; this.units = []; this.pets = [];
+    this.boss = null; this.player = null; this.enemyHero = null;
+  }
+
+  // ======================================================================
+  // CHẾ ĐỘ: VÙNG ĐẤT / LUẬN KIẾM
+  // ======================================================================
+  startZone(zi) {
+    this.clearAll();
+    this.mode = 'zone'; this.duel = null;
+    S.zone = zi;
+    this.world.build(zi);
+    this.zoneKills = 0;
+    const st = calcStats();
+    this.player = this.addHero({ isPlayer: true, team: 0, st, lv: S.lv, name: S.name, x: 0, z: 3, yaw: 0, look: this.heroLook(S), beasts: S.team.map(id => [id, S.beasts[id].s]) });
+    this.player.model.setGlow(this.weaponGlow());
+    this.trail.mat.uniforms.col.value.set(this.weaponGlow());
+    this.cam.yaw = 0; this.cam.init = false;
+    this.spawnT = 0;
+    for (let i = 0; i < 10; i++) this.spawnMob(true);
+    emit('zone', zi);
+  }
+  spawnMob(initial = false) {
+    const Z = ZONES[S.zone], p = this.player;
+    let x, z, tries = 0;
+    do {
+      const a = rnd(0, 6.28), d = initial ? rnd(14, 45) : rnd(20, 36);
+      x = (initial ? 0 : p.pos.x) + Math.cos(a) * d; z = (initial ? 0 : p.pos.z) + Math.sin(a) * d; tries++;
+    } while (tries < 12 && (Math.hypot(x, z) > BOUND - 4 || Math.hypot(x, z - 10) < 13));
+    if (Math.hypot(x, z) > BOUND - 4) return;
+    const lv = clamp(S.lv + ri(-2, 1), Z.lv[0], Z.lv[1]);
+    const elite = Math.random() < 0.06;
+    this.addMob(pick(Z.mobs), lv + (elite ? 1 : 0), x, z, { elite });
+  }
+  summonBoss() {
+    if (this.mode !== 'zone' || this.boss || this.zoneKills < BOSS_KILLS || !this.player || this.player.dead) return false;
+    const Z = ZONES[S.zone], p = this.player;
+    const f = dirOf(p.yaw).clone();
+    let x = p.pos.x + f.x * 11, z = p.pos.z + f.z * 11;
+    const r = Math.hypot(x, z); if (r > BOUND - 6) { x *= (BOUND - 6) / r; z *= (BOUND - 6) / r; }
+    this.boss = this.addMob(Z.boss, Z.lv[1] + 2, x, z);
+    this.boss.aggro = true;
+    this.zoneKills = 0;
+    this.shake = 0.8;
+    this.ring(this.boss.pos, 0xff5a5a, 8, 0.8);
+    this.parts.emit(x, this.boss.pos.y + 1, z, { n: 80, col: 0xff4a4a, col2: 0x2a0000, spd: 10, life: 1.2, size: 0.5 });
+    emit('banner', { t: MOBS[Z.boss].n, s: 'Yêu vương xuất thế', boss: true });
+    return true;
+  }
+  startDuel(o) {
+    // o: { opp:{name,lv,st,look,beasts,rating,glow}, online, net }
+    this.clearAll();
+    this.mode = 'duel'; this.duel = { ...o, t: 90, over: false, start: 2.5 };
+    this.world.buildArena();
+    const st = calcStats();
+    this.player = this.addHero({ isPlayer: true, team: 0, st, lv: S.lv, name: S.name, x: 0, z: -7, yaw: 0, look: this.heroLook(S), beasts: S.team.map(id => [id, S.beasts[id].s]), hpMul: DUEL_HP, glow: this.weaponGlow() });
+    this.trail.mat.uniforms.col.value.set(this.weaponGlow());
+    const e = o.opp;
+    this.enemyHero = this.addHero({ team: 1, st: e.st, lv: e.lv, name: e.name, x: 0, z: 7, yaw: Math.PI, look: e.look, beasts: e.beasts || [], hpMul: DUEL_HP, ai: !o.online, remote: !!o.online, glow: e.glow });
+    if (o.online) { this.enemyHero.netPos = this.enemyHero.pos.clone(); this.enemyHero.netYaw = Math.PI; }
+    this.cam.yaw = 0; this.cam.init = false;
+    emit('duelStart', this.duel);
+  }
+  endDuel(res) {
+    if (!this.duel || this.duel.over) return;
+    this.duel.over = true; this.duel.res = res;
+    emit('duelEnd', { res, duel: this.duel });
+  }
+  leaveDuel() { this.duel = null; this.startZone(S.zone); }
+
+  // ======================================================================
+  // HÀNH ĐỘNG NGƯỜI CHƠI
+  // ======================================================================
+  canAct(u) { return u && !u.dead && u.dodgeT <= 0 && u.castT <= 0 && !(this.duel && this.duel.start > 0); }
+  queueAttack() { const p = this.player; if (p) p.queued = 0.35; }
+  startAttack(u) {
+    if (!this.canAct(u) || u.atkT >= 0) return;
+    u.combo = u.comboT > 0 ? (u.combo % 3) + 1 : 1;
+    u.atkDur = (u.combo === 3 ? 0.55 : 0.42) / (1 + (u.st.aspd || 0) / 100);
+    u.atkT = 0; u.hitDone = false; u.queued = 0;
+    // khóa mục tiêu mềm
+    const t = this.softTarget(u, 7);
+    if (t) u.yaw = Math.atan2(t.pos.x - u.pos.x, t.pos.z - u.pos.z);
+  }
+  softTarget(u, range) {
+    let best = null, bs = 1e9;
+    const f = dirOf(u.yaw).clone();
+    for (const o of this.foes(u)) {
+      const d = d2(o.pos, u.pos); if (d > range + o.r) continue;
+      _v2.set(o.pos.x - u.pos.x, 0, o.pos.z - u.pos.z).normalize();
+      const s = d * (1.6 - f.dot(_v2));
+      if (s < bs) { bs = s; best = o; }
+    }
+    return best;
+  }
+  foes(u) { return this.units.filter(x => x.team !== u.team && !x.dead); }
+  dodge(u = this.player) {
+    if (!u || u.dead || u.dodgeCd > 0 || u.castT > 0 || (this.duel && this.duel.start > 0)) return;
+    const mv = u.isPlayer ? this.moveInput() : null;
+    u.dodgeDir.copy(mv || u.aiDodgeDir || dirOf(u.yaw)).normalize();
+    u.yaw = Math.atan2(u.dodgeDir.x, u.dodgeDir.z);
+    u.dodgeT = 0.3; u.dodgeCd = 0.85; u.invul = 0.34; u.atkT = -1;
+    this.parts.emit(u.pos.x, u.pos.y + 0.8, u.pos.z, { n: 14, col: 0xdff6ff, spd: 2, life: 0.5, size: 0.3, grav: 0 });
+    if (u.isPlayer) this.netFx('dodge');
+  }
+  potion(u = this.player) {
+    if (!u || u.dead || u.potCd > 0 || S.potions <= 0 || !u.isPlayer) return;
+    if (this.duel) return emit('toast', 'Không dùng đan dược trong luận kiếm');
+    S.potions--; u.potCd = 8;
+    this.heal(u, u.mhp * 0.4);
+    this.parts.emit(u.pos.x, u.pos.y + 1, u.pos.z, { n: 30, col: 0x7aff9a, col2: 0xffffff, spd: 2, up: 3, life: 0.9, size: 0.3, grav: -1 });
+  }
+  heal(u, n) { if (u.dead) return; u.hp = Math.min(u.mhp, u.hp + n); this.text(u.root.position, '+' + Math.round(n), 'heal', u.h); }
+  useSkill(i, u = this.player) {
+    const sk = SKILLS[i];
+    if (!this.canAct(u)) return;
+    if ((u.isPlayer || u.remote === false) && u.lv < sk.lv) { if (u.isPlayer) emit('toast', `Cần cấp ${sk.lv} để lĩnh ngộ ${sk.n}`); return; }
+    if (u.cds[i] > 0) return;
+    if (u.mp < sk.mp) { if (u.isPlayer) emit('toast', 'Không đủ linh lực'); return; }
+    u.mp -= sk.mp; u.cds[i] = sk.cd * (1 - (u.st.cdr || 0) / 100);
+    u.atkT = -1;
+    if (u.isPlayer) track('skills');
+    const t = this.softTarget(u, 14);
+    if (t) u.yaw = Math.atan2(t.pos.x - u.pos.x, t.pos.z - u.pos.z);
+    const mul = sk.mul * (1 + (u.st.skill || 0) / 100);
+    if (i === 0) {
+      u.castT = 0.32; u.state.mode = 'atk'; u.combo = 2; u.atkT = 0; u.atkDur = 0.32; u.hitDone = true;
+      this.wave(u, mul, 1);
+    } else if (i === 1) {
+      u.castT = 0.6;
+      const c = t ? t.pos.clone() : u.pos.clone().add(dirOf(u.yaw).clone().multiplyScalar(6));
+      this.swordRain(u, c, mul);
+    } else {
+      u.castT = 0.45;
+      u.shieldT = 5;
+      this.heal(u, u.mhp * 0.2);
+      this.goldShield(u);
+      this.ring(u.pos, 0xffd76a, 4.5, 0.5);
+      for (const o of this.foes(u)) {
+        const d = d2(o.pos, u.pos);
+        if (d < 4 + o.r) { _v2.set(o.pos.x - u.pos.x, 0, o.pos.z - u.pos.z).normalize().multiplyScalar(9); this.damage(u, o, mul, { kb: _v2 }); }
+      }
+      this.shake = Math.max(this.shake, 0.3);
+    }
+    if (u.isPlayer) this.netFx('s' + (i + 1), i === 1 && t ? { x: t.pos.x, z: t.pos.z } : {});
+  }
+
+  // ======================================================================
+  // KỸ NĂNG & HIỆU ỨNG
+  // ======================================================================
+  wave(u, mul, scale = 1, cosmetic = false) {
+    const g = fxg('crescent', () => { const g = new THREE.TorusGeometry(1.5, 0.14, 6, 28, Math.PI); g.rotateX(Math.PI / 2); g.rotateY(Math.PI / 2); return g; });
+    const col = u.isPlayer ? this.weaponGlow() : (u.glowCol || 0xff8a8a);
+    const mesh = new THREE.Mesh(g, addMat(col, 0.95));
+    const f = dirOf(u.yaw).clone();
+    mesh.position.copy(u.pos).add(f.clone().multiplyScalar(1)); mesh.position.y += 1.0;
+    mesh.rotation.y = u.yaw; mesh.scale.setScalar(scale);
+    this.scene.add(mesh);
+    this.projs.push({ kind: 'wave', src: u, team: u.team, mesh, vel: f.multiplyScalar(24), life: 0.85, r: 1.6 * scale, mul, hit: new Set(), pierce: true, cosmetic });
+  }
+  swordRain(u, c, mul, cosmetic = false) {
+    const col = u.isPlayer ? this.weaponGlow() : 0xff8a8a;
+    const g = fxg('fsword', () => { const g = new THREE.BoxGeometry(0.12, 1.6, 0.04); g.translate(0, 0.8, 0); return g; });
+    for (let i = 0; i < 10; i++) {
+      const a = rnd(0, 6.28), r = Math.sqrt(Math.random()) * 3.4;
+      const x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r, gy = this.ground(x, z);
+      const mesh = new THREE.Mesh(g, addMat(col, 0.95));
+      mesh.rotation.x = Math.PI; mesh.position.set(x, gy + 14, z); mesh.visible = false;
+      this.scene.add(mesh);
+      this.fx.push({ kind: 'sword', mesh, t: -i * 0.07 - 0.15, x, z, gy, src: u, mul, cosmetic });
+    }
+    this.ring(c, col, 3.6, 0.9, 0.25);
+  }
+  goldShield(u) {
+    const mesh = new THREE.Mesh(fxg('shield', () => new THREE.IcosahedronGeometry(1.2, 2)), addMat(0xffd76a, 0.28));
+    mesh.position.copy(u.pos); this.scene.add(mesh);
+    this.fx.push({ kind: 'shield', mesh, u, t: 0 });
+  }
+  ring(p, col, r, dur = 0.5, h = 0.1) {
+    const mesh = new THREE.Mesh(fxg('ring', () => new THREE.RingGeometry(0.6, 0.95, 32)), addMat(col, 0.9));
+    mesh.rotation.x = -Math.PI / 2; mesh.position.set(p.x, this.ground(p.x, p.z) + h, p.z);
+    this.scene.add(mesh);
+    this.fx.push({ kind: 'ring', mesh, t: 0, dur, r });
+  }
+  lightning(p, col = 0xd0b8ff) {
+    const pts = []; let x = p.x + rnd(-2, 2), z = p.z + rnd(-2, 2);
+    for (let i = 0; i <= 8; i++) { const k = i / 8; pts.push(new V3(x + (p.x - x) * k + rnd(-0.6, 0.6) * (1 - k), p.y + 14 * (1 - k), z + (p.z - z) * k + rnd(-0.6, 0.6) * (1 - k))); }
+    const g = new THREE.BufferGeometry().setFromPoints(pts);
+    const mesh = new THREE.Line(g, new THREE.LineBasicMaterial({ color: col, transparent: true, blending: THREE.AdditiveBlending }));
+    this.scene.add(mesh);
+    this.fx.push({ kind: 'bolt', mesh, t: 0, own: true });
+    this.parts.emit(p.x, p.y + 0.3, p.z, { n: 18, col, col2: 0xffffff, spd: 6, life: 0.4, size: 0.3 });
+  }
+  pillar(p, col, dur = 1.6, r = 1.2) {
+    const mesh = new THREE.Mesh(fxg('pillar', () => { const g = new THREE.CylinderGeometry(1, 1, 30, 24, 1, true); g.translate(0, 15, 0); return g; }), addMat(col, 0.35));
+    mesh.position.copy(p); mesh.scale.set(r, 1, r); this.scene.add(mesh);
+    this.fx.push({ kind: 'pillar', mesh, t: 0, dur, r });
+  }
+  telegraph(x, z, r, dur, cb, col = 0xff3a3a) {
+    const grp = new THREE.Group();
+    const y = this.ground(x, z) + 0.08;
+    const edge = new THREE.Mesh(fxg('tring', () => new THREE.RingGeometry(0.96, 1, 48)), addMat(col, 0.9));
+    const fill = new THREE.Mesh(fxg('tdisc', () => new THREE.CircleGeometry(1, 48)), addMat(col, 0.25));
+    edge.rotation.x = fill.rotation.x = -Math.PI / 2;
+    grp.add(edge); grp.add(fill); grp.position.set(x, y, z); grp.scale.setScalar(r);
+    this.scene.add(grp);
+    const t = { x, z, r, t: 0, dur, cb, mesh: grp, fill };
+    this.teles.push(t);
+    return t;
+  }
+  mobShot(m, target, o = {}) {
+    const col = o.col ?? (m.D.look.glow || m.D.look.acc);
+    const mesh = new THREE.Mesh(fxg('orb', () => new THREE.SphereGeometry(0.28, 10, 8)), addMat(col, 0.95));
+    mesh.position.copy(m.pos); mesh.position.y += m.flyer ? 1.4 : m.h * 0.55;
+    const tp = target.pos.clone(); tp.y += 1;
+    const vel = tp.sub(mesh.position).normalize().multiplyScalar(o.spd ?? 13);
+    if (o.ang) vel.applyAxisAngle(new V3(0, 1, 0), o.ang);
+    this.scene.add(mesh);
+    this.projs.push({ kind: 'orb', src: m, team: 1, mesh, vel, life: o.life ?? 2.2, r: 0.5, mul: o.mul ?? 1, hit: new Set(), col });
+  }
+  petShot(pt, target, o = {}) {
+    const col = pt.b.look.glow || pt.b.look.acc;
+    const mesh = new THREE.Mesh(fxg('porb', () => new THREE.SphereGeometry(0.18, 8, 6)), addMat(col, 0.95));
+    mesh.position.copy(pt.root.position); mesh.position.y += pt.model.flyer ? 1.3 : 0.8;
+    this.scene.add(mesh);
+    this.projs.push({ kind: 'porb', src: pt, team: pt.owner.team, mesh, vel: new V3(), home: target, life: 1.6, r: 0.6, mul: o.mul ?? 1, hit: new Set(), slow: o.slow, col });
+  }
+
+  // ======================================================================
+  // SÁT THƯƠNG
+  // ======================================================================
+  statsOf(src) {
+    if (src.kind === 'hero') return { atk: src.st.atk, crit: src.st.crit, cdmg: src.st.cdmg, lv: src.lv, ls: src.st.ls };
+    if (src.kind === 'pet') { const o = src.owner; return { atk: o.st.atk * CRAR[src.b.r].d * src.mult, crit: o.st.crit, cdmg: o.st.cdmg, lv: o.lv, ls: 0 }; }
+    return { atk: src.atk, crit: src.elite || src.boss ? 10 : 5, cdmg: 150, lv: src.lv, ls: 0 };
+  }
+  damage(src, tgt, mul, o = {}) {
+    if (!tgt || tgt.dead || (tgt.invul > 0 && !o.force)) return 0;
+    const s = this.statsOf(src);
+    let raw = s.atk * mul;
+    const crit = Math.random() < s.crit / 100;
+    if (crit) raw *= s.cdmg / 100;
+    raw *= rnd(0.92, 1.08);
+    // đối thủ trực tuyến: gửi sát thương thô, bên kia tự tính phòng ngự
+    if (tgt.remote) {
+      this.net?.sendHit({ d: Math.round(raw), c: crit, lv: s.lv, kx: o.kb ? +o.kb.x.toFixed(2) : 0, kz: o.kb ? +o.kb.z.toFixed(2) : 0 });
+      const est = this.mitigate(raw, s.lv, tgt);
+      this.text(tgt.root.position, Math.round(est), crit ? 'crit' : 'hit', tgt.h);
+      tgt.flash = 1;
+      if (o.kb) tgt.kb.add(o.kb);
+      return est;
+    }
+    const d = this.applyDamage(tgt, raw, s.lv, crit, o.kb);
+    if (s.ls && src.kind === 'hero' && d > 0) src.hp = Math.min(src.mhp, src.hp + d * s.ls / 100);
+    if (tgt.dead) this.onKill(tgt, src);
+    if (src.isPlayer || (src.kind === 'pet' && src.owner.isPlayer)) { if (crit) this.shake = Math.max(this.shake, 0.12); }
+    return d;
+  }
+  mitigate(raw, lv, tgt) {
+    const K = 120 + 12 * lv;
+    const def = tgt.kind === 'hero' ? tgt.st.def : tgt.def;
+    let d = raw * K / (K + def);
+    if (tgt.shieldT > 0) d *= 0.5;
+    return d;
+  }
+  applyDamage(tgt, raw, lv, crit, kb) {
+    let d = this.mitigate(raw, lv, tgt);
+    if (tgt.boss && tgt.invul > 0) d = 0;
+    tgt.hp -= d; tgt.flash = 1;
+    if (kb) tgt.kb.add(kb.clone().multiplyScalar(tgt.boss ? 0.15 : tgt.elite ? 0.5 : 1));
+    const cls = tgt.isPlayer ? 'hurt' : crit ? 'crit' : 'hit';
+    this.text(tgt.root.position, Math.round(d) + (crit ? '!' : ''), cls, tgt.h);
+    const c = tgt.isPlayer ? 0xff5a5a : 0xffe0a0;
+    this.parts.emit(tgt.pos.x, tgt.pos.y + tgt.h * 0.55, tgt.pos.z, { n: crit ? 14 : 7, col: c, col2: 0xffffff, spd: crit ? 7 : 4, life: 0.4, size: 0.22 });
+    if (tgt.isPlayer) { this.shake = Math.max(this.shake, 0.18); emit('hurt'); if (tgt.state.mode !== 'atk' && tgt.castT <= 0) tgt.hurtT = 0.18; }
+    if (tgt.hp <= 0) { tgt.hp = 0; tgt.dead = true; tgt.deadT = 0; }
+    return d;
+  }
+  netHit(m) {
+    // trúng đòn từ đối thủ trực tuyến
+    const p = this.player; if (!p || p.dead || !this.duel || this.duel.over) return;
+    if (p.invul > 0) { this.text(p.root.position, 'Né', 'miss', p.h); return; }
+    const lv = clamp(+m.lv || 1, 1, 100);
+    let raw = clamp(+m.d || 0, 0, 1e8);
+    const est = this.mitigate(raw, lv, p);
+    if (est > p.mhp * 0.3) raw *= p.mhp * 0.3 / est; // chặn số liệu bất thường
+    const kb = (m.kx || m.kz) ? new V3(clamp(+m.kx || 0, -12, 12), 0, clamp(+m.kz || 0, -12, 12)) : null;
+    this.applyDamage(p, raw, lv, !!m.c, kb);
+    if (p.dead) this.endDuel('lose');
+  }
+  onKill(u, killer) {
+    if (u.kind === 'hero') {
+      if (this.mode === 'duel') this.endDuel(u.isPlayer ? 'lose' : 'win');
+      else if (u.isPlayer) { emit('toast', 'Trọng thương! Hồi phục tại truyền tống trận…'); this.reviveT = 4; if (this.boss) { this.despawnBoss(); } }
+      return;
+    }
+    if (u.kind !== 'mob') return;
+    this.parts.emit(u.pos.x, u.pos.y + u.h * 0.5, u.pos.z, { n: u.boss ? 120 : 26, col: u.D.look.glow || u.D.look.body, col2: 0xfff4c0, spd: u.boss ? 12 : 6, life: 0.9, size: u.boss ? 0.5 : 0.3 });
+    if (this.mode !== 'zone') return;
+    // phần thưởng
+    const Z = ZONES[S.zone], zi = S.zone, p = this.player;
+    const st = p.st;
+    const mul = u.boss ? 30 : u.elite ? 4 : 1;
+    let exp = (8 + 3 * u.lv) * mul;
+    if (S.lv - u.lv > 5) exp *= 0.3;
+    const silver = Math.round((3 + 1.5 * u.lv) * (u.boss ? 25 : u.elite ? 3 : 1) * (1 + (st.gold || 0) / 100));
+    gainExp(Math.round(exp));
+    S.silver += silver;
+    track('kills');
+    if (u.elite) track('elite');
+    this.text(u.root.position, `+${Math.round(exp)} tu vi`, 'exp', u.h + 0.6);
+    const loot = [];
+    const give = (it, kind) => { const r = addItem(it); loot.push({ it, salv: r.salvaged }); this.lootFx(u.pos, GRADES[it.g].c); };
+    if (u.boss) {
+      track('boss');
+      const first = !S.bossKilled[zi];
+      for (let i = 0; i < 3; i++) give(rollDrop(u.lv, 'boss'));
+      const ls = first ? 300 : 40; S.stones += ls; loot.push({ txt: `${ls} Linh thạch`, c: '#9fe8ff' });
+      if (first || Math.random() < 0.6) { S.pills[zi]++; loot.push({ txt: PILLS[zi], c: '#ffd76a' }); }
+      S.iron += 10 + zi * 5; loot.push({ txt: `${10 + zi * 5} Tinh thiết`, c: '#c9d4dc' });
+      S.bossKilled[zi] = true;
+      if (S.unlocked < Math.min(ZONES.length, zi + 2)) { S.unlocked = Math.min(ZONES.length, zi + 2); if (zi + 1 < ZONES.length) emit('banner', { t: ZONES[zi + 1].n, s: 'Vùng đất mới đã mở' }); }
+      this.boss = null;
+      this.shake = 1;
+      saveLocal();
+    } else {
+      if (Math.random() < (u.elite ? 0.65 : 0.09)) give(rollDrop(u.lv, u.elite ? 'elite' : 'normal'));
+      if (Math.random() < (u.elite ? 0.3 : 0.025)) { const n = u.elite ? ri(15, 30) : ri(3, 8) + zi * 2; S.stones += n; loot.push({ txt: `${n} Linh thạch`, c: '#9fe8ff' }); }
+      if (Math.random() < (u.elite ? 0.5 : 0.06)) { const n = ri(1, 2) * (1 + Math.floor(zi / 2)) * (u.elite ? 3 : 1); S.iron += n; loot.push({ txt: `${n} Tinh thiết`, c: '#c9d4dc' }); }
+      if (Math.random() < (u.elite ? 0.15 : 0.015)) { S.potions++; loot.push({ txt: 'Hồi Huyết Đan', c: '#ff8a8a' }); }
+      if (u.elite && Math.random() < 0.04) { S.pills[zi]++; loot.push({ txt: PILLS[zi], c: '#ffd76a' }); }
+      if (!this.boss) this.zoneKills = Math.min(BOSS_KILLS, this.zoneKills + (u.elite ? 3 : 1));
+    }
+    if (loot.length) emit('loot', loot);
+    emit('kill', u);
+  }
+  despawnBoss() {
+    if (!this.boss) return;
+    const b = this.boss; this.boss = null;
+    b.dead = true; b.deadT = 0.6; b.fade = true;
+    this.zoneKills = BOSS_KILLS;
+    emit('toast', 'Yêu vương đã rút lui. Hãy khiêu chiến lại khi sẵn sàng.');
+  }
+  lootFx(p, col) {
+    const mesh = new THREE.Mesh(fxg('loot', () => new THREE.OctahedronGeometry(0.22, 0)), addMat(col, 1));
+    mesh.position.set(p.x, p.y + 1, p.z);
+    const beam = new THREE.Mesh(fxg('beam', () => { const g = new THREE.CylinderGeometry(0.06, 0.06, 4, 6, 1, true); g.translate(0, 2, 0); return g; }), addMat(col, 0.5));
+    mesh.add(beam);
+    this.scene.add(mesh);
+    this.fx.push({ kind: 'loot', mesh, t: 0, vel: new V3(rnd(-2, 2), 6, rnd(-2, 2)) });
+  }
+  onLevel() {
+    const p = this.player; if (!p || this.mode !== 'zone') return;
+    this.refreshPlayer(); p.hp = p.mhp; p.mp = p.mmp;
+    this.pillar(p.pos, 0xffd76a, 1.4, 1.1);
+    this.parts.emit(p.pos.x, p.pos.y + 1, p.pos.z, { n: 60, col: 0xffd76a, col2: 0xffffff, spd: 5, up: 4, life: 1.2, size: 0.35, grav: -1 });
+  }
+  tribulation(done) {
+    // độ kiếp: lôi kiếp giáng xuống khi đột phá cảnh giới
+    const p = this.player; if (!p) return done?.();
+    this.tribT = 0; this.tribDone = done;
+    emit('banner', { t: 'Lôi kiếp giáng thế', s: 'Đột phá cảnh giới' });
+  }
+
+  // ======================================================================
+  // CẬP NHẬT
+  // ======================================================================
+  update(dt) {
+    dt = Math.min(dt, 0.05);
+    this.t += dt;
+    let sdt = dt;
+    if (this.hitstop > 0) { this.hitstop -= dt; sdt = dt * 0.08; }
+    if (this.paused) sdt = 0;
+    const p = this.player;
+    if (sdt > 0) {
+      if (this.duel) this.updateDuel(sdt);
+      for (const u of this.units.slice()) {
+        if (u.kind === 'hero') this.updateHero(u, sdt); else this.updateMob(u, sdt);
+      }
+      for (const pt of this.pets) this.updatePet(pt, sdt);
+      this.separate();
+      this.updateProjs(sdt);
+      this.updateFx(sdt);
+      this.updateTeles(sdt);
+      this.parts.update(sdt);
+      if (this.mode === 'zone') this.updateZone(sdt);
+      if (this.tribT !== undefined) this.updateTrib(sdt);
+    }
+    if (p) {
+      const active = p.atkT >= 0 && p.atkT / p.atkDur > 0.15 && p.atkT / p.atkDur < 0.8;
+      this.trail.update(active, p.model.base.getWorldPosition(_v2).clone(), p.model.tip.getWorldPosition(new V3()));
+      this.world.follow(p.root.position);
+    }
+    this.world.update(this.t, dt, p ? p.root.position : _v.set(0, 0, 0), this.camera.position);
+    this.updateCamera(dt);
+    this.updateOverlay(dt);
+    if (this.duel?.online && p) { this.netSendT -= dt; if (this.netSendT <= 0) { this.netSendT = 1 / 15; this.net?.sendState(this.netState()); } }
+    LOOK.uTime.value = this.t;
+    if (p) LOOK.uFocus.value.set(p.root.position.x, p.root.position.y + p.h * 0.55, p.root.position.z);
+    this.post.render(this.scene, this.camera, this.t);
+  }
+  netState() {
+    const p = this.player;
+    return { x: +p.pos.x.toFixed(2), z: +p.pos.z.toFixed(2), y: +p.yaw.toFixed(2), m: p.state.mode, c: p.combo, p: +(p.state.p || 0).toFixed(2), s: +p.spd.toFixed(1), hp: Math.round(p.hp), mhp: Math.round(p.mhp), sh: p.shieldT > 0 ? 1 : 0, d: p.dead ? 1 : 0 };
+  }
+  netRecv(st) {
+    const e = this.enemyHero; if (!e || !e.remote) return;
+    e.netPos.set(clamp(+st.x || 0, -30, 30), 0, clamp(+st.z || 0, -30, 30)); e.netYaw = +st.y || 0;
+    e.netMode = String(st.m || 'idle'); e.combo = clamp(+st.c || 1, 1, 3); e.netP = +st.p || 0; e.spd = clamp(+st.s || 0, 0, 20);
+    e.mhp = Math.max(1, +st.mhp || e.mhp); e.hp = clamp(+st.hp, 0, e.mhp); e.shieldT = st.sh ? 0.5 : 0;
+    if (st.d && !e.dead) { e.dead = true; e.hp = 0; this.endDuel('win'); }
+  }
+  netFx(k, d = {}) { if (this.duel?.online) this.net?.sendFx({ k, ...d }); }
+  netFxRecv(m) {
+    const e = this.enemyHero; if (!e || !e.remote) return;
+    if (m.k === 's1') this.wave(e, 0, 1, true);
+    else if (m.k === 's2') this.swordRain(e, new V3(+m.x || e.pos.x, 0, +m.z || e.pos.z), 0, true);
+    else if (m.k === 's3') { this.goldShield(e); this.ring(e.pos, 0xffd76a, 4.5, 0.5); }
+    else if (m.k === 'dodge') this.parts.emit(e.pos.x, e.pos.y + 0.8, e.pos.z, { n: 14, col: 0xdff6ff, spd: 2, life: 0.5, size: 0.3, grav: 0 });
+  }
+
+  updateDuel(dt) {
+    const D = this.duel;
+    if (D.start > 0) { const prev = Math.ceil(D.start); D.start -= dt; if (Math.ceil(D.start) !== prev && D.start > 0) emit('countdown', Math.ceil(D.start)); if (D.start <= 0) emit('countdown', 0); return; }
+    if (D.over) return;
+    D.t -= dt;
+    if (D.t <= 0) {
+      const a = this.player.hp / this.player.mhp, b = this.enemyHero.hp / this.enemyHero.mhp;
+      this.endDuel(a > b ? 'win' : a < b ? 'lose' : 'draw');
+    }
+  }
+
+  updateZone(dt) {
+    const p = this.player;
+    if (this.reviveT > 0) {
+      this.reviveT -= dt;
+      if (this.reviveT <= 0) {
+        p.dead = false; p.hp = p.mhp; p.mp = p.mmp; p.pos.set(0, 0, 3); p.pos.y = heightAt(0, 3); p.invul = 2;
+        this.pillar(p.pos, 0x9fe8ff, 1.2, 1);
+      }
+    }
+    // duy trì số yêu thú
+    const alive = this.units.filter(u => u.kind === 'mob' && !u.dead && !u.boss).length;
+    this.spawnT -= dt;
+    if (alive < 16 && this.spawnT <= 0) { this.spawnMob(); this.spawnT = 0.8; }
+    for (const u of this.units) if (u.kind === 'mob' && !u.boss && !u.dead && d2(u.pos, p.pos) > 58) { u.dead = true; u.deadT = 1; u.silent = true; }
+    if (this.auto && this.zoneKills >= BOSS_KILLS && !this.boss && !p.dead && p.hp > p.mhp * 0.7) this.summonBoss();
+    // tự hồi khi ngoài chiến đấu
+    if (!p.dead) {
+      const near = this.units.some(u => u.kind === 'mob' && !u.dead && u.aggro && d2(u.pos, p.pos) < 14);
+      p.ooc = near ? 0 : (p.ooc || 0) + dt;
+      if (p.ooc > 3) p.hp = Math.min(p.mhp, p.hp + p.mhp * 0.04 * dt);
+      if (S.set.autoPotion && p.hp < p.mhp * 0.35 && S.potions > 0 && p.potCd <= 0) this.potion();
+    }
+  }
+
+  updateHero(u, dt) {
+    const st = u.state;
+    st.t += dt;
+    for (let i = 0; i < 3; i++) u.cds[i] = Math.max(0, u.cds[i] - dt);
+    u.dodgeCd -= dt; u.invul -= dt; u.shieldT -= dt; u.potCd -= dt; u.comboT -= dt; u.castT -= dt; u.queued -= dt;
+    u.hurtT = (u.hurtT || 0) - dt;
+    u.flash = Math.max(0, u.flash - dt * 6);
+    u.model.M.flash(u.flash * 0.7);
+    u.ghp += (u.hp - u.ghp) * Math.min(1, dt * (u.ghp > u.hp ? 2.5 : 20));
+    if (u.dead) {
+      u.deadT += dt;
+      st.mode = 'dead'; u.model.pose({ mode: 'dead', t: st.t, spd: 0 }, dt);
+      u.root.position.copy(u.pos);
+      return;
+    }
+    u.mp = Math.min(u.mmp, u.mp + dt * 6);
+    if (u.remote) return this.updateRemote(u, dt);
+    let move = null;
+    const duelWait = this.duel && (this.duel.start > 0 || this.duel.over);
+    if (!duelWait) {
+      if (u.isPlayer) {
+        move = this.moveInput();
+        if (this.auto && !move) move = this.heroAI(u, dt);
+        else if (u.isPlayer && (this.input.atk || u.queued > 0)) this.startAttack(u);
+      } else if (u.ai) move = this.heroAI(u, dt);
+    }
+    // tấn công
+    if (u.atkT >= 0) {
+      u.atkT += dt;
+      const p = u.atkT / u.atkDur;
+      if (!u.hitDone && p >= 0.36) { u.hitDone = true; this.swingHit(u); }
+      if (p >= 1) { u.atkT = -1; u.comboT = 0.45; if (u.combo === 3) u.comboT = 0; }
+    }
+    // lướt né
+    let spd = 0;
+    if (u.dodgeT > 0) {
+      u.dodgeT -= dt;
+      u.pos.addScaledVector(u.dodgeDir, 22 * dt);
+      spd = 10;
+      if (Math.random() < 0.6) this.parts.emit(u.pos.x, u.pos.y + 0.9, u.pos.z, { n: 2, col: u.isPlayer ? this.weaponGlow() : 0xffb0b0, spd: 0.5, life: 0.35, size: 0.35, grav: 0, up: 0 });
+    } else if (move && u.castT <= 0) {
+      const sp = 6.2 * (u.atkT >= 0 ? 0.25 : 1) * (u.slowT > 0 ? 0.6 : 1);
+      u.pos.addScaledVector(move, sp * dt);
+      spd = sp;
+      if (u.atkT < 0) { const ty = Math.atan2(move.x, move.z); u.yaw += angDiff(u.yaw, ty) * Math.min(1, dt * 14); }
+    }
+    u.spd += (spd - u.spd) * Math.min(1, dt * 10);
+    // bị đẩy lùi
+    if (u.kb.lengthSq() > 0.01) { u.pos.addScaledVector(u.kb, dt); u.kb.multiplyScalar(Math.pow(0.02, dt)); }
+    this.bound(u);
+    // tư thế
+    if (u.dodgeT > 0) st.mode = 'dodge';
+    else if (u.castT > 0 && u.atkT < 0) { st.mode = 'cast'; st.p = 1 - u.castT / 0.6; }
+    else if (u.atkT >= 0) { st.mode = 'atk'; st.p = u.atkT / u.atkDur; st.combo = u.combo; }
+    else if (u.hurtT > 0) st.mode = 'hit';
+    else st.mode = u.spd > 0.5 ? 'run' : 'idle';
+    st.spd = u.spd;
+    u.model.pose(st, dt);
+    u.root.position.copy(u.pos);
+    u.root.rotation.y = u.yaw;
+  }
+  updateRemote(u, dt) {
+    // đối thủ trực tuyến: nội suy vị trí từ trạng thái mạng
+    const k = Math.min(1, dt * 12);
+    u.pos.x += (u.netPos.x - u.pos.x) * k; u.pos.z += (u.netPos.z - u.pos.z) * k;
+    if (u.kb.lengthSq() > 0.01) { u.kb.multiplyScalar(Math.pow(0.02, dt)); }
+    u.yaw += angDiff(u.yaw, u.netYaw) * k;
+    u.pos.y = 0;
+    const st = u.state;
+    st.mode = u.netMode || 'idle'; st.p = u.netP || 0; st.combo = u.combo || 1; st.spd = u.spd || 0;
+    u.model.pose(st, dt);
+    u.root.position.copy(u.pos); u.root.rotation.y = u.yaw;
+  }
+  bound(u) {
+    if (this.mode === 'zone') {
+      const r = Math.hypot(u.pos.x, u.pos.z);
+      if (r > BOUND) { u.pos.x *= BOUND / r; u.pos.z *= BOUND / r; }
+      for (const c of this.world.colliders) {
+        const dx = u.pos.x - c.x, dz = u.pos.z - c.z, dd = dx * dx + dz * dz, rr = c.r + u.r * 0.8;
+        if (dd < rr * rr && dd > 1e-6) { const d = Math.sqrt(dd); u.pos.x = c.x + dx / d * rr; u.pos.z = c.z + dz / d * rr; }
+      }
+      u.pos.y = heightAt(u.pos.x, u.pos.z);
+    } else {
+      const r = Math.hypot(u.pos.x, u.pos.z);
+      if (r > ARENA_R) { u.pos.x *= ARENA_R / r; u.pos.z *= ARENA_R / r; }
+      u.pos.y = 0;
+    }
+  }
+  swingHit(u) {
+    const range = u.combo === 3 ? 3.5 : 3.0;
+    const cosLim = Math.cos(u.combo === 3 ? 1.05 : 1.2);
+    const f = dirOf(u.yaw).clone();
+    const mul = [1, 1.1, 1.65][u.combo - 1];
+    let n = 0;
+    for (const o of this.foes(u)) {
+      const d = d2(o.pos, u.pos);
+      if (d > range + o.r) continue;
+      _v2.set(o.pos.x - u.pos.x, 0, o.pos.z - u.pos.z).normalize();
+      if (f.dot(_v2) < cosLim && d > o.r + 0.7) continue;
+      const kb = _v2.clone().multiplyScalar(u.combo === 3 ? 8 : 2.5);
+      this.damage(u, o, mul, { kb });
+      n++;
+      if (u.st.fx.thunder && Math.random() < u.st.fx.thunder / 100) { this.lightning(o.pos); this.damage(u, o, 1.2); }
+    }
+    if (n) { u.mp = Math.min(u.mmp, u.mp + 3 * n); if (u.isPlayer) this.hitstop = 0.045; }
+    if (u.combo === 3) {
+      if (u.isPlayer) this.shake = Math.max(this.shake, 0.22);
+      const fp = u.pos.clone().addScaledVector(f, 1.6);
+      this.parts.emit(fp.x, fp.y + 0.2, fp.z, { n: 18, col: 0xd8cdb8, spd: 4, life: 0.5, size: 0.3, flat: true });
+      if (u.st.fx.wave) this.wave(u, 1.2, 0.9);
+    }
+  }
+
+  // AI cho nhân vật (tự động & đối thủ máy)
+  heroAI(u, dt) {
+    u.aiT -= dt;
+    // né vòng cảnh báo
+    for (const t of this.teles) {
+      if (t.dur - t.t < 0.75 && Math.hypot(u.pos.x - t.x, u.pos.z - t.z) < t.r + 0.4 && u.dodgeCd <= 0) {
+        u.aiDodgeDir = new V3(u.pos.x - t.x, 0, u.pos.z - t.z).normalize();
+        if (u.aiDodgeDir.lengthSq() < 0.1) u.aiDodgeDir.set(1, 0, 0);
+        this.dodge(u); u.aiDodgeDir = null; return null;
+      }
+    }
+    const foes = this.foes(u);
+    let tgt = null, bd = 1e9;
+    for (const o of foes) { const d = d2(o.pos, u.pos) - (o.boss ? 6 : 0); if (d < bd) { bd = d; tgt = o; } }
+    if (u.isPlayer && S.set.autoPotion && u.hp < u.mhp * 0.35) this.potion(u);
+    if (!tgt) {
+      // đi tuần quanh vùng
+      if (!u.wp || u.wanderT <= 0 || d2(u.wp, u.pos) < 2) { const a = rnd(0, 6.28), r = rnd(8, 40); u.wp = new V3(Math.cos(a) * r, 0, Math.sin(a) * r); u.wanderT = 8; }
+      u.wanderT -= dt;
+      return _v2.set(u.wp.x - u.pos.x, 0, u.wp.z - u.pos.z).normalize().clone();
+    }
+    const d = d2(tgt.pos, u.pos);
+    const near = foes.filter(o => d2(o.pos, u.pos) < 4.5).length;
+    // kỹ năng
+    if (u.aiT <= 0 && this.canAct(u)) {
+      u.aiT = 0.3;
+      if (u.lv >= 12 && u.cds[2] <= 0 && u.mp >= 30 && (u.hp < u.mhp * 0.55 || near >= 3)) { this.useSkill(2, u); return null; }
+      if (u.lv >= 5 && u.cds[1] <= 0 && u.mp >= 35 && d < 12 && (near >= 2 || tgt.boss || tgt.elite || tgt.kind === 'hero')) { this.useSkill(1, u); return null; }
+      if (u.cds[0] <= 0 && u.mp >= 20 && d < 11 && d > 2) { u.yaw = Math.atan2(tgt.pos.x - u.pos.x, tgt.pos.z - u.pos.z); this.useSkill(0, u); return null; }
+      // né đòn đối thủ
+      if (tgt.kind === 'hero' && tgt.atkT >= 0 && d < 3.5 && u.dodgeCd <= 0 && Math.random() < 0.25) {
+        u.aiDodgeDir = new V3(u.pos.x - tgt.pos.x, 0, u.pos.z - tgt.pos.z).normalize().applyAxisAngle(new V3(0, 1, 0), rnd(-1, 1));
+        this.dodge(u); u.aiDodgeDir = null; return null;
+      }
+    }
+    if (d > 2.5 + tgt.r) return _v2.set(tgt.pos.x - u.pos.x, 0, tgt.pos.z - u.pos.z).normalize().clone();
+    u.yaw = Math.atan2(tgt.pos.x - u.pos.x, tgt.pos.z - u.pos.z);
+    this.startAttack(u);
+    return null;
+  }
+
+  updateMob(u, dt) {
+    const st = u.state;
+    u.flash = Math.max(0, u.flash - dt * 6);
+    u.model.M.flash(u.flash * 0.8);
+    u.ghp += (u.hp - u.ghp) * Math.min(1, dt * (u.ghp > u.hp ? 2.5 : 20));
+    u.invul -= dt;
+    if (u.dead) {
+      u.deadT += dt;
+      const k = Math.min(1, u.deadT / 1.1);
+      u.root.position.y = u.pos.y - k * 0.8;
+      u.root.scale.setScalar(1 - k * 0.6);
+      u.model.M.fade(1 - k);
+      if (u.deadT > 1.1) this.removeUnit(u);
+      return;
+    }
+    u.slowT -= dt; u.cd -= dt; u.chargeCd -= dt; u.special -= dt;
+    const p = this.player;
+    const tgt = p && !p.dead ? p : null;
+    const dist = tgt ? d2(u.pos, tgt.pos) : 999;
+    if (!u.aggro && tgt && (dist < (u.elite ? 14 : 11) || u.hp < u.mhp)) u.aggro = true;
+    if (u.aggro && (!tgt || (!u.boss && d2(u.pos, u.home) > 34))) { u.aggro = false; u.hp = Math.min(u.mhp, u.hp + u.mhp * 0.3); }
+    const spd = u.spd * (u.slowT > 0 ? 0.6 : 1) * (u.boss && u.hp < u.mhp * 0.3 ? 1.25 : 1);
+    let mv = 0;
+    if (u.atkT >= 0) {
+      // đang ra đòn
+      u.atkT += dt;
+      const dur = u.atkDur;
+      st.mode = u.atkKind === 'cast' ? 'cast' : 'atk'; st.p = u.atkT / dur;
+      if (u.atkKind === 'charge' && u.atkT > 0.55 && u.atkT < 1.05) {
+        u.pos.addScaledVector(u.chargeDir, spd * 3.6 * dt); mv = spd * 3;
+        if (!u.hitDone && tgt && d2(u.pos, tgt.pos) < u.r + tgt.r + 0.5) { u.hitDone = true; this.damage(u, tgt, 1.4, { kb: u.chargeDir.clone().multiplyScalar(7) }); }
+      }
+      if (!u.hitDone && st.p >= 0.55 && u.atkKind === 'melee') {
+        u.hitDone = true;
+        if (tgt && dist < u.r + tgt.r + 1.5) this.damage(u, tgt, 1, { kb: dirOf(u.yaw).clone().multiplyScalar(2) });
+      }
+      if (!u.hitDone && st.p >= 0.6 && u.atkKind === 'cast') {
+        u.hitDone = true;
+        if (tgt) { if (u.boss) { for (let i = -2; i <= 2; i++) this.mobShot(u, tgt, { ang: i * 0.22, mul: 0.8 }); } else this.mobShot(u, tgt); }
+      }
+      if (u.atkT >= dur) { u.atkT = -1; u.cd = u.atkKind === 'cast' ? rnd(1.8, 2.6) : rnd(1.1, 1.6); }
+    } else if (u.aggro && tgt) {
+      const face = Math.atan2(tgt.pos.x - u.pos.x, tgt.pos.z - u.pos.z);
+      u.yaw += angDiff(u.yaw, face) * Math.min(1, dt * 8);
+      // chiêu đặc biệt của yêu vương / tinh anh
+      if ((u.boss || u.elite) && u.special <= 0 && dist < 16) {
+        u.special = u.boss ? rnd(6, 8) : rnd(9, 13);
+        if (u.boss && Math.random() < 0.45) {
+          // mưa cảnh báo quanh người chơi
+          for (let i = 0; i < 5; i++) {
+            const a = rnd(0, 6.28), r = i === 0 ? 0 : rnd(2, 6);
+            this.telegraph(tgt.pos.x + Math.cos(a) * r, tgt.pos.z + Math.sin(a) * r, 2.2, 1.3 + i * 0.12, t => this.blast(u, t.x, t.z, t.r, 1.3));
+          }
+        } else {
+          const r = u.boss ? 6 : 3.6;
+          this.telegraph(u.pos.x, u.pos.z, r, u.boss ? 1.4 : 1.2, t => this.blast(u, t.x, t.z, t.r, u.boss ? 1.8 : 1.4));
+          u.atkT = 0; u.atkDur = u.boss ? 1.4 : 1.2; u.atkKind = 'slam'; u.hitDone = true;
+        }
+      }
+      if (u.atkT < 0) {
+        const reach = u.r + tgt.r + 0.9;
+        const ranged = u.at === 'ranged';
+        if (u.at === 'charge' && u.chargeCd <= 0 && dist > 4 && dist < 11) {
+          u.atkT = 0; u.atkDur = 1.25; u.atkKind = 'charge'; u.hitDone = false; u.chargeCd = rnd(4, 6);
+          u.chargeDir = new V3(tgt.pos.x - u.pos.x, 0, tgt.pos.z - u.pos.z).normalize(); u.yaw = face;
+          if (u.elite || u.boss) this.telegraphLine(u, 11);
+        } else if (ranged && dist < 13 && u.cd <= 0) {
+          u.atkT = 0; u.atkDur = 0.8; u.atkKind = 'cast'; u.hitDone = false;
+        } else if (!ranged && dist <= reach && u.cd <= 0) {
+          u.atkT = 0; u.atkDur = 0.75; u.atkKind = 'melee'; u.hitDone = false;
+        } else {
+          const want = ranged ? 8 : reach - 0.3;
+          if (dist > want) { _v2.set(tgt.pos.x - u.pos.x, 0, tgt.pos.z - u.pos.z).normalize(); u.pos.addScaledVector(_v2, spd * dt); mv = spd; }
+          else if (ranged && dist < 5) { _v2.set(u.pos.x - tgt.pos.x, 0, u.pos.z - tgt.pos.z).normalize(); u.pos.addScaledVector(_v2, spd * 0.6 * dt); mv = spd * 0.6; }
+        }
+      }
+      st.mode = 'idle';
+    } else {
+      // lang thang
+      u.wanderT -= dt;
+      if (u.wanderT <= 0) { u.wanderT = rnd(3, 7); const a = rnd(0, 6.28); u.wander.set(u.home.x + Math.cos(a) * 5, 0, u.home.z + Math.sin(a) * 5); }
+      const d = d2(u.wander, u.pos);
+      if (d > 0.6) { _v2.set(u.wander.x - u.pos.x, 0, u.wander.z - u.pos.z).normalize(); u.pos.addScaledVector(_v2, spd * 0.35 * dt); mv = spd * 0.35; u.yaw += angDiff(u.yaw, Math.atan2(_v2.x, _v2.z)) * Math.min(1, dt * 5); }
+      st.mode = 'idle';
+    }
+    if (u.kb.lengthSq() > 0.01) { u.pos.addScaledVector(u.kb, dt); u.kb.multiplyScalar(Math.pow(0.02, dt)); }
+    this.bound(u);
+    u.model.anim(st, this.t + u.lv, dt, mv);
+    if (u.model.aura) u.model.aura.rotation.z += dt;
+    u.root.position.copy(u.pos);
+    u.root.rotation.y = u.yaw;
+  }
+  telegraphLine(u, len) {
+    const mesh = new THREE.Mesh(fxg('tline', () => { const g = new THREE.PlaneGeometry(1.4, 1); g.rotateX(-Math.PI / 2); g.translate(0, 0, 0.5); return g; }), addMat(0xff3a3a, 0.35));
+    mesh.position.copy(u.pos); mesh.position.y += 0.1; mesh.rotation.y = u.yaw; mesh.scale.set(1, 1, len);
+    this.scene.add(mesh);
+    this.fx.push({ kind: 'fade', mesh, t: 0, dur: 0.6 });
+  }
+  blast(src, x, z, r, mul) {
+    this.ring({ x, z }, 0xff6a3a, r, 0.45);
+    this.parts.emit(x, this.ground(x, z) + 0.3, z, { n: 30, col: 0xff8a3a, col2: 0xfff0a0, spd: 8, life: 0.6, size: 0.4, flat: true });
+    for (const o of this.foes(src)) if (Math.hypot(o.pos.x - x, o.pos.z - z) < r + o.r * 0.5) this.damage(src, o, mul, { kb: new V3(o.pos.x - x, 0, o.pos.z - z).normalize().multiplyScalar(6) });
+    if (this.player && Math.hypot(this.player.pos.x - x, this.player.pos.z - z) < r + 8) this.shake = Math.max(this.shake, 0.35);
+  }
+
+  updatePet(pt, dt) {
+    const o = pt.owner;
+    pt.cd -= dt; pt.bcd -= dt; pt.hcd -= dt;
+    if (o.dead) { pt.model.anim({ mode: 'idle', p: 0 }, this.t, dt, 0); pt.root.position.copy(pt.pos); return; }
+    const foes = this.foes(o).filter(f => d2(f.pos, o.pos) < 12);
+    let tgt = null, bd = 1e9;
+    for (const f of foes) { const d = d2(f.pos, pt.pos); if (d < bd) { bd = d; tgt = f; } }
+    const role = pt.b.ro;
+    let goal;
+    if (tgt && !(this.duel && (this.duel.start > 0 || this.duel.over))) {
+      const want = role === 'melee' ? tgt.r + 0.8 : 5;
+      const dd = d2(tgt.pos, pt.pos);
+      goal = dd > want ? tgt.pos : null;
+      pt.yaw += angDiff(pt.yaw, Math.atan2(tgt.pos.x - pt.pos.x, tgt.pos.z - pt.pos.z)) * Math.min(1, dt * 8);
+      if (pt.cd <= 0 && dd < want + 1.2) {
+        pt.cd = role === 'melee' ? 1.0 : 1.3;
+        pt.state.mode = 'atk'; pt.atkT = 0;
+        if (role === 'melee') { if (!o.remote) this.damage(pt, tgt, 1, { kb: new V3(tgt.pos.x - pt.pos.x, 0, tgt.pos.z - pt.pos.z).normalize().multiplyScalar(1.5) }); }
+        else if (!o.remote) this.petShot(pt, tgt, { slow: role === 'slow' });
+      }
+      if (role === 'burst' && pt.bcd <= 0 && !o.remote) {
+        pt.bcd = 6;
+        const c = tgt.pos.clone(), col = pt.b.look.glow || pt.b.look.acc;
+        this.ring(c, col, 3.5, 0.5);
+        this.parts.emit(c.x, c.y + 0.5, c.z, { n: 30, col, col2: 0xffffff, spd: 7, life: 0.6, size: 0.35 });
+        for (const f of this.foes(o)) if (d2(f.pos, c) < 3.5 + f.r) this.damage(pt, f, 2.5);
+      }
+    } else {
+      // theo chủ
+      const a = o.yaw + Math.PI + (pt.slot - 1) * 0.8;
+      goal = _v.set(o.pos.x + Math.sin(a) * 1.8, 0, o.pos.z + Math.cos(a) * 1.8).clone();
+      if (d2(goal, pt.pos) < 0.6) goal = null;
+      pt.yaw += angDiff(pt.yaw, o.yaw) * Math.min(1, dt * 4);
+    }
+    if (role === 'heal' && pt.hcd <= 0 && !o.remote && o.hp < o.mhp) {
+      pt.hcd = 4;
+      const amt = o.mhp * (0.025 + 0.012 * pt.b.r) * Math.sqrt(pt.mult);
+      this.heal(o, amt);
+      this.parts.emit(o.pos.x, o.pos.y + 1, o.pos.z, { n: 12, col: 0x9affb0, spd: 1.5, up: 2, life: 0.8, size: 0.25, grav: -1 });
+    }
+    let mv = 0;
+    if (goal) {
+      const dd = d2(goal, pt.pos);
+      _v2.set(goal.x - pt.pos.x, 0, goal.z - pt.pos.z).normalize();
+      const sp = Math.min(9, 4 + dd * 1.2);
+      pt.pos.addScaledVector(_v2, sp * dt); mv = sp;
+      if (!tgt) pt.yaw += angDiff(pt.yaw, Math.atan2(_v2.x, _v2.z)) * Math.min(1, dt * 8);
+    }
+    if (d2(pt.pos, o.pos) > 22) pt.pos.copy(o.pos);
+    pt.pos.y = this.ground(pt.pos.x, pt.pos.z);
+    if (pt.atkT !== undefined && pt.atkT >= 0) { pt.atkT += dt; pt.state.p = pt.atkT / 0.5; if (pt.atkT > 0.5) { pt.atkT = -1; pt.state.mode = 'idle'; } }
+    pt.model.anim(pt.state, this.t + pt.slot, dt, mv);
+    pt.root.position.copy(pt.pos); pt.root.rotation.y = pt.yaw;
+  }
+
+  separate() {
+    const us = this.units;
+    for (let i = 0; i < us.length; i++) {
+      const a = us[i]; if (a.dead || a.remote) continue;
+      for (let j = i + 1; j < us.length; j++) {
+        const b = us[j]; if (b.dead || b.remote) continue;
+        const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, rr = (a.r + b.r) * 0.85, dd = dx * dx + dz * dz;
+        if (dd < rr * rr && dd > 1e-6) {
+          const d = Math.sqrt(dd), push = (rr - d) * 0.5;
+          const wa = a.boss ? 0.1 : a.isPlayer ? 0.35 : 0.5, wb = b.boss ? 0.1 : b.isPlayer ? 0.35 : 0.5;
+          a.pos.x -= dx / d * push * wa * 2; a.pos.z -= dz / d * push * wa * 2;
+          b.pos.x += dx / d * push * wb * 2; b.pos.z += dz / d * push * wb * 2;
+        }
+      }
+    }
+  }
+
+  updateProjs(dt) {
+    for (const p of this.projs.slice()) {
+      p.life -= dt;
+      if (p.kind === 'porb' && p.home && !p.home.dead) {
+        _v2.copy(p.home.pos); _v2.y += p.home.h * 0.5;
+        const want = _v2.sub(p.mesh.position).normalize().multiplyScalar(16);
+        p.vel.lerp(want, Math.min(1, dt * 8));
+      }
+      p.mesh.position.addScaledVector(p.vel, dt);
+      if (p.kind === 'wave') { p.mesh.material.opacity = Math.min(0.95, p.life * 2); p.mesh.scale.multiplyScalar(1 + dt * 0.6); }
+      if (Math.random() < 0.5) this.parts.emit(p.mesh.position.x, p.mesh.position.y, p.mesh.position.z, { n: 1, col: p.col || 0xbfe8ff, spd: 0.4, life: 0.3, size: p.kind === 'wave' ? 0.5 : 0.25, grav: 0, up: 0 });
+      let done = p.life <= 0;
+      if (!done && !p.cosmetic) {
+        for (const u of this.units) {
+          if (u.team === p.team || u.dead || p.hit.has(u)) continue;
+          const dy = Math.abs(p.mesh.position.y - (u.pos.y + u.h * 0.5));
+          if (d2(p.mesh.position, u.pos) < p.r + u.r && dy < u.h * 0.7 + 0.8) {
+            p.hit.add(u);
+            if (p.kind === 'wave') this.damage(p.src, u, p.mul, { kb: p.vel.clone().normalize().multiplyScalar(3) });
+            else if (u.invul > 0 && u.kind === 'hero') { this.text(u.root.position, 'Né', 'miss', u.h); done = true; }
+            else { this.damage(p.src, u, p.mul); if (p.slow) u.slowT = 2; }
+            if (!p.pierce) { done = true; this.parts.emit(p.mesh.position.x, p.mesh.position.y, p.mesh.position.z, { n: 8, col: p.col, spd: 3, life: 0.3 }); break; }
+          }
+        }
+      }
+      if (done) { this.scene.remove(p.mesh); p.mesh.material.dispose(); this.projs.splice(this.projs.indexOf(p), 1); }
+    }
+  }
+  updateFx(dt) {
+    for (const f of this.fx.slice()) {
+      f.t += dt;
+      let done = false;
+      if (f.kind === 'ring') {
+        const k = f.t / f.dur; f.mesh.scale.setScalar(0.3 + k * f.r); f.mesh.material.opacity = 0.9 * (1 - k); done = k >= 1;
+      } else if (f.kind === 'pillar') {
+        const k = f.t / f.dur; f.mesh.material.opacity = 0.4 * Math.sin(k * Math.PI); f.mesh.scale.set(f.r * (1 - k * 0.5), 1, f.r * (1 - k * 0.5)); done = k >= 1;
+      } else if (f.kind === 'fade') {
+        f.mesh.material.opacity = 0.35 * (1 - f.t / f.dur); done = f.t >= f.dur;
+      } else if (f.kind === 'bolt') {
+        f.mesh.material.opacity = 1 - f.t / 0.25; done = f.t >= 0.25;
+      } else if (f.kind === 'shield') {
+        const u = f.u; f.mesh.position.copy(u.pos); f.mesh.position.y += 1;
+        f.mesh.rotation.y += dt; f.mesh.material.opacity = 0.18 + Math.sin(f.t * 8) * 0.06;
+        done = u.shieldT <= 0 || u.dead || !this.units.includes(u);
+      } else if (f.kind === 'sword') {
+        if (f.t >= 0) {
+          f.mesh.visible = true;
+          const k = Math.min(1, f.t / 0.22);
+          f.mesh.position.y = f.gy + 14 * (1 - k * k) + 0.2;
+          if (k >= 1 && !f.landed) {
+            f.landed = true;
+            this.parts.emit(f.x, f.gy + 0.2, f.z, { n: 12, col: f.mesh.material.color.getHex(), col2: 0xffffff, spd: 5, life: 0.4, size: 0.3, flat: true });
+            if (!f.cosmetic) for (const o of this.foes(f.src)) if (Math.hypot(o.pos.x - f.x, o.pos.z - f.z) < 1.9 + o.r) this.damage(f.src, o, f.mul);
+            if (f.src.isPlayer) this.shake = Math.max(this.shake, 0.08);
+          }
+          if (f.landed) f.mesh.material.opacity = Math.max(0, 0.95 - (f.t - 0.22) * 2.5);
+          done = f.t > 0.6;
+        }
+      } else if (f.kind === 'loot') {
+        if (f.t < 0.7) { f.vel.y -= 14 * dt; f.mesh.position.addScaledVector(f.vel, dt); const gy = this.ground(f.mesh.position.x, f.mesh.position.z) + 0.4; if (f.mesh.position.y < gy) { f.mesh.position.y = gy; f.vel.set(0, 0, 0); } }
+        else if (this.player) { const tp = this.player.pos.clone(); tp.y += 1; f.mesh.position.lerp(tp, Math.min(1, dt * 7)); if (f.mesh.position.distanceTo(tp) < 0.5) done = true; }
+        f.mesh.rotation.y += dt * 4;
+        if (f.t > 3) done = true;
+      }
+      if (done) { this.scene.remove(f.mesh); f.mesh.traverse(m => m.material?.dispose()); if (f.own) f.mesh.geometry.dispose(); this.fx.splice(this.fx.indexOf(f), 1); }
+    }
+  }
+  updateTeles(dt) {
+    for (const t of this.teles.slice()) {
+      t.t += dt;
+      const k = Math.min(1, t.t / t.dur);
+      t.fill.scale.setScalar(k);
+      t.fill.material.opacity = 0.2 + k * 0.25;
+      if (k >= 1) { this.scene.remove(t.mesh); this.teles.splice(this.teles.indexOf(t), 1); t.cb(t); }
+    }
+  }
+  updateTrib(dt) {
+    const p = this.player;
+    const prev = this.tribT; this.tribT += dt;
+    for (let i = 0; i < 6; i++) {
+      const at = 0.3 + i * 0.45;
+      if (prev < at && this.tribT >= at && p) {
+        const a = rnd(0, 6.28), r = i === 5 ? 0 : rnd(1, 3);
+        const q = p.pos.clone().add(new V3(Math.cos(a) * r, 0, Math.sin(a) * r));
+        this.lightning(q, i === 5 ? 0xfff0a0 : 0xc8b0ff);
+        this.ring(q, 0xc8b0ff, 3, 0.4);
+        this.shake = Math.max(this.shake, i === 5 ? 1 : 0.4);
+      }
+    }
+    if (this.tribT > 3.1) {
+      if (p) {
+        this.pillar(p.pos, 0xfff0a0, 2.2, 1.8);
+        this.parts.emit(p.pos.x, p.pos.y + 1, p.pos.z, { n: 140, col: 0xfff0a0, col2: 0xc8b0ff, spd: 9, up: 5, life: 1.5, size: 0.45, grav: 1 });
+      }
+      const d = this.tribDone; this.tribT = undefined; this.tribDone = null; d?.();
+    }
+  }
+
+  updateCamera(dt) {
+    const p = this.player; if (!p) return;
+    const C = this.cam;
+    // camera tự quay về sau lưng khi đang di chuyển (nếu người chơi không xoay)
+    if (this.t - C.touched > 2.5 && p.spd > 1 && p.atkT < 0) C.yaw += angDiff(C.yaw, p.yaw) * Math.min(1, dt * 0.9);
+    const target = _v2.set(p.root.position.x, p.root.position.y + 1.55, p.root.position.z);
+    C.look.lerp(target, Math.min(1, dt * 10));
+    const cp = Math.cos(C.pitch);
+    const want = new V3(C.look.x - Math.sin(C.yaw) * cp * C.dist, C.look.y + Math.sin(C.pitch) * C.dist, C.look.z - Math.cos(C.yaw) * cp * C.dist);
+    const gy = this.ground(want.x, want.z) + 0.6;
+    if (want.y < gy) want.y = gy;
+    if (!C.init) { C.init = true; C.look.copy(target); C.cur.copy(want); }
+    C.cur.lerp(want, Math.min(1, dt * 12));
+    this.camera.position.copy(C.cur);
+    if (this.shake > 0) {
+      const s = this.shake * (S.set.camShake ? 0.35 : 0.05);
+      this.camera.position.x += rnd(-s, s); this.camera.position.y += rnd(-s, s);
+      this.shake = Math.max(0, this.shake - dt * 2.2);
+    }
+    this.camera.lookAt(C.look);
+  }
+}

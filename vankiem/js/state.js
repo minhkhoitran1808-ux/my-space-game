@@ -1,0 +1,390 @@
+// Vân Kiếm Lục — trạng thái người chơi: lưu, chỉ số, trang bị, gacha, tiến trình
+import {
+  SLOTS, SLOT_BY, GRADES, SUBS, ITEM_NAMES, GRADE_PREFIX, DIVINE, DIVINE_BY, BEASTS, BEAST_BY, CRAR,
+  GACHA, LEVEL_CAP, PILLS, expNeed, ACH, DAILY,
+} from './data.js';
+
+const KEY = 'vankiem_save_v1';
+export const rnd = (a, b) => a + Math.random() * (b - a);
+export const ri = (a, b) => Math.floor(rnd(a, b + 1));
+export const pick = a => a[Math.floor(Math.random() * a.length)];
+
+// ---------- sự kiện ----------
+const subs = {};
+export const on = (ev, fn) => { (subs[ev] ||= []).push(fn); };
+export const emit = (ev, d) => { for (const f of subs[ev] || []) try { f(d); } catch (e) { console.error(e); } };
+
+export function dayKey(t = new Date()) {
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+}
+
+export function newSave() {
+  return {
+    v: 1, name: '', lv: 1, exp: 0,
+    silver: 300, stones: 1600, iron: 10, potions: 5,
+    tickets: { beast: 0, weapon: 10 },
+    pills: PILLS.map(() => 0),
+    zone: 0, unlocked: 1, bossKilled: [],
+    eq: {}, bag: [], nextId: 1,
+    beasts: {}, team: [],
+    pity: { bSSR: 0, bUR: 0, wHi: 0, wTop: 0 },
+    cnt: { kills: 0, boss: 0, elite: 0, pulls: 0, enh: 0, duelw: 0, skills: 0, duels: 0 },
+    ach: {},
+    daily: { date: '', prog: {}, claimed: {}, login: false },
+    pvp: { rating: 1000, w: 0, l: 0, honor: 0 },
+    set: { autoSalvage: 0, autoPotion: true, quality: 'high', camShake: true, style: 'vivid' },
+    tutorial: 0,
+    savedAt: 0, lastSeen: Date.now(),
+  };
+}
+
+export let S = newSave();
+
+function migrate(o) {
+  const d = newSave();
+  for (const k in d) if (o[k] === undefined) o[k] = d[k];
+  for (const k of ['tickets', 'pity', 'cnt', 'pvp', 'set', 'daily']) o[k] = { ...d[k], ...o[k] };
+  while (o.pills.length < PILLS.length) o.pills.push(0);
+  o.bag = (o.bag || []).filter(it => it && SLOT_BY[it.s]);
+  for (const k in o.eq) if (!o.eq[k] || !SLOT_BY[k]) delete o.eq[k];
+  for (const id in o.beasts) if (!BEAST_BY[id]) delete o.beasts[id];
+  o.team = (o.team || []).filter(id => o.beasts[id]);
+  return o;
+}
+
+export function loadLocal() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) return migrate(JSON.parse(raw));
+  } catch (e) { /* bộ nhớ trình duyệt có thể bị chặn */ }
+  return null;
+}
+export function setState(o) { S = migrate(o); emit('reset'); }
+export function saveLocal() {
+  S.savedAt = Date.now(); S.lastSeen = S.savedAt;
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { }
+  emit('saved');
+}
+export function wipe() { try { localStorage.removeItem(KEY); } catch (e) { } S = newSave(); emit('reset'); }
+
+// ---------- trang bị ----------
+export function itemMain(it) {
+  const sl = SLOT_BY[it.s];
+  const dv = it.dv ? 1.1 : 1;
+  return (sl.b + sl.g * it.il) * GRADES[it.g].m * (1 + 0.1 * it.e) * dv;
+}
+export function itemName(it) {
+  if (it.dv) return DIVINE_BY[it.dv].n;
+  return GRADE_PREFIX[it.g] + it.nm;
+}
+export function makeItem(s, g, il, src = 'farm', q = 0.55) {
+  const it = { id: S.nextId++, s, g, il: Math.max(1, Math.round(il)), e: 0, fs: 0, subs: [], src, nm: pick(ITEM_NAMES[s]) };
+  const pool = SUBS.slice();
+  for (let i = 0; i < GRADES[g].subs; i++) {
+    const sb = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+    const v = sb.min + (sb.max - sb.min) * rnd(q, 1) * (1 + 0.12 * g);
+    it.subs.push([sb.k, Math.round(v * 10) / 10]);
+  }
+  return it;
+}
+export function makeDivine(id, il) {
+  const dv = DIVINE_BY[id];
+  const it = makeItem('wpn', dv.g, il, 'gacha', 0.75);
+  it.dv = id;
+  return it;
+}
+
+// ---------- chỉ số ----------
+export function beastMult(id) { const b = S.beasts[id]; return b ? 1 + 0.25 * (b.s - 1) : 0; }
+
+export function calcStats(o = {}) {
+  const lv = o.lv ?? S.lv;
+  const rm = 1 + 0.1 * Math.floor((lv - 1) / 10);
+  const st = {
+    lv,
+    atk: (18 + 4.2 * lv + 0.04 * lv * lv) * rm,
+    hp: (180 + 38 * lv + 0.6 * lv * lv) * rm,
+    def: (6 + 2.2 * lv) * rm,
+    crit: 5, cdmg: 150, aspd: 0, ls: 0, skill: 0, cdr: 0, atkP: 0, hpP: 0, defP: 0, gold: 0,
+    fx: {}, team: 0, mp: 100,
+  };
+  const eq = o.eq ?? S.eq;
+  for (const sl of SLOTS) {
+    const it = eq[sl.k];
+    if (!it || (o.noGacha && it.src === 'gacha')) continue;
+    st[sl.main] += itemMain(it);
+    for (const [k, v] of it.subs) st[k] += v;
+    if (it.dv) for (const [k, v] of Object.entries(DIVINE_BY[it.dv].fx)) { if (k in st && typeof st[k] === 'number') st[k] += v; else st.fx[k] = v; }
+  }
+  if (!o.noGacha) {
+    // bộ sưu tập: mỗi sao +0,6% Công và Sinh lực
+    let stars = 0;
+    for (const id in S.beasts) stars += S.beasts[id].s;
+    st.atkP += stars * 0.6; st.hpP += stars * 0.6;
+    for (const id of S.team) {
+      const b = BEAST_BY[id]; if (!b) continue;
+      const m = beastMult(id), v = CRAR[b.r].b * 100 * m;
+      switch (b.st) {
+        case 'atk': st.atkP += v; break;
+        case 'hp': st.hpP += v * 1.4; break;
+        case 'def': st.defP += v * 1.6; break;
+        case 'crit': st.crit += v * 0.35; st.cdmg += v * 0.8; break;
+        case 'mix': st.atkP += v * 0.7; st.hpP += v * 0.7; break;
+        case 'gold': st.gold += v * 3; st.defP += v * 0.8; break;
+        case 'all': st.atkP += v * 0.6; st.hpP += v * 0.6; st.defP += v * 0.6; st.crit += v * 0.15; break;
+      }
+      st.team += CRAR[b.r].d * m;
+    }
+  }
+  st.atk *= 1 + st.atkP / 100;
+  st.hp *= 1 + st.hpP / 100;
+  st.def *= 1 + st.defP / 100;
+  st.crit = Math.min(st.crit, 80);
+  st.cdr = Math.min(st.cdr, 40);
+  st.aspd = Math.min(st.aspd, 60);
+  return st;
+}
+export function power(st) {
+  const dps = st.atk * (1 + st.crit / 100 * (st.cdmg / 100 - 1)) * (1 + st.aspd / 100) * (1 + st.skill / 200) * (1 + st.ls / 100);
+  return Math.round(dps * 3 + st.atk * st.team * 2.2 + st.hp * 0.25 + st.def * 4);
+}
+export function powerSplit() {
+  const full = power(calcStats()), farm = power(calcStats({ noGacha: true }));
+  return { full, farm, gacha: Math.max(0, full - farm), share: full ? Math.max(0, 1 - farm / full) : 0 };
+}
+export function powerWith(it) {
+  const eq = { ...S.eq, [it.s]: it };
+  return power(calcStats({ eq }));
+}
+
+// ---------- tu vi ----------
+export const maxedRealm = () => S.lv % 10 === 0 && S.lv < LEVEL_CAP && S.exp >= expNeed(S.lv);
+export function gainExp(n) {
+  if (S.lv >= LEVEL_CAP) { S.exp = Math.min(S.exp + n, expNeed(S.lv)); return; }
+  S.exp += n;
+  while (S.exp >= expNeed(S.lv)) {
+    if (S.lv % 10 === 0 || S.lv >= LEVEL_CAP) { S.exp = expNeed(S.lv); emit('bottleneck'); break; }
+    S.exp -= expNeed(S.lv); S.lv++; S.stones += 15;
+    emit('levelup', S.lv);
+  }
+}
+export function pillFor() { return S.lv / 10 - 1; }
+export function canBreak() { return maxedRealm() && S.pills[pillFor()] > 0; }
+export function breakthrough() {
+  if (!canBreak()) return false;
+  S.pills[pillFor()]--; S.lv++; S.exp = 0; S.stones += 100;
+  emit('breakthrough', S.lv); emit('levelup', S.lv);
+  return true;
+}
+
+// ---------- túi đồ ----------
+export const BAG_CAP = 80;
+export function salvageValue(it) {
+  return { iron: [1, 2, 4, 8, 16, 30][it.g] + Math.floor(it.e * 1.5), silver: Math.round(4 * it.il * (it.g + 1)) };
+}
+export function salvage(it) {
+  const v = salvageValue(it);
+  S.iron += v.iron; S.silver += v.silver;
+  S.bag = S.bag.filter(x => x !== it);
+  return v;
+}
+export function addItem(it, auto = true) {
+  const cur = S.eq[it.s];
+  if (auto && !it.dv && it.src !== 'gacha' && it.g <= S.set.autoSalvage && cur && powerWith(it) <= power(calcStats())) {
+    const v = salvageValue(it); S.iron += v.iron; S.silver += v.silver;
+    return { salvaged: true, v };
+  }
+  S.bag.push(it);
+  if (S.bag.length > BAG_CAP) {
+    // túi đầy: phân giải món yếu nhất không khóa
+    const c = S.bag.filter(x => !x.lock && !x.dv).sort((a, b) => a.g - b.g || a.il - b.il)[0];
+    if (c) salvage(c);
+  }
+  return { salvaged: false };
+}
+export function equip(it) {
+  const old = S.eq[it.s];
+  S.bag = S.bag.filter(x => x !== it);
+  if (old) S.bag.push(old);
+  S.eq[it.s] = it;
+  emit('equip');
+}
+export function unequip(k) {
+  const it = S.eq[k]; if (!it) return;
+  delete S.eq[k]; S.bag.push(it); emit('equip');
+}
+export function bestEquip() {
+  let changed = 0;
+  for (const sl of SLOTS) {
+    let best = S.eq[sl.k], bp = power(calcStats());
+    for (const it of S.bag.filter(x => x.s === sl.k)) {
+      const p = powerWith(it);
+      if (p > bp) { bp = p; best = it; }
+    }
+    if (best && best !== S.eq[sl.k]) { equip(best); changed++; }
+  }
+  return changed;
+}
+export const ENH_MAX = 15;
+const ENH_RATE = [1, 1, 1, 0.95, 0.9, 0.85, 0.8, 0.7, 0.6, 0.5, 0.45, 0.4, 0.35, 0.3, 0.25];
+export function enhCost(it) {
+  return { silver: Math.floor(30 * (it.e + 1) * (1 + it.il / 8)), iron: Math.ceil((it.e + 1) * (1 + it.g * 0.5)),
+    rate: Math.min(1, ENH_RATE[it.e] + (it.fs || 0) * 0.05) };
+}
+export function enhance(it) {
+  if (it.e >= ENH_MAX) return { ok: false, why: 'max' };
+  const c = enhCost(it);
+  if (S.silver < c.silver || S.iron < c.iron) return { ok: false, why: 'cost' };
+  S.silver -= c.silver; S.iron -= c.iron;
+  track('enhTry');
+  if (Math.random() < c.rate) {
+    it.e++; it.fs = 0; track('enh');
+    // mỗi 3 cấp cường hóa: một chỉ số phụ tăng thêm
+    if (it.e % 3 === 0 && it.subs.length) { const s = pick(it.subs); const base = SUBS.find(x => x.k === s[0]); s[1] = Math.round((s[1] + base.max * 0.35) * 10) / 10; }
+    emit('equip');
+    return { ok: true, success: true };
+  }
+  it.fs = (it.fs || 0) + 1;
+  return { ok: true, success: false };
+}
+
+// Tế luyện: nâng cấp độ của đồ gacha lên bằng cấp nhân vật (đồ cày thì thay bằng đồ rơi mới)
+export function refineCost(it) {
+  const d = S.lv - it.il;
+  if (it.src !== 'gacha' || d <= 0) return null;
+  return { silver: Math.round(d * (20 + it.il) * (it.g + 1) * 1.2), iron: Math.ceil(d * Math.max(1, it.g - 1) * 0.6) };
+}
+export function refine(it) {
+  const c = refineCost(it);
+  if (!c || S.silver < c.silver || S.iron < c.iron) return false;
+  S.silver -= c.silver; S.iron -= c.iron; it.il = S.lv;
+  emit('equip'); return true;
+}
+
+// ---------- vật phẩm rơi ----------
+const DROP_W = {
+  normal: [62, 28, 8.5, 1.3, 0.2, 0],
+  elite: [0, 48, 36, 12.5, 3, 0.5],
+  boss: [0, 0, 48, 36, 13.5, 2.5],
+};
+function wpick(w) { let t = w.reduce((a, b) => a + b, 0), x = Math.random() * t; for (let i = 0; i < w.length; i++) { x -= w[i]; if (x < 0) return i; } return w.length - 1; }
+export function rollDrop(lv, kind) {
+  return makeItem(pick(SLOTS).k, wpick(DROP_W[kind]), lv, 'farm');
+}
+
+// ---------- linh thú ----------
+export function addBeast(id) {
+  const b = S.beasts[id];
+  if (!b) { S.beasts[id] = { s: 1, c: 0 }; return { isNew: true }; }
+  if (b.s >= 6 && b.c >= 0) { const v = CRAR[BEAST_BY[id].r].dup; S.stones += v; return { conv: v }; }
+  b.c++; return { dup: true };
+}
+export const canStar = id => { const b = S.beasts[id]; return b && b.s < 6 && b.c >= b.s; };
+export function starUp(id) {
+  if (!canStar(id)) return false;
+  const b = S.beasts[id]; b.c -= b.s; b.s++; emit('equip'); return true;
+}
+export const teamSlots = () => (S.lv >= 30 ? 3 : S.lv >= 15 ? 2 : 1);
+export function toggleTeam(id) {
+  if (S.team.includes(id)) S.team = S.team.filter(x => x !== id);
+  else if (S.team.length < teamSlots()) S.team.push(id);
+  else return false;
+  emit('team'); emit('equip'); return true;
+}
+
+// ---------- gacha ----------
+function rollBeast() {
+  const P = S.pity, g = GACHA.beast;
+  P.bSSR++; P.bUR++;
+  let r;
+  if (P.bUR >= g.pityUR) r = 3;
+  else if (P.bSSR >= g.pitySSR) r = Math.random() < 0.12 ? 3 : 2;
+  else r = wpick(g.rates);
+  if (r >= 2) P.bSSR = 0;
+  if (r === 3) P.bUR = 0;
+  return r;
+}
+export function pullBeast(n) {
+  const g = GACHA.beast, useT = Math.min(S.tickets.beast, n), cost = (n - useT) * g.cost;
+  if (S.stones < cost) return null;
+  S.stones -= cost; S.tickets.beast -= useT;
+  let rs = [];
+  for (let i = 0; i < n; i++) rs.push(rollBeast());
+  if (n >= 10 && !rs.some(r => r >= 1)) rs[n - 1] = 1;
+  const out = rs.map(r => {
+    const b = pick(BEASTS.filter(x => x.r === r));
+    return { b, ...addBeast(b.id) };
+  });
+  track('pulls', n);
+  if (!S.team.length) { const best = out.slice().sort((a, b) => b.b.r - a.b.r)[0]; S.team.push(best.b.id); }
+  emit('equip'); emit('team');
+  return out;
+}
+function rollWeaponGrade() {
+  const P = S.pity, g = GACHA.weapon;
+  P.wHi++; P.wTop++;
+  let gi;
+  if (P.wTop >= g.pityTop) gi = 3;
+  else if (P.wHi >= g.pityHi) gi = Math.random() < 0.15 ? 3 : 2;
+  else gi = wpick(g.rates);
+  if (gi >= 2) P.wHi = 0;
+  if (gi === 3) P.wTop = 0;
+  return gi + 2; // phẩm 2..5
+}
+export function pullWeapon(n) {
+  const g = GACHA.weapon, useT = Math.min(S.tickets.weapon, n), cost = (n - useT) * g.cost;
+  if (S.stones < cost) return null;
+  S.stones -= cost; S.tickets.weapon -= useT;
+  const il = Math.max(5, S.lv);
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const gr = rollWeaponGrade();
+    let it;
+    if (gr === 4 && Math.random() < 0.45) it = makeDivine(pick(DIVINE.filter(d => d.g === 4)).id, il);
+    else if (gr === 5 && Math.random() < 0.6) it = makeDivine(pick(DIVINE.filter(d => d.g === 5)).id, il);
+    else it = makeItem(pick(SLOTS).k, gr, il, 'gacha', 0.75);
+    addItem(it, false);
+    out.push(it);
+  }
+  track('pulls', n);
+  return out;
+}
+
+// ---------- thành tựu & nhiệm vụ ----------
+export function ensureDaily() {
+  const t = dayKey();
+  if (S.daily.date !== t) S.daily = { date: t, prog: {}, claimed: {}, login: false };
+}
+export function track(k, n = 1) {
+  S.cnt[k] = (S.cnt[k] || 0) + n;
+  ensureDaily();
+  S.daily.prog[k] = (S.daily.prog[k] || 0) + n;
+  emit('track', k);
+}
+export function achState(a) {
+  const i = S.ach[a.k] || 0;
+  const v = a.k === 'lv' ? S.lv : (S.cnt[a.k] || 0);
+  return { i, v, done: i >= a.t.length, goal: a.t[i], reward: a.r[i], ready: i < a.t.length && v >= a.t[i] };
+}
+export function claimAch(a) {
+  const s = achState(a); if (!s.ready) return 0;
+  S.ach[a.k] = s.i + 1; S.stones += s.reward; emit('equip'); return s.reward;
+}
+export function claimDaily(d) {
+  ensureDaily();
+  if (S.daily.claimed[d.k] || (S.daily.prog[d.k] || 0) < d.t) return 0;
+  S.daily.claimed[d.k] = true; S.stones += d.r; emit('equip'); return d.r;
+}
+export function claimLogin() {
+  ensureDaily(); if (S.daily.login) return 0;
+  S.daily.login = true; S.stones += 200; S.potions += 3; emit('equip'); return 200;
+}
+export function readyCount() {
+  ensureDaily();
+  let n = 0;
+  for (const a of ACH) if (achState(a).ready) n++;
+  for (const d of DAILY) if (!S.daily.claimed[d.k] && (S.daily.prog[d.k] || 0) >= d.t) n++;
+  if (!S.daily.login) n++;
+  return n;
+}
+export { expNeed, LEVEL_CAP };

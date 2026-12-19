@@ -1,0 +1,596 @@
+// Vân Kiếm Lục — mô hình 3D dựng bằng code (phong cách hoạt hình cel-shading)
+import * as THREE from 'three';
+import { patch } from './look.js';
+
+// ---------- vật liệu & hình khối dùng chung ----------
+let gradTex;
+export function gradMap() {
+  if (gradTex) return gradTex;
+  const d = new Uint8Array([95, 95, 95, 255, 175, 175, 175, 255, 255, 255, 255, 255]);
+  gradTex = new THREE.DataTexture(d, 3, 1, THREE.RGBAFormat);
+  gradTex.minFilter = gradTex.magFilter = THREE.NearestFilter;
+  gradTex.needsUpdate = true;
+  return gradTex;
+}
+const WHITE = new THREE.Color(1, 1, 1);
+export class Mats {
+  constructor() { this.list = []; }
+  get(c, o = {}) {
+    const m = patch(new THREE.MeshToonMaterial({ color: c, gradientMap: gradMap(), ...o }), { rim: true });
+    m.userData.em = m.emissive.clone();
+    this.list.push(m);
+    return m;
+  }
+  flash(v) { for (const m of this.list) m.emissive.copy(m.userData.em).lerp(WHITE, v); }
+  fade(a) {
+    for (const m of this.list) { m.transparent = a < 1; m.opacity = a; m.depthWrite = a >= 1; }
+  }
+  dispose() { for (const m of this.list) m.dispose(); }
+}
+const G = {};
+const geo = (k, f) => G[k] || (G[k] = f());
+export const SPH = () => geo('sph', () => new THREE.SphereGeometry(1, 16, 12));
+const SPH_TOP = () => geo('spht', () => new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.56));
+const ICO = () => geo('ico', () => new THREE.IcosahedronGeometry(1, 0));
+const OCT = () => geo('oct', () => new THREE.OctahedronGeometry(1, 0));
+const DOD = () => geo('dod', () => new THREE.DodecahedronGeometry(1, 0));
+const CYL = () => geo('cyl', () => new THREE.CylinderGeometry(1, 1, 1, 12));
+const CONE = () => geo('cone', () => new THREE.ConeGeometry(1, 1, 12));
+const CONE4 = () => geo('cone4', () => new THREE.ConeGeometry(1, 1, 4));
+const BOX = () => geo('box', () => new THREE.BoxGeometry(1, 1, 1));
+const CAP = () => geo('cap', () => new THREE.CapsuleGeometry(0.5, 1, 4, 10)); // cao 2 đơn vị
+const TOR = () => geo('tor', () => new THREE.TorusGeometry(1, 0.25, 8, 20));
+const SKIRT = () => geo('skirt', () => new THREE.CylinderGeometry(0.21, 0.4, 0.66, 16, 1, true));
+const SLEEVE = () => geo('sleeve', () => new THREE.CylinderGeometry(0.07, 0.16, 0.36, 10, 1, true));
+const TORSO = () => geo('torso', () => new THREE.CylinderGeometry(0.235, 0.2, 0.56, 14));
+const PLANE = () => geo('plane', () => new THREE.PlaneGeometry(1, 1));
+
+export function part(parent, g, mat, p = [0, 0, 0], s = [1, 1, 1], r) {
+  const m = new THREE.Mesh(g, mat);
+  m.position.set(p[0], p[1], p[2]);
+  if (typeof s === 'number') m.scale.setScalar(s); else m.scale.set(s[0], s[1], s[2]);
+  if (r) m.rotation.set(r[0], r[1], r[2]);
+  m.castShadow = true;
+  parent.add(m);
+  return m;
+}
+const grp = (parent, p = [0, 0, 0]) => { const g = new THREE.Group(); g.position.set(p[0], p[1], p[2]); parent.add(g); return g; };
+const lerp = (a, b, k) => a + (b - a) * k;
+const ease = p => p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+
+// ======================================================================
+// NHÂN VẬT KIẾM TU
+// ======================================================================
+export function buildHero(o = {}) {
+  const M = new Mats();
+  const root = new THREE.Group();
+  const skin = M.get(0xf6d7bf), hair = M.get(o.hair ?? 0x1b1820), robe = M.get(o.robe ?? 0xf1f4f2),
+    robe2 = M.get(o.robe2 ?? 0x2f8a7e), belt = M.get(o.belt ?? 0x22343a), boot = M.get(0x23252b),
+    dark = M.get(0x15151a), gold = M.get(0xe6c068, { emissive: 0x3a2a00 }),
+    ribbon = M.get(o.ribbon ?? 0x9fe3d8, { side: THREE.DoubleSide });
+  const body = grp(root);
+  const hips = grp(body, [0, 0.92, 0]);
+
+  // chân
+  const legs = [-1, 1].map(s => {
+    const g = grp(hips, [0.1 * s, 0, 0]);
+    part(g, CAP(), robe2, [0, -0.38, 0], [0.15, 0.38, 0.15]);
+    part(g, BOX(), boot, [0, -0.85, 0.04], [0.14, 0.11, 0.26]);
+    return g;
+  });
+  // vạt áo dưới
+  const skirt = grp(hips, [0, 0.02, 0]);
+  const sk = part(skirt, SKIRT(), robe, [0, -0.3, 0]); sk.material = robe; robe.side = THREE.DoubleSide;
+  part(skirt, SKIRT(), robe2, [0, -0.6, 0], [1.02, 0.08, 1.02]);
+
+  // thân trên
+  const chest = grp(hips, [0, 0.02, 0]);
+  part(chest, TORSO(), robe, [0, 0.3, 0]);
+  part(chest, CYL(), belt, [0, 0.05, 0], [0.215, 0.08, 0.215]);
+  part(chest, BOX(), gold, [0, 0.05, 0.2], [0.07, 0.07, 0.04]);
+  // cổ áo chéo
+  part(chest, BOX(), robe2, [0.06, 0.4, 0.19], [0.05, 0.36, 0.03], [0, 0, 0.5]);
+  part(chest, BOX(), robe2, [-0.06, 0.4, 0.19], [0.05, 0.36, 0.03], [0, 0, -0.5]);
+
+  // đầu
+  const head = grp(chest, [0, 0.72, 0]);
+  part(head, CYL(), skin, [0, -0.12, 0], [0.06, 0.12, 0.06]);
+  part(head, SPH(), skin, [0, 0.02, 0], [0.16, 0.18, 0.165]);
+  const hairCap = part(head, SPH_TOP(), hair, [0, 0.03, -0.01], [0.175, 0.2, 0.185], [-0.42, 0, 0]);
+  part(head, SPH(), hair, [0, -0.02, -0.07], [0.165, 0.17, 0.13]);
+  part(head, SPH(), hair, [0, 0.2, -0.06], [0.08, 0.075, 0.08]);
+  part(head, CYL(), gold, [0, 0.21, -0.06], [0.012, 0.26, 0.012], [0, 0, Math.PI / 2]);
+  part(head, BOX(), dark, [0.058, 0.01, 0.152], [0.032, 0.045, 0.02]);
+  part(head, BOX(), dark, [-0.058, 0.01, 0.152], [0.032, 0.045, 0.02]);
+  part(head, BOX(), hair, [0.06, 0.065, 0.15], [0.05, 0.012, 0.02], [0, 0, -0.15]);
+  part(head, BOX(), hair, [-0.06, 0.065, 0.15], [0.05, 0.012, 0.02], [0, 0, 0.15]);
+  // tóc đuôi ngựa
+  const tail = [];
+  let tp = grp(head, [0, 0.16, -0.14]);
+  for (let i = 0; i < 4; i++) {
+    const seg = grp(tp, i ? [0, -0.17, 0] : [0, 0, 0]);
+    part(seg, CAP(), hair, [0, -0.08, 0], [0.06 - i * 0.008, 0.09, 0.05]);
+    tail.push(seg); tp = seg;
+  }
+  hairCap.castShadow = true;
+
+  // tay
+  const arms = [-1, 1].map(s => {
+    const sh = grp(chest, [0.27 * s, 0.53, 0]);
+    part(sh, SPH(), robe, [0, 0, 0], 0.09);
+    part(sh, CAP(), robe, [0, -0.15, 0], [0.07, 0.14, 0.07]);
+    const el = grp(sh, [0, -0.3, 0]);
+    part(el, SLEEVE(), robe, [0, -0.08, 0]);
+    part(el, SLEEVE(), robe2, [0, -0.255, 0], [1.02, 0.06, 1.02]);
+    part(el, CAP(), skin, [0, -0.16, 0], [0.05, 0.1, 0.05]);
+    const hand = grp(el, [0, -0.3, 0]);
+    part(hand, SPH(), skin, [0, 0, 0], 0.052);
+    return { sh, el, hand };
+  });
+
+  // kiếm (tay phải)
+  const sword = grp(arms[1].hand, [0, -0.01, 0.02]);
+  sword.rotation.x = Math.PI / 2;
+  const bladeM = M.get(0xeaf6ff, { emissive: o.glow ?? 0x9fdcff, emissiveIntensity: 0.55 });
+  part(sword, CYL(), belt, [0, -0.02, 0], [0.024, 0.2, 0.024]);
+  part(sword, SPH(), gold, [0, -0.13, 0], 0.035);
+  part(sword, BOX(), gold, [0, 0.09, 0], [0.17, 0.03, 0.055]);
+  const blade = part(sword, BOX(), bladeM, [0, 0.55, 0], [0.05, 0.86, 0.012]);
+  part(sword, CONE4(), bladeM, [0, 1.02, 0], [0.036, 0.1, 0.009], [0, Math.PI / 4, 0]);
+  const tip = grp(sword, [0, 1.05, 0]);
+  const base = grp(sword, [0, 0.15, 0]);
+  // tua kiếm
+  const tassel = grp(sword, [0, -0.15, 0]);
+  part(tassel, CAP(), M.get(0xd9463b), [0, -0.07, 0], [0.018, 0.07, 0.018]);
+
+  // dải lụa phiêu đái sau lưng
+  const rib = [];
+  let rp = grp(chest, [0, 0.5, -0.2]);
+  for (let i = 0; i < 7; i++) {
+    const seg = grp(rp, i ? [0, -0.2, 0] : [0, 0, 0]);
+    const p = part(seg, PLANE(), ribbon, [0, -0.1, 0], [0.2 - i * 0.012, 0.21, 1]);
+    p.castShadow = false;
+    rib.push(seg); rp = seg;
+  }
+
+  for (const c of root.children) c.traverse(x => { if (x.isMesh) x.castShadow = true; });
+
+  const J = {
+    hipsY: 0.92, bodyX: 0, chestY: 0, chestX: 0, chestZ: 0, headX: 0,
+    lsx: 0, lsz: 0.12, lsy: 0, lex: 0, rsx: 0, rsz: -0.12, rsy: 0, rex: 0, swx: Math.PI / 2, swz: 0,
+    llx: 0, rlx: 0, lkx: 0, skirtX: 0,
+  };
+  const cur = { ...J };
+  const h = {
+    root, M, blade, bladeM, tip, base, sword, arms, legs, chest, head, hips, skirt, tail, rib, body,
+    height: 1.9, radius: 0.45,
+    setGlow(c) { bladeM.emissive.set(c); bladeM.userData.em.set(c); },
+    // s = { mode, p (0..1), combo, t, spd }
+    pose(s, dt) {
+      const T = { ...J };
+      const t = s.t, sp = s.spd || 0;
+      T.hipsY = 0.92 + Math.sin(t * 2.2) * 0.012;
+      T.chestX = 0.04 + Math.sin(t * 2.2) * 0.015;
+      T.rsx = -0.35; T.rex = -0.55; T.lsx = 0.1; T.lex = -0.2; T.swx = Math.PI / 2 - 0.25;
+      if (s.mode === 'run' || (s.mode === 'idle' && sp > 0.5)) {
+        const c = t * (6 + sp * 0.9), a = Math.min(1, sp / 5);
+        T.llx = Math.sin(c) * 0.9 * a; T.rlx = -Math.sin(c) * 0.9 * a;
+        T.lkx = 0; T.hipsY = 0.92 + Math.abs(Math.cos(c)) * 0.06 * a - 0.03 * a;
+        T.chestX = 0.28 * a; T.lsx = -Math.sin(c) * 0.7 * a; T.lex = -0.5;
+        T.rsx = 0.75 * a; T.rsz = -0.35; T.rex = -0.25; T.swx = Math.PI / 2 + 0.9 * a; T.skirtX = 0.25 * a;
+        T.chestY = Math.sin(c) * 0.12 * a;
+      }
+      if (s.mode === 'atk') {
+        const p = s.p, w = 0.28; // chuẩn bị -> chém -> thu
+        const k = p < w ? ease(p / w) : 1, kk = p < w ? 0 : ease(Math.min(1, (p - w) / 0.42));
+        if (s.combo === 1 || s.combo === 2) {
+          const d = s.combo === 1 ? 1 : -1;
+          T.chestY = lerp(lerp(0, 0.95 * d, k), -0.95 * d, kk);
+          T.rsx = -1.45; T.rsz = lerp(-0.2, d > 0 ? -1.1 : 0.4, k); T.rsz = lerp(T.rsz, d > 0 ? 0.3 : -1.0, kk);
+          T.rsy = lerp(0, 0.6 * d, k); T.rsy = lerp(T.rsy, -0.7 * d, kk);
+          T.rex = -0.1; T.swx = Math.PI / 2; T.swz = 0;
+          T.lsx = -0.6; T.lsz = 0.5; T.lex = -1.2;
+          T.llx = -0.35; T.rlx = 0.35; T.hipsY = 0.86; T.chestX = 0.2;
+        } else {
+          T.rsx = lerp(lerp(-0.4, -3.0, k), -0.75, kk); T.rex = lerp(-0.3, -0.05, k);
+          T.swx = Math.PI / 2; T.chestX = lerp(lerp(0, -0.25, k), 0.5, kk); T.hipsY = lerp(0.92, 0.8, kk);
+          T.lsx = lerp(-0.4, 0.4, kk); T.lsz = 0.5; T.llx = -0.6 * kk; T.rlx = 0.5 * kk;
+        }
+      }
+      if (s.mode === 'cast') {
+        const k = ease(Math.min(1, s.p * 3));
+        T.rsx = -2.2 * k; T.lsx = -1.6 * k; T.lsz = 0.35; T.rex = -0.1; T.lex = -0.6; T.swx = Math.PI / 2 - 0.1;
+        T.chestX = -0.15 * k; T.headX = -0.2 * k;
+      }
+      if (s.mode === 'dodge') {
+        T.chestX = 0.75; T.llx = -0.9; T.rlx = 0.6; T.lsx = 0.9; T.rsx = 1.1; T.swx = Math.PI / 2 + 1.0; T.hipsY = 0.7; T.skirtX = 0.5;
+      }
+      if (s.mode === 'hit') { T.chestX = -0.35; T.headX = -0.2; }
+      if (s.mode === 'dead') { T.hipsY = 0.35; T.chestX = -0.4; T.llx = -1.2; T.rlx = -1.4; T.lsx = -0.5; T.rsx = -0.4; }
+      const kq = 1 - Math.exp(-dt * (s.mode === 'atk' ? 32 : 14));
+      for (const kk in T) cur[kk] = lerp(cur[kk], T[kk], kq);
+      hips.position.y = cur.hipsY;
+      chest.rotation.set(cur.chestX, cur.chestY, cur.chestZ);
+      head.rotation.x = cur.headX - cur.chestX * 0.5;
+      arms[0].sh.rotation.set(cur.lsx, cur.lsy, cur.lsz); arms[0].el.rotation.x = cur.lex;
+      arms[1].sh.rotation.set(cur.rsx, cur.rsy, cur.rsz); arms[1].el.rotation.x = cur.rex;
+      sword.rotation.set(cur.swx, 0, cur.swz);
+      legs[0].rotation.x = cur.llx; legs[1].rotation.x = cur.rlx;
+      skirt.rotation.x = cur.skirtX;
+      // tóc & lụa đung đưa
+      for (let i = 0; i < tail.length; i++) tail[i].rotation.x = (i ? 0.15 : 0.35) + Math.sin(t * 3 - i * 0.8) * 0.08 + sp * 0.05;
+      for (let i = 0; i < rib.length; i++) {
+        rib[i].rotation.x = (i ? 0.12 : 0.5) + Math.sin(t * 2.6 - i * 0.7) * (0.1 + sp * 0.02) + sp * 0.045;
+        rib[i].rotation.z = Math.sin(t * 1.7 - i * 0.5) * 0.1;
+      }
+    },
+  };
+  return h;
+}
+
+// ======================================================================
+// YÊU THÚ / LINH THÚ
+// ======================================================================
+function eyes(parent, M, L, y, z, sp, r = 0.045) {
+  const em = M.get(L.eye ?? 0x141414, L.eye ? { emissive: L.eye, emissiveIntensity: 0.9 } : {});
+  part(parent, SPH(), em, [sp, y, z], r);
+  part(parent, SPH(), em, [-sp, y, z], r);
+}
+
+function buildQuad(L, M) {
+  const g = new THREE.Group();
+  const body = M.get(L.body), acc = M.get(L.acc, L.glow ? { emissive: L.glow, emissiveIntensity: 0.25 } : {});
+  const bulky = L.bulky ? 1.3 : 1;
+  const legH = 0.42 * (L.legs ?? 1);
+  const torso = grp(g, [0, legH + 0.24, 0]);
+  part(torso, SPH(), body, [0, 0, 0], [0.3 * bulky, 0.28 * bulky, 0.55]);
+  part(torso, SPH(), acc, [0, -0.08 * bulky, 0.08], [0.22 * bulky, 0.18 * bulky, 0.4]);
+  if (L.stripes) for (let i = -1; i <= 1; i++) part(torso, BOX(), M.get(L.acc), [0, 0.25 * bulky, i * 0.18], [0.36 * bulky, 0.04, 0.05], [0, 0, 0]);
+  if (L.flame) {
+    const fm = M.get(0xffb02a, { emissive: 0xff5a00, emissiveIntensity: 0.9 });
+    for (let i = 0; i < 4; i++) part(torso, CONE(), fm, [0, 0.27, 0.25 - i * 0.17], [0.07, 0.22, 0.07]);
+  }
+  const head = grp(torso, [0, 0.16 * bulky, 0.5]);
+  part(head, SPH(), body, [0, 0, 0], [0.23 * bulky, 0.21 * bulky, 0.24 * bulky]);
+  part(head, SPH(), acc, [0, -0.06, 0.18 * bulky], [0.11, 0.09, 0.15]);
+  part(head, SPH(), M.get(0x1a1a1a), [0, -0.02, 0.32 * bulky], 0.035);
+  eyes(head, M, L, 0.06, 0.17 * bulky, 0.1 * bulky);
+  const ear = L.ear || 'wolf';
+  for (const s of [-1, 1]) {
+    if (ear === 'long') part(head, CAP(), body, [0.08 * s, 0.32, -0.04], [0.06, 0.2, 0.035], [-0.2, 0, 0.15 * s]);
+    else if (ear === 'round') part(head, SPH(), body, [0.15 * s * bulky, 0.17 * bulky, -0.02], 0.07 * bulky);
+    else if (ear === 'cat') part(head, CONE(), body, [0.12 * s, 0.2, 0], [0.06, 0.12, 0.05]);
+    else if (ear === 'horse') part(head, CONE(), body, [0.11 * s, 0.2, -0.05], [0.045, 0.14, 0.04], [-0.3, 0, 0.2 * s]);
+    else part(head, CONE(), body, [0.11 * s, 0.22, -0.02], [0.07, ear === 'fox' ? 0.2 : 0.16, 0.05], [0, 0, 0.15 * s]);
+  }
+  if (L.horn) part(head, CONE(), M.get(0xffe7a0, { emissive: L.glow ?? 0x806020, emissiveIntensity: 0.6 }), [0, 0.26, 0.08], [0.04, 0.3, 0.04], [0.4, 0, 0]);
+  // chân
+  const legs = [];
+  for (const [x, z] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+    const p = grp(torso, [0.17 * x * bulky, -0.08, 0.3 * z]);
+    const len = legH + 0.16;
+    part(p, CAP(), body, [0, -len / 2, 0], [0.09 * bulky, len / 2, 0.09 * bulky]);
+    part(p, SPH(), acc, [0, -len, 0.03], [0.08 * bulky, 0.05, 0.1 * bulky]);
+    legs.push(p);
+  }
+  // đuôi
+  const tails = [];
+  const n = L.tails ?? 1;
+  for (let i = 0; i < n; i++) {
+    const tg = grp(torso, [0, 0.08, -0.5]);
+    const spread = n > 1 ? (i - (n - 1) / 2) * (1.6 / Math.max(1, n - 1)) : 0;
+    tg.rotation.set(-0.9 - (n > 1 ? 0.3 : 0), 0, spread);
+    const tl = n > 1 ? 0.55 : 0.4;
+    part(tg, CAP(), body, [0, tl * 0.5, 0], [0.08, tl * 0.5, 0.08]);
+    part(tg, CONE(), acc, [0, tl + 0.07, 0], [0.075, 0.18, 0.075]);
+    tails.push(tg);
+  }
+  return {
+    g, height: legH + 0.6 * bulky, radius: 0.5 * bulky,
+    anim(st, t, dt, sp) {
+      const c = t * (4 + sp * 1.6), a = Math.min(1, sp / 3);
+      legs[0].rotation.x = Math.sin(c) * 0.7 * a; legs[3].rotation.x = Math.sin(c) * 0.7 * a;
+      legs[1].rotation.x = -Math.sin(c) * 0.7 * a; legs[2].rotation.x = -Math.sin(c) * 0.7 * a;
+      torso.position.y = legH + 0.24 + Math.abs(Math.sin(c)) * 0.06 * a + Math.sin(t * 2) * 0.01;
+      head.rotation.x = Math.sin(c * 2) * 0.05 * a;
+      let lunge = 0;
+      if (st.mode === 'atk') lunge = Math.sin(Math.min(1, st.p) * Math.PI);
+      torso.rotation.x = lunge * 0.25; torso.position.z = lunge * 0.3; head.rotation.x -= lunge * 0.35;
+      for (let i = 0; i < tails.length; i++) tails[i].rotation.y = Math.sin(t * 3 + i) * 0.25;
+    },
+  };
+}
+
+function buildBiped(L, M) {
+  const g = new THREE.Group();
+  const body = M.get(L.body), acc = M.get(L.acc, L.glow ? { emissive: L.glow, emissiveIntensity: 0.35 } : {});
+  const hips = grp(g, [0, 0.8, 0]);
+  const legs = [-1, 1].map(s => {
+    const p = grp(hips, [0.16 * s, 0, 0]);
+    const w = L.bony ? 0.05 : L.furry ? 0.13 : 0.1;
+    part(p, CAP(), L.robe ? acc : body, [0, -0.38, 0], [w, 0.38, w]);
+    part(p, SPH(), acc, [0, -0.78, 0.04], [0.11, 0.06, 0.15]);
+    return p;
+  });
+  const chest = grp(hips, [0, 0.05, 0]);
+  if (L.furry) part(chest, SPH(), body, [0, 0.38, 0], [0.42, 0.48, 0.36]);
+  else if (L.rocky) { part(chest, DOD(), body, [0, 0.4, 0], [0.4, 0.44, 0.32]); part(chest, DOD(), acc, [0, 0.42, 0.18], [0.16, 0.16, 0.12]); }
+  else if (L.bony) {
+    part(chest, CYL(), body, [0, 0.35, 0], [0.04, 0.6, 0.04]);
+    for (let i = 0; i < 4; i++) part(chest, TOR(), body, [0, 0.25 + i * 0.1, 0], [0.18 - i * 0.015, 0.14, 0.4], [Math.PI / 2, 0, 0]);
+  } else if (L.leafy) part(chest, CYL(), body, [0, 0.38, 0], [0.26, 0.75, 0.26]);
+  else part(chest, TORSO(), body, [0, 0.36, 0], [1.2, 1.3, 1.1]);
+  if (L.robe) { const rs = part(chest, SKIRT(), acc, [0, -0.1, 0], [1.4, 1.5, 1.4]); rs.material.side = THREE.DoubleSide; }
+  const head = grp(chest, [0, 0.9, 0]);
+  if (L.leafy) {
+    const lm = M.get(L.acc);
+    part(head, SPH(), body, [0, -0.05, 0], [0.24, 0.22, 0.22]);
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; part(head, ICO(), lm, [Math.cos(a) * 0.28, 0.25 + (i % 2) * 0.1, Math.sin(a) * 0.28], 0.24); }
+    part(head, ICO(), lm, [0, 0.45, 0], 0.3);
+    eyes(head, M, L, -0.02, 0.2, 0.09, 0.05);
+  } else if (L.bony) {
+    part(head, SPH(), body, [0, 0, 0], [0.19, 0.2, 0.2]);
+    part(head, BOX(), body, [0, -0.15, 0.05], [0.18, 0.08, 0.15]);
+    eyes(head, M, L, 0.02, 0.16, 0.07, 0.05);
+  } else {
+    part(head, L.rocky ? DOD() : SPH(), body, [0, 0, 0], L.furry ? [0.26, 0.24, 0.24] : [0.21, 0.22, 0.21]);
+    eyes(head, M, L, 0.03, L.furry ? 0.2 : 0.17, 0.08, 0.045);
+  }
+  if (L.hat) {
+    const hm = M.get(0x1a1a24);
+    part(head, CYL(), hm, [0, 0.2, 0], [0.3, 0.04, 0.3]);
+    part(head, CYL(), hm, [0, 0.29, 0], [0.18, 0.16, 0.18]);
+    part(head, BOX(), M.get(0xf2d34a), [0, 0.0, 0.22], [0.11, 0.3, 0.01]);
+  }
+  if (L.horns) for (const s of [-1, 1]) part(head, CONE(), M.get(0xe8dcc0), [0.15 * s, 0.2, 0], [0.05, 0.3, 0.05], [0, 0, -0.5 * s]);
+  if (L.robe) {
+    const cm = M.get(0xd9b25a, { emissive: L.glow ?? 0, emissiveIntensity: 0.4 });
+    for (let i = 0; i < 5; i++) part(head, CONE(), cm, [(i - 2) * 0.08, 0.24, 0.05], [0.03, 0.12 + (i === 2 ? 0.08 : 0), 0.03]);
+  }
+  const arms = [-1, 1].map(s => {
+    const p = grp(chest, [(L.furry ? 0.42 : L.rocky ? 0.42 : 0.3) * s, 0.65, 0]);
+    const w = L.bony ? 0.045 : L.furry || L.rocky ? 0.12 : 0.08;
+    part(p, CAP(), L.robe ? acc : body, [0, -0.3, 0], [w, 0.32, w]);
+    if (L.rocky) part(p, DOD(), acc, [0, -0.66, 0], 0.15);
+    else part(p, SPH(), L.leafy ? acc : body, [0, -0.64, 0], L.furry ? 0.13 : 0.08);
+    return p;
+  });
+  return {
+    g, height: 2.0, radius: L.furry || L.rocky ? 0.6 : 0.45,
+    anim(st, t, dt, sp) {
+      const c = t * (4 + sp * 1.2), a = Math.min(1, sp / 2.5);
+      if (L.hop) {
+        const h = Math.abs(Math.sin(t * 5)) * 0.3 * a;
+        hips.position.y = 0.8 + h; legs[0].rotation.x = legs[1].rotation.x = 0;
+        arms[0].rotation.x = arms[1].rotation.x = -1.5;
+      } else {
+        legs[0].rotation.x = Math.sin(c) * 0.6 * a; legs[1].rotation.x = -Math.sin(c) * 0.6 * a;
+        hips.position.y = 0.8 + Math.abs(Math.cos(c)) * 0.05 * a;
+        arms[0].rotation.x = -Math.sin(c) * 0.5 * a; arms[1].rotation.x = Math.sin(c) * 0.5 * a;
+      }
+      chest.rotation.x = Math.sin(t * 1.8) * 0.03;
+      if (st.mode === 'atk') {
+        const p = Math.min(1, st.p), k = p < 0.4 ? p / 0.4 : 1 - (p - 0.4) / 0.6;
+        arms[1].rotation.x = -2.6 * k + (p > 0.4 ? 1.2 * (1 - k) : 0); arms[0].rotation.x = -1.2 * k;
+        chest.rotation.x = 0.35 * (p > 0.4 ? k : 0) - 0.15 * (p <= 0.4 ? k : 0);
+      }
+      if (st.mode === 'cast') { arms[0].rotation.x = arms[1].rotation.x = -2.4; arms[0].rotation.z = -0.4; arms[1].rotation.z = 0.4; }
+      else { arms[0].rotation.z = -0.12; arms[1].rotation.z = 0.12; }
+    },
+  };
+}
+
+function wingShape() {
+  const s = new THREE.Shape();
+  s.moveTo(0, 0); s.quadraticCurveTo(0.5, 0.35, 1.05, 0.15); s.lineTo(0.95, 0.02); s.lineTo(1.0, -0.08); s.lineTo(0.82, -0.12);
+  s.lineTo(0.85, -0.22); s.lineTo(0.62, -0.22); s.lineTo(0.6, -0.3); s.quadraticCurveTo(0.3, -0.25, 0, -0.12); s.lineTo(0, 0);
+  return new THREE.ShapeGeometry(s);
+}
+function buildFlyer(L, M) {
+  const g = new THREE.Group();
+  const body = M.get(L.body), acc = M.get(L.acc, L.glow ? { emissive: L.glow, emissiveIntensity: 0.4 } : {});
+  const wingM = M.get(L.body, { side: THREE.DoubleSide });
+  const fly = grp(g, [0, 1.5, 0]);
+  part(fly, SPH(), body, [0, 0, 0], [0.22, 0.22, 0.38]);
+  part(fly, SPH(), acc, [0, -0.06, 0.06], [0.16, 0.15, 0.28]);
+  const head = grp(fly, [0, 0.14, 0.36]);
+  part(head, SPH(), body, [0, 0, 0], 0.16);
+  part(head, CONE(), M.get(0xf2c14a), [0, -0.02, 0.2], [0.05, 0.16, 0.05], [Math.PI / 2, 0, 0]);
+  eyes(head, M, L, 0.04, 0.12, 0.08, 0.035);
+  part(head, CONE(), acc, [0, 0.16, -0.06], [0.04, 0.16, 0.04], [-0.6, 0, 0]);
+  const wg = geo('wing', wingShape);
+  const wings = [-1, 1].map(s => {
+    const p = grp(fly, [0.15 * s, 0.08, 0.05]);
+    const w = new THREE.Mesh(wg, wingM); w.castShadow = true;
+    w.rotation.x = -Math.PI / 2; w.scale.set(s, 1, 1); w.scale.multiplyScalar(0.85);
+    w.position.z = 0.15;
+    p.add(w);
+    const tipM = new THREE.Mesh(wg, acc); tipM.rotation.x = -Math.PI / 2; tipM.scale.set(0.45 * s, 0.6, 0.6); tipM.position.set(0.5 * s, 0.01, 0.02); p.add(tipM);
+    return p;
+  });
+  const tails = [];
+  const tl = L.tailLong ? 5 : 1;
+  for (let i = -1; i <= 1; i++) {
+    let tp = grp(fly, [i * 0.06, 0.02, -0.32]);
+    for (let j = 0; j < tl; j++) {
+      const seg = grp(tp, j ? [0, 0, -0.22] : [0, 0, 0]);
+      const pm = part(seg, PLANE(), j === tl - 1 ? acc : wingM, [0, 0, -0.11], [0.1, 0.24, 1], [-Math.PI / 2, 0, 0]);
+      pm.material.side = THREE.DoubleSide;
+      seg.rotation.y = i * 0.25;
+      tails.push({ seg, j }); tp = seg;
+    }
+  }
+  return {
+    g, height: 2.0, radius: 0.5, flyer: true,
+    anim(st, t, dt, sp) {
+      const f = Math.sin(t * (st.mode === 'atk' ? 16 : 9));
+      wings[0].rotation.z = f * 0.7; wings[1].rotation.z = -f * 0.7;
+      fly.position.y = 1.5 + Math.sin(t * 2.5) * 0.12;
+      fly.rotation.x = Math.min(0.35, sp * 0.05);
+      if (st.mode === 'atk') { const k = Math.sin(Math.min(1, st.p) * Math.PI); fly.position.y -= k * 0.8; fly.position.z = k * 0.6; fly.rotation.x = 0.6 * k; }
+      else fly.position.z = 0;
+      for (const x of tails) x.seg.rotation.x = Math.sin(t * 3 - x.j * 0.7) * 0.15;
+    },
+  };
+}
+
+function buildBlob(L, M) {
+  const g = new THREE.Group();
+  const em = L.glow ? { emissive: L.glow, emissiveIntensity: L.flame ? 0.7 : 0.3 } : {};
+  const body = M.get(L.body, { ...em, ...(L.ghost ? { transparent: true, opacity: 0.85 } : {}) });
+  const acc = M.get(L.acc, L.glow ? { emissive: L.glow, emissiveIntensity: 0.6 } : {});
+  const core = grp(g, [0, L.ghost ? 1.1 : 0.42, 0]);
+  const bm = part(core, L.crystal ? OCT() : SPH(), body, [0, 0, 0], L.toad ? [0.55, 0.38, 0.5] : [0.45, 0.42, 0.45]);
+  const extra = [];
+  if (L.crystal) for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; extra.push(part(core, OCT(), acc, [Math.cos(a) * 0.45, 0.1 + (i % 2) * 0.15, Math.sin(a) * 0.45], [0.1, 0.25, 0.1])); }
+  if (L.flame) for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; extra.push(part(core, CONE(), acc, [Math.cos(a) * 0.22, 0.4, Math.sin(a) * 0.22], [0.13, 0.45, 0.13])); }
+  if (L.flame) extra.push(part(core, CONE(), acc, [0, 0.5, 0], [0.2, 0.7, 0.2]));
+  if (L.ghost) {
+    part(core, CONE(), body, [0, -0.55, -0.05], [0.4, 0.8, 0.4], [Math.PI + 0.2, 0, 0]);
+    for (const s of [-1, 1]) part(core, CAP(), body, [0.42 * s, -0.1, 0.1], [0.08, 0.2, 0.08], [-0.8, 0, -0.5 * s]);
+  }
+  if (L.toad) {
+    for (const s of [-1, 1]) part(core, SPH(), body, [0.22 * s, 0.32, 0.18], 0.13);
+    part(core, TOR(), M.get(0xf2c94a, { emissive: 0x6a4a00 }), [0, -0.1, 0.48], [0.12, 0.12, 0.12]);
+    for (const s of [-1, 1]) part(core, SPH(), acc, [0.42 * s, -0.33, 0.25], [0.14, 0.07, 0.18]);
+    eyes(core, M, { eye: 0x1a1a1a }, 0.36, 0.28, 0.22, 0.06);
+  } else eyes(core, M, L, 0.08, 0.38, 0.13, 0.06);
+  return {
+    g, height: L.ghost ? 2.0 : 1.2, radius: 0.5,
+    anim(st, t, dt, sp) {
+      const sq = Math.sin(t * (5 + sp));
+      if (!L.crystal) bm.scale.set(0.45 * (L.toad ? 1.22 : 1) * (1 + sq * 0.06), 0.42 * (L.toad ? 0.9 : 1) * (1 - sq * 0.08), 0.45 * (1 + sq * 0.06));
+      else core.rotation.y += dt * 1.2;
+      core.position.y = (L.ghost ? 1.1 + Math.sin(t * 2) * 0.15 : 0.42 + Math.abs(sq) * 0.08 * Math.min(1, sp));
+      for (let i = 0; i < extra.length; i++) if (L.flame) extra[i].scale.y = (i === extra.length - 1 ? 0.7 : 0.45) * (1 + Math.sin(t * 12 + i * 2) * 0.25);
+      if (st.mode === 'atk' || st.mode === 'cast') { const k = Math.sin(Math.min(1, st.p) * Math.PI); core.scale.setScalar(1 + k * 0.25); }
+      else core.scale.setScalar(1);
+    },
+  };
+}
+
+function buildSpider(L, M) {
+  const g = new THREE.Group();
+  const body = M.get(L.body), acc = M.get(L.acc, { emissive: L.acc, emissiveIntensity: 0.25 });
+  const core = grp(g, [0, 0.55, 0]);
+  part(core, SPH(), body, [0, 0.1, -0.42], [0.42, 0.36, 0.5]);
+  part(core, SPH(), acc, [0, 0.38, -0.45], [0.18, 0.06, 0.24]);
+  part(core, SPH(), body, [0, 0, 0.12], [0.26, 0.22, 0.28]);
+  eyes(core, M, L, 0.08, 0.36, 0.07, 0.04); eyes(core, M, L, 0.14, 0.32, 0.13, 0.03);
+  for (const s of [-1, 1]) part(core, CONE(), acc, [0.07 * s, -0.12, 0.38], [0.03, 0.14, 0.03], [Math.PI * 0.85, 0, 0]);
+  const legs = [];
+  for (let i = 0; i < 8; i++) {
+    const s = i < 4 ? -1 : 1, k = i % 4;
+    const p = grp(core, [0.2 * s, 0, 0.25 - k * 0.15]);
+    p.rotation.y = s * (Math.PI / 2) + (k - 1.5) * -0.35 * s;
+    const up = grp(p);
+    up.rotation.z = 0;
+    part(up, CAP(), body, [0, 0.18, 0.25], [0.04, 0.22, 0.04], [0.9, 0, 0]);
+    const lo = grp(up, [0, 0.36, 0.5]);
+    part(lo, CAP(), body, [0, -0.3, 0.1], [0.035, 0.32, 0.035], [0.3, 0, 0]);
+    legs.push({ p, up, k, s });
+  }
+  return {
+    g, height: 1.2, radius: 0.7,
+    anim(st, t, dt, sp) {
+      const c = t * (6 + sp * 2), a = Math.min(1, sp / 2) * 0.35 + 0.05;
+      for (const l of legs) l.up.rotation.x = Math.sin(c + l.k * 1.6 + (l.s > 0 ? Math.PI : 0)) * a;
+      core.position.y = 0.55 + Math.sin(c * 2) * 0.03;
+      if (st.mode === 'atk' || st.mode === 'cast') core.rotation.x = -Math.sin(Math.min(1, st.p) * Math.PI) * 0.35; else core.rotation.x = 0;
+    },
+  };
+}
+
+function buildSerpent(L, M) {
+  const g = new THREE.Group();
+  const body = M.get(L.body), acc = M.get(L.acc, L.glow ? { emissive: L.glow, emissiveIntensity: 0.35 } : {});
+  const N = 14, segs = [];
+  const fly = grp(g, [0, 1.4, 0]);
+  const head = grp(fly, [0, 0, 0]);
+  part(head, SPH(), body, [0, 0, 0], [0.26, 0.22, 0.3]);
+  part(head, BOX(), body, [0, -0.06, 0.28], [0.26, 0.13, 0.3]);
+  part(head, BOX(), acc, [0, -0.13, 0.26], [0.22, 0.04, 0.26]);
+  eyes(head, M, L, 0.08, 0.2, 0.13, 0.045);
+  if (L.horns) for (const s of [-1, 1]) {
+    const hg = grp(head, [0.1 * s, 0.15, -0.05]); hg.rotation.set(-0.9, 0, 0.35 * s);
+    part(hg, CONE(), M.get(0xf2e2b0), [0, 0.18, 0], [0.04, 0.36, 0.04]);
+    part(hg, CONE(), M.get(0xf2e2b0), [0, 0.12, 0.06], [0.025, 0.15, 0.025], [0.9, 0, 0]);
+  }
+  if (L.whisker) for (const s of [-1, 1]) part(head, CYL(), acc, [0.18 * s, -0.05, 0.36], [0.01, 0.55, 0.01], [0.4, 0, 1.1 * s]);
+  for (let i = 0; i < N; i++) {
+    const r = 0.22 * (1 - i / N * 0.65);
+    const s = grp(fly);
+    part(s, SPH(), body, [0, 0, 0], r);
+    part(s, SPH(), acc, [0, -r * 0.35, 0], [r * 0.8, r * 0.6, r * 0.9]);
+    if (i % 2 === 0 && i < N - 2) part(s, CONE(), acc, [0, r * 0.95, 0], [r * 0.35, r * 1.1, r * 0.35], [-0.5, 0, 0]);
+    segs.push(s);
+  }
+  part(segs[N - 1], CONE(), acc, [0, 0, -0.15], [0.12, 0.35, 0.04], [-Math.PI / 2, 0, 0]);
+  return {
+    g, height: 2.2, radius: 0.6, flyer: true,
+    anim(st, t, dt, sp) {
+      const sp2 = 0.26;
+      let k = 0;
+      if (st.mode === 'atk' || st.mode === 'cast') k = Math.sin(Math.min(1, st.p) * Math.PI);
+      fly.position.y = 1.4 + Math.sin(t * 1.6) * 0.15 - k * 0.4;
+      head.position.set(0, k * 0.2, k * 0.5);
+      head.rotation.x = -k * 0.3;
+      for (let i = 0; i < N; i++) {
+        const z = -(i + 1) * sp2, ph = t * 3 - i * 0.55;
+        segs[i].position.set(Math.sin(ph) * 0.35 * (0.3 + i / N), Math.sin(t * 2 - i * 0.4) * 0.18 - i * 0.03, z);
+      }
+    },
+  };
+}
+
+const BUILDERS = { quad: buildQuad, biped: buildBiped, flyer: buildFlyer, blob: buildBlob, spider: buildSpider, serpent: buildSerpent };
+
+// Tạo một sinh vật. Trả về { root, M, height, radius, anim(state,t,dt,speed) }
+export function buildCreature(arch, L, scale = 1) {
+  const M = new Mats();
+  const b = BUILDERS[arch](L, M);
+  const root = new THREE.Group();
+  const s = (L.size || 1) * scale;
+  b.g.scale.setScalar(s);
+  root.add(b.g);
+  if (L.glow) {
+    const aura = new THREE.Mesh(geo('aura', () => new THREE.RingGeometry(0.6, 0.95, 32)), new THREE.MeshBasicMaterial({ color: L.glow, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide }));
+    aura.rotation.x = -Math.PI / 2; aura.position.y = 0.04; aura.scale.setScalar(s * 1.1);
+    root.add(aura); b.aura = aura;
+  }
+  b.g.traverse(x => { if (x.isMesh) x.castShadow = true; });
+  return { root, M, height: b.height * s, radius: b.radius * s, flyer: !!b.flyer, anim: b.anim, aura: b.aura };
+}
+
+// Ảnh chân dung cho giao diện (vẽ một lần vào canvas 2D)
+let pr;
+export function portrait(arch, L, size = 160, angle = 0.6) {
+  if (!pr) {
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(1);
+    const scene = new THREE.Scene();
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.6));
+    const dl = new THREE.DirectionalLight(0xffffff, 2.2); dl.position.set(2, 4, 3); scene.add(dl);
+    const cam = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
+    pr = { renderer, scene, cam };
+  }
+  pr.renderer.setSize(size, size, false);
+  const c = arch === 'hero' ? buildHero(L) : buildCreature(arch, L, 1);
+  const root = c.root;
+  if (c.pose) c.pose({ mode: 'idle', t: 0.5, spd: 0 }, 1);
+  else c.anim({ mode: 'idle', p: 0 }, 0.6, 0.016, 0);
+  root.rotation.y = angle;
+  if (c.aura) c.aura.visible = false;
+  pr.scene.add(root);
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(c.pose ? root : root.children[0]);
+  const ctr = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
+  const d = Math.max(sz.y * 1.2, sz.x * 0.95, sz.z * 0.8) * 1.75 + 0.15;
+  pr.cam.position.set(ctr.x + d * 0.15, ctr.y + d * 0.25, ctr.z + d);
+  pr.cam.lookAt(ctr);
+  pr.renderer.render(pr.scene, pr.cam);
+  const url = pr.renderer.domElement.toDataURL('image/png');
+  pr.scene.remove(root);
+  c.M.dispose();
+  return url;
+}
