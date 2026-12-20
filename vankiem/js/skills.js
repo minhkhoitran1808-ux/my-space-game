@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — tâm pháp: thi triển chiêu, dấu ngũ hành, phản ứng tổ hợp, chiêu nối, tuyệt kỹ
 import * as THREE from 'three';
-import { ELEM, SKILLS, SKILL_BY, LINKS, GUARDS, ULTS, REACTIONS, QI_MAX, BREAK } from './data.js';
+import { ELEM, SKILLS, SKILL_BY, LINKS, GUARDS, ULTS, REACTIONS, QI_MAX, BREAK, SHIELD, ZONES } from './data.js';
 import { S, emit, rnd, track, discover } from './state.js';
 import { crescentGeo, crescentMat, sigilMesh, flyingSword, setOpacity, FXK } from './fxlib.js';
 
@@ -315,7 +315,7 @@ const CAST = {
   loidon(g, u, ctx) {
     const dir = fwd(u.yaw).clone(), p0 = u.pos.clone();
     const col = ELEM.loi.c;
-    if (!ctx.cos) { u.dodgeDir.copy(dir); u.dodgeT = 0.2; u.dashSpd = 45; u.invul = Math.max(u.invul, 0.3); }
+    if (!ctx.cos) { u.dodgeDir.copy(dir); u.dodgeT = ctx.t ? Math.min(0.2, Math.max(0.08, (d2(ctx.t.pos, u.pos) + 1.6) / 45)) : 0.2; u.dashSpd = 45; u.invul = Math.max(u.invul, 0.3); }
     const hitSet = new Set();
     fx(g, null, (f) => {
       if (!ctx.cos) for (const o of g.foes(u)) if (!hitSet.has(o) && d2(o.pos, u.pos) < 1.8 + o.r) { hitSet.add(o); hit(g, u, o, ctx); g.parts.emit(o.pos.x, o.pos.y + o.h * 0.5, o.pos.z, { n: 12, col, col2: 0xffffff, spd: 5, life: 0.3, size: 0.3 }); }
@@ -324,6 +324,43 @@ const CAST = {
       const p1 = ctx.cos ? p0.clone().addScaledVector(dir, 9) : u.pos.clone();
       for (let i = 0; i < 3; i++) arc(g, new V3(p0.x, p0.y + 1, p0.z), new V3(p1.x, p1.y + 1, p1.z), col, 0.3);
       ring(g, p1, col, 2.2, 0.35);
+      return true;
+    });
+  },
+  hoalong(g, u, ctx) {
+    u.castT = 0.3;
+    const col = ELEM.hoa.c, p0 = u.pos.clone(); p0.y += 1.1;
+    for (let i = -1; i <= 1; i++) {
+      const dir = fwd(u.yaw + i * 0.24);
+      const m = new THREE.Group();
+      const core = new THREE.Mesh(once('needle', () => { const c = new THREE.ConeGeometry(0.22, 1.8, 6); c.rotateX(Math.PI / 2); return c; }), addMat(0xfff0a0, 1));
+      const glow = new THREE.Mesh(once('needleG', () => { const c = new THREE.ConeGeometry(0.62, 2.8, 8, 1, true); c.rotateX(Math.PI / 2); return c; }), addMat(col, 0.55));
+      m.add(core, glow); m.position.copy(p0); m.lookAt(p0.clone().add(dir));
+      const hitSet = new Set();
+      fx(g, m, (f, dt) => {
+        m.position.addScaledVector(dir, dt * 26);
+        glow.rotation.z += dt * 20;
+        g.parts.emit(m.position.x, m.position.y, m.position.z, { n: 2, col, col2: 0xffe08a, spd: 0.8, life: 0.3, size: 0.32, grav: -1 });
+        if (!ctx.cos) for (const o of g.foes(u)) if (!hitSet.has(o) && d2(o.pos, m.position) < 0.9 + o.r) {
+          hitSet.add(o); hit(g, u, o, ctx);
+          g.parts.emit(o.pos.x, o.pos.y + o.h * 0.5, o.pos.z, { n: 14, col, col2: 0xffe08a, spd: 5, life: 0.4, size: 0.35 });
+          if (hitSet.size >= 2) return true;
+        }
+        return f.t > 0.45;
+      });
+    }
+  },
+  phongdon(g, u, ctx) {
+    const dir = fwd(u.yaw).clone(), p0 = u.pos.clone(), col = ELEM.phong.c;
+    if (!ctx.cos) { u.dodgeDir.copy(dir); u.dodgeT = ctx.t ? Math.min(0.22, Math.max(0.08, (d2(ctx.t.pos, u.pos) + 1.6) / 36)) : 0.22; u.dashSpd = 36; u.invul = Math.max(u.invul, 0.32); }
+    const hitSet = new Set();
+    fx(g, null, (f) => {
+      if (!ctx.cos) for (const o of g.foes(u)) if (!hitSet.has(o) && d2(o.pos, u.pos) < 2 + o.r) { hitSet.add(o); hit(g, u, o, ctx, ctx.mul, { air: 0.9 }); }
+      const a = f.t * 40;
+      g.parts.emit(u.pos.x + Math.cos(a) * 0.8, u.pos.y + 0.6 + Math.random(), u.pos.z + Math.sin(a) * 0.8, { n: 3, col, col2: 0xffffff, spd: 1.2, life: 0.45, size: 0.35, grav: 0, up: 0.5 });
+      if (f.t < 0.24) return false;
+      const p1 = ctx.cos ? p0.clone().addScaledVector(dir, 8) : u.pos.clone();
+      whirl(g, null, p1, col, 0.5, 1.6, 2.6, null);
       return true;
     });
   },
@@ -370,6 +407,32 @@ const LINK = {
     ring(g, c, 0xffffff, 7, 0.55);
     for (const o of foesNear(g, u, c, 6)) hit(g, u, o, ctx, ctx.mul, { st: 3 });
     g.shake = Math.max(g.shake, u.isPlayer ? 0.4 : 0);
+  },
+  longviem(g, u, ctx) {
+    u.castT = 0.4;
+    const c = ctx.c.clone(), col = ELEM.hoa.c;
+    sigil(g, c, 0xff5a2a, 3.6, 1.1, 3);
+    whirl(g, null, c, col, 0.9, 3.2, 5.5, null);
+    later(g, 0.25, () => {
+      ring(g, c, col, 5, 0.5); ring(g, c, 0xfff0a0, 3, 0.35);
+      g.parts.emit(c.x, g.ground(c.x, c.z) + 0.5, c.z, { n: 70, col, col2: 0xfff0a0, spd: 11, up: 6, life: 0.8, size: 0.55, grav: -1 });
+      for (const o of foesNear(g, u, c, 4)) hit(g, u, o, ctx);
+      if (u.isPlayer) g.shake = Math.max(g.shake, 0.4);
+    });
+  },
+  phonganh(g, u, ctx) {
+    u.castT = 0.55; u.invul = Math.max(u.invul, 0.6);
+    const c = (ctx.t ? ctx.t.pos : ctx.c).clone(), col = ELEM.phong.c;
+    for (let i = 0; i < 5; i++) later(g, i * 0.1, () => {
+      const a = i * 2.513 + 0.4, p = new V3(c.x + Math.cos(a) * 2.2, 0, c.z + Math.sin(a) * 2.2), q = new V3(c.x - Math.cos(a) * 2.2, 0, c.z - Math.sin(a) * 2.2);
+      const y = g.ground(c.x, c.z) + 1.1;
+      const m = new THREE.Mesh(crescentGeo(), crescentMat(col, 1));
+      m.position.set(c.x, y, c.z); m.rotation.y = Math.atan2(q.x - p.x, q.z - p.z); m.rotation.z = rnd(-0.8, 0.8); m.scale.setScalar(1.6);
+      fx(g, m, (f) => { m.material.uniforms.uOp.value = 1 - f.t / 0.25; m.scale.setScalar(1.6 + f.t * 3); return f.t > 0.25; });
+      g.parts.emit(c.x, y, c.z, { n: 10, col, col2: 0xffffff, spd: 6, life: 0.35, size: 0.3 });
+      for (const o of foesNear(g, u, c, 3.2)) hit(g, u, o, ctx, ctx.mul, { air: 0.5 });
+    });
+    if (!ctx.cos && ctx.t) { const back = fwd(u.yaw).multiplyScalar(-1.5); u.pos.set(c.x + back.x, u.pos.y, c.z + back.z); }
   },
   phongthang(g, u, ctx) {
     u.castT = 0.4;
@@ -554,9 +617,10 @@ function react(g, src, tgt, rid, el) {
   const shown = !(now - (last[rid] || -9) < 0.35);
   if (shown) { last[rid] = now; g.text(tgt.root.position, R.n + '!', 'react', tgt.h + 1.0, R.c); }
   g.hitstop = Math.max(g.hitstop, src.isPlayer ? 0.07 : 0);
-  if (src.isPlayer) g.shake = Math.max(g.shake, 0.32);
+  if (src.isPlayer) { g.shake = Math.max(g.shake, 0.32); if (shown && (rid === 'vobang' || rid === 'quatai' || rid === 'bochoi')) g.shockAt(P, tgt.h * 0.5); }
   src.qi = Math.min(QI_MAX, (src.qi || 0) + (shown ? 15 : 4));
   addBreak(g, tgt, tgt.boss ? BREAK.boss : BREAK.elite);
+  if (tgt.esh) g.shieldHit(tgt, SHIELD.react);
   if (src.isPlayer) {
     if (discover(rid)) emit('discover', rid);
     emit('react', rid);
@@ -615,6 +679,7 @@ export function addBreak(g, u, n) {
   g.ring(u.pos, 0xffd76a, u.r * 3 + 3, 0.6);
   g.parts.emit(u.pos.x, u.pos.y + u.h * 0.6, u.pos.z, { n: 60, col: 0xffd76a, col2: 0xffffff, spd: 9, life: 0.8, size: 0.45 });
   g.shake = Math.max(g.shake, 0.6); g.hitstop = Math.max(g.hitstop, 0.12);
+  g.shockAt(u.pos, u.h * 0.5);
   emit('break', u);
 }
 
@@ -683,7 +748,9 @@ export function aiPick(g, u, tgt, d, near) {
     if (!link && ((u.cds[id] || 0) > 0 || u.mp < sk.mp)) return;
     if (d > sk.rng + tgt.r) return;
     let s = 1 + (link ? 5 : 0);
-    if (wouldReact(link ? LINKS[sk.link.to].el : sk.el, tgt.marks)) s += 4;
+    const el = link ? LINKS[sk.link.to].el : sk.el;
+    if (wouldReact(el, tgt.marks)) s += 4;
+    if (g.mode === 'zone' && tgt.kind === 'mob') { const Z = ZONES[S.zone]; if (el === Z.weak) s += tgt.esh ? 3 : 1; else if (el === Z.res) s -= 0.6; }
     if (sk.aoe && near >= 2) s += 2;
     if (sk.kind === 'dash' && d < 2.5) s -= 2;
     if (sk.id === 'kiemkhi' && d < 2) s -= 0.5;

@@ -1,7 +1,7 @@
 // Vân Kiếm Lục — giao diện: HUD, bảng chức năng, gacha, luận kiếm
 import {
   ZONES, MOBS, SKILLS, SKILL_BY, ELEM, LINKS, LINK_WHEN, GUARDS, ULTS, REACTIONS, QI_MAX, BOOK_DROPS, PAGES_LEARN, TIER_MAX, tierCost, SLOTS, SLOT_BY, GRADES, STAT_NAMES, PCT_STATS, DIVINE, DIVINE_BY, BEASTS, BEAST_BY, CRAR,
-  ROLE_NAMES, BSTAT_NAMES, GACHA, PILLS, REALMS, realmOf, ACH, DAILY, RANKS, rankOf, DAO_NAMES, LEVEL_CAP, VERSION,
+  ROLE_NAMES, BSTAT_NAMES, SHIELD, GACHA, PILLS, REALMS, realmOf, ACH, DAILY, RANKS, rankOf, DAO_NAMES, LEVEL_CAP, VERSION,
 } from './data.js';
 import {
   S, on, emit, calcStats, power, powerSplit, powerWith, itemMain, itemName, equip, unequip, bestEquip, enhance, enhCost,
@@ -43,6 +43,8 @@ export const SK_ICON = {
   lietdiem: '<path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-3 2-4 2-6 1 1 2 2 3 2 0-2-1-4 0-6Z"/>',
   loidon: '<path d="M13 2 4 14h7l-2 8 11-13h-7l2-7Z"/>',
   suongtoa: '<circle cx="12" cy="12" r="9"/><path d="M12 6v12M7 9l10 6M7 15l10-6"/>',
+  hoalong: '<path d="M4 20 14 6M8 21 19 9M3 15 11 3"/><path d="M14 6l1-3 1 3M19 9l2-1-1 2M11 3l1-1"/>',
+  phongdon: '<path d="M3 12h11M5 8h7M5 16h7"/><path d="M14 6c4 0 7 3 7 6s-3 6-7 6"/>',
   kimquang: '<path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6Z"/><path d="M9 12l2 2 4-4"/>',
   ult: '<path d="M12 2l2.5 6.5L21 9l-5 4.5L17.5 21 12 17l-5.5 4L8 13.5 3 9l6.5-.5Z"/>',
 };
@@ -201,7 +203,9 @@ function slowHud() {
     $('bossG').hidden = !!b;
     $('bossBtn').hidden = !!b || G.zoneKills < 40;
     $('bossBar').hidden = !b;
-    if (b) { $('bossBar').firstChild.textContent = `${b.name} · Cấp ${b.lv}${b.stunT > 0 ? ' · PHÁ THẾ' : ''}`; setBar($('bossBar').lastChild, b.hp, b.mhp, b.ghp); const sg = $('bossStg'); sg.firstChild.style.width = (b.stunT > 0 ? 100 : (b.stag || 0)) + '%'; sg.classList.toggle('on', b.stunT > 0); }
+    if (b) { $('bossBar').firstChild.textContent = `${b.name} · Cấp ${b.lv}${b.stunT > 0 ? ' · PHÁ THẾ' : ''}`; setBar($('bossBar').lastChild, b.hp, b.mhp, b.ghp); const sg = $('bossStg'); sg.firstChild.style.width = (b.stunT > 0 ? 100 : (b.stag || 0)) + '%'; sg.classList.toggle('on', b.stunT > 0);
+      const es = $('bossEsh'); es.hidden = !b.esh;
+      if (b.esh) { const Z = ZONES[S.zone], E = ELEM[b.esh.el]; es.firstChild.style.width = (100 * b.esh.pts / SHIELD.pts) + '%'; es.firstChild.style.background = E.css; es.lastChild.textContent = `Giáp ${E.n} · ${Z.weak ? 'đánh hệ ' + ELEM[Z.weak].n + ' hoặc' : 'đánh khác hệ hoặc'} kích phản ứng để phá · ${Math.ceil(b.esh.t)}s`; } }
     else { const k = G.zoneKills; setBar($('bossG').firstChild, k, 40, k, k >= 40 ? 'Yêu vương đã cảm nhận sát khí' : `Sát khí ${k}/40`); }
   }
 }
@@ -444,6 +448,7 @@ function pSkill(pb, t) {
     pb.innerHTML = `<div class="card"><p style="margin:0">Mỗi chiêu mang một <b>hệ</b>. Trúng đích sẽ để lại <b>dấu</b> trong 4 giây. Chiêu hệ khác đánh vào dấu đó sẽ <b>kích nổ phản ứng</b>: sát thương lớn, tích 15 <b>Khí tổ hợp</b>. Đầy 100 Khí thì dùng được <b>Tuyệt kỹ</b> (R).</p>
       <p class="tip"><b style="color:#ffd76a">Phá Thế:</b> yêu vương và tinh anh không bị đóng băng hay hất tung, nhưng mỗi phản ứng làm đầy thanh vàng dưới thanh máu. Đầy thì địch bị choáng 3 giây và nhận thêm 35% sát thương.</p>
       <p class="tip"><b style="color:#dff6ff">Tuyệt Ảnh:</b> lướt né đúng lúc sắp trúng đòn sẽ làm chậm thời gian, hồi ngay lượt né và tích 10 Khí.</p>
+      <p class="tip"><b style="color:#ffb0a0">Khắc hệ:</b> từ Huyết Phong Lâm trở đi, yêu thú mỗi vùng kháng một hệ (−35% sát thương) và sợ một hệ (+40%), xem ở Bản đồ. Khi còn nửa máu, yêu vương dựng <b>giáp nguyên tố</b> giảm 60% sát thương (tự tan sau 12 giây): đánh đúng hệ khắc hoặc kích nổ phản ứng để <b>Phá Giáp</b>, khiến nó choáng 3,5 giây.</p>
       <p class="tip">Linh thú hệ Băng, Hỏa, Lôi, Phong cũng đặt dấu, nhưng chỉ chiêu của bạn mới kích nổ. Nhát chém thứ 3 mang hệ của thần binh đang cầm.</p></div>
       <h3>Phản ứng ngũ hành · ${found}/${Object.keys(REACTIONS).length}</h3><div class="list">${Object.entries(REACTIONS).map(([id, R]) => {
         const on = k.codex[id], a = ELEM[R.a], b = R.b === '*' ? null : ELEM[R.b];
@@ -590,6 +595,7 @@ function pMap(pb) {
       <div class="sw" style="background:linear-gradient(${hex(Z.pal.sky)},${hex(Z.pal.fog)} 50%,${hex(Z.pal.ground)} 51%,${hex(Z.pal.ground2)})"></div>
       <div><div class="row"><b class="grow serif" style="font-size:17px">${Z.n}</b><span class="muted">Cấp ${Z.lv[0]}–${Z.lv[1]}</span></div>
       <div class="muted">${Z.d}</div>
+      <div style="font-size:13px;margin-top:4px">${Z.weak ? `Yêu thú <b style="color:${ELEM[Z.res].css}">kháng ${ELEM[Z.res].n}</b>, <b style="color:${ELEM[Z.weak].css}">sợ ${ELEM[Z.weak].n}</b> · Yêu vương dựng <b>giáp ${ELEM[Z.res].n}</b> khi còn nửa máu` : 'Vùng nhập môn: không khắc hệ · Yêu vương dựng <b>giáp Kiếm</b> khi còn nửa máu, đánh hệ khác để phá'}</div>
       <div style="font-size:13px;margin-top:4px">Yêu thú: ${Z.mobs.map(k => MOBS[k].n).join(', ')} · Yêu vương: <b>${MOBS[Z.boss].n}</b>${cleared ? ' <span class="up">Đã hạ</span>' : ''}</div>
       <div class="row" style="margin-top:8px">${S.zone === i ? '<span class="muted grow">Bạn đang ở đây</span>' : open ? `<span class="grow"></span><button class="btn sm" data-z="${i}">Truyền tống</button>` : `<span class="muted grow">Hạ yêu vương ${esc(MOBS[ZONES[i - 1].boss].n)} để mở</span>`}</div></div></div>`;
   }).join('') + '<p class="tip">Cứ hạ đủ 40 yêu thú (tinh anh tính 3) thì có thể khiêu chiến yêu vương. Yêu thú thấp hơn bạn trên 5 cấp chỉ cho 30% tu vi.</p>';
@@ -718,7 +724,7 @@ function pQuest(pb) {
 function pSet(pb) {
   const s = S.set;
   pb.innerHTML = `<div class="set"><label for="sName">Đạo hiệu</label><input type="text" id="sName" maxlength="16" value="${esc(S.name)}" style="width:180px"></div>
-    <div class="set"><label for="sQ">Đồ họa</label><select id="sQ"><option value="high">Cao</option><option value="med">Vừa</option><option value="low">Thấp (không bóng đổ, không hậu kỳ)</option></select></div>
+    <div class="set"><label for="sQ">Đồ họa</label><select id="sQ"><option value="auto">Tự động (khuyên dùng)</option><option value="high">Cao</option><option value="med">Vừa</option><option value="low">Thấp (không bóng đổ, không hậu kỳ)</option></select></div>
     <div class="set"><label for="sSty">Phong cách hình ảnh</label><select id="sSty"><option value="vivid">Tiên cảnh rực rỡ</option><option value="ink">Thủy mặc</option></select></div>
     <div class="set"><label for="sPot">Tự dùng Hồi Huyết Đan khi dưới 35% sinh lực</label><input type="checkbox" id="sPot" ${s.autoPotion ? 'checked' : ''}></div>
     <div class="set"><label for="sSalv">Tự phân giải đồ rơi yếu hơn đồ đang mặc</label><select id="sSalv"><option value="-1">Tắt</option>${GRADES.slice(0, 3).map((g, i) => `<option value="${i}">${g.n} trở xuống</option>`).join('')}</select></div>
@@ -732,7 +738,7 @@ function pSet(pb) {
   pb.querySelector('#sQ').value = s.quality; pb.querySelector('#sSalv').value = s.autoSalvage; pb.querySelector('#sSty').value = s.style || 'vivid';
   pb.querySelector('#sSty').onchange = e => { s.style = e.target.value; G.post.setStyle(s.style); saveLocal(); };
   pb.querySelector('#sName').onchange = e => { const v = e.target.value.trim().slice(0, 16); if (v) { S.name = v; saveLocal(); toast('Đã đổi đạo hiệu'); } };
-  pb.querySelector('#sQ').onchange = e => { s.quality = e.target.value; G.setQuality(s.quality); saveLocal(); };
+  pb.querySelector('#sQ').onchange = e => { s.quality = e.target.value; G.qNow = null; G.setQuality(s.quality); saveLocal(); };
   pb.querySelector('#sPot').onchange = e => { s.autoPotion = e.target.checked; saveLocal(); };
   pb.querySelector('#sSalv').onchange = e => { s.autoSalvage = +e.target.value; saveLocal(); };
   pb.querySelector('#sShake').onchange = e => { s.camShake = e.target.checked; saveLocal(); };

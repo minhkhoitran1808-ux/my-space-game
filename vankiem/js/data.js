@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — dữ liệu game (cảnh giới, vùng đất, yêu thú, trang bị, linh thú, thần binh)
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 
 // ---------- Cảnh giới tu luyện: mỗi cảnh giới 10 tầng (10 cấp) ----------
 export const REALMS = [
@@ -159,22 +159,22 @@ export const MOBS = {
 // ---------- Vùng đất ----------
 // lv: [thấp, cao]. pal: màu trời / sương / mặt đất / cây. flora: kiểu cây cỏ
 export const ZONES = [
-  { n: 'Thanh Vân Cốc', lv: [1, 10], mobs: ['tho', 'moclinh', 'soi'], boss: 'gau', flora: 'bamboo',
+  { n: 'Thanh Vân Cốc', res: null, weak: null, lv: [1, 10], mobs: ['tho', 'moclinh', 'soi'], boss: 'gau', flora: 'bamboo',
     pal: { sky: 0x9fd0e6, fog: 0xcfe6df, ground: 0x6fa35a, ground2: 0x8dbb63, rock: 0x8a9488, leaf: 0x5fae4a, trunk: 0x9bc26a },
     d: 'Thung lũng trúc xanh dưới chân núi, nơi tu sĩ mới nhập môn rèn kiếm.' },
-  { n: 'Huyết Phong Lâm', lv: [10, 20], mobs: ['hoyeu', 'nhendoc', 'mocyeu'], boss: 'huyetho', flora: 'maple',
+  { n: 'Huyết Phong Lâm', res: 'loi', weak: 'hoa', lv: [10, 20], mobs: ['hoyeu', 'nhendoc', 'mocyeu'], boss: 'huyetho', flora: 'maple',
     pal: { sky: 0xe8b8a0, fog: 0xe9c2ad, ground: 0x7a5a3a, ground2: 0x9a6a3f, rock: 0x7a6a62, leaf: 0xd2452f, trunk: 0x4a3226 },
     d: 'Rừng phong đỏ như máu, hồ yêu ẩn trong sương chiều.' },
-  { n: 'Hàn Băng Nguyên', lv: [20, 30], mobs: ['tuyetlang', 'bangtinh', 'tuyetnhan'], boss: 'banggiaoboss', flora: 'pine',
+  { n: 'Hàn Băng Nguyên', res: 'bang', weak: 'hoa', lv: [20, 30], mobs: ['tuyetlang', 'bangtinh', 'tuyetnhan'], boss: 'banggiaoboss', flora: 'pine',
     pal: { sky: 0xc8dcef, fog: 0xe4eef7, ground: 0xe8eef4, ground2: 0xcfdbe6, rock: 0x8fa3b5, leaf: 0x3f6a5f, trunk: 0x4a3a30 },
     d: 'Đồng tuyết vạn năm, hàn khí đủ đóng băng cả linh lực.' },
-  { n: 'Hỏa Diệm Sơn', lv: [30, 40], mobs: ['hoalinh', 'dungnham', 'hoanhayeu'], boss: 'hoakylan', flora: 'dead',
+  { n: 'Hỏa Diệm Sơn', res: 'hoa', weak: 'bang', lv: [30, 40], mobs: ['hoalinh', 'dungnham', 'hoanhayeu'], boss: 'hoakylan', flora: 'dead',
     pal: { sky: 0x8a3a26, fog: 0x8a4430, ground: 0x4e3a32, ground2: 0x6a3a26, rock: 0x2e2422, leaf: 0xff6a2a, trunk: 0x1a1210 },
     d: 'Núi lửa cháy ngàn năm, dung nham chảy giữa những tảng đá đen.' },
-  { n: 'U Minh Cổ Mộ', lv: [40, 50], mobs: ['oanhon', 'cuongthi', 'cotma'], boss: 'quyvuong', flora: 'grave',
+  { n: 'U Minh Cổ Mộ', res: 'kiem', weak: 'loi', lv: [40, 50], mobs: ['oanhon', 'cuongthi', 'cotma'], boss: 'quyvuong', flora: 'grave',
     pal: { sky: 0x2e3a4e, fog: 0x3e5058, ground: 0x46503f, ground2: 0x56604e, rock: 0x5a5e62, leaf: 0x7affd0, trunk: 0x2a2626 },
     d: 'Nghĩa địa cổ của một tông môn đã diệt vong, âm khí dày đặc.' },
-  { n: 'Thiên Không Đảo', lv: [50, 60], mobs: ['phongdieu', 'loithu', 'khoiloi'], boss: 'loilong', flora: 'cloud',
+  { n: 'Thiên Không Đảo', res: 'loi', weak: 'phong', lv: [50, 60], mobs: ['phongdieu', 'loithu', 'khoiloi'], boss: 'loilong', flora: 'cloud',
     pal: { sky: 0x7fb0ff, fog: 0xdfe9ff, ground: 0x8fc47a, ground2: 0xb5d88f, rock: 0xd8d2c0, leaf: 0xf2a6c8, trunk: 0x6a4a3a },
     d: 'Những hòn đảo trôi trên mây, nơi lôi long canh giữ cửa trời.' },
 ];
@@ -208,6 +208,10 @@ export const SKILLS = [
     d: 'Hóa thành tia sét lướt 9 trượng về phía trước, miễn thương khi lướt, chém mọi kẻ địch trên đường (150% Công).' },
   { id: 'suongtoa', n: 'Sương Tỏa Trận', el: 'bang', kind: 'aoe', book: 1, cd: 14, mp: 35, mul: 0.4, rng: 12, aoe: 1,
     d: 'Bày hàn trận bán kính 4 trượng tại mục tiêu trong 3 giây, mỗi 0,5 giây gây 40% Công và 1 tầng Băng hàn.' },
+  { id: 'hoalong', n: 'Hỏa Long Châm', el: 'hoa', kind: 'proj', book: 1, cd: 6, mp: 22, mul: 1.1, rng: 11, link: { after: 'react', to: 'longviem' },
+    d: 'Bắn 3 mũi hỏa châm xòe hình quạt, mỗi mũi 110% Công và thiêu đốt kẻ trúng.' },
+  { id: 'phongdon', n: 'Phong Độn', el: 'phong', kind: 'dash', book: 1, cd: 7, mp: 18, mul: 1.3, rng: 8, link: { after: 'dodge', to: 'phonganh' },
+    d: 'Cưỡi gió lướt 8 trượng, miễn thương khi lướt, hất tung mọi kẻ địch trên đường (130% Công).' },
 ];
 export const SKILL_BY = Object.fromEntries(SKILLS.map(s => [s.id, s]));
 // chiêu nối: không tốn hồi chiêu, không tốn linh lực
@@ -215,6 +219,8 @@ export const LINKS = {
   tamlien: { n: 'Tam Liên Kiếm Khí', el: 'kiem', mul: 1.7, d: 'Ba vầng kiếm khí tỏa hình quạt (mỗi vầng 170% Công).' },
   loidinh: { n: 'Lôi Đình Vạn Quân', el: 'loi', mul: 1.5, d: 'Sét giáng xuống tối đa 6 kẻ địch trong 10 trượng (mỗi tia 150% Công).' },
   bangphong: { n: 'Băng Phong Ấn', el: 'bang', mul: 1.8, d: 'Hàn khí bùng nổ 6 trượng, đóng băng tức thì mọi kẻ địch (180% Công).' },
+  longviem: { n: 'Long Viêm Bạo', el: 'hoa', mul: 2.6, d: 'Hỏa long xoáy bùng nổ tại mục tiêu, thiêu đốt mọi kẻ địch trong 4 trượng (260% Công).' },
+  phonganh: { n: 'Phong Ảnh Liên Trảm', el: 'phong', mul: 0.9, d: 'Hóa thành 5 bóng gió chém liên tiếp quanh mục tiêu (mỗi nhát 90% Công, hất tung).' },
   phongthang: { n: 'Phong Thăng Thiên', el: 'phong', mul: 2.4, d: 'Cuồng phong cuốn kẻ địch quanh 4,5 trượng lên trời 1,4 giây (240% Công).' },
 };
 export const LINK_WHEN = { combo3: 'sau nhát chém thứ 3', dodge: 'ngay sau khi lướt né', react: 'khi vừa kích nổ một phản ứng' };
@@ -234,6 +240,13 @@ export const ULTS = {
 // Phá Thế: phản ứng trên yêu vương / tinh anh tích thanh Phá Thế, đầy thì choáng và nhận thêm sát thương
 export const BREAK = { boss: 20, elite: 34, link: 8, stunBoss: 3, stunElite: 3.5, dmg: 1.35 };
 export const QI_MAX = 100;
+// Khắc hệ theo vùng: quái kháng hệ res (-35%), yếu hệ weak (+40%)
+export const AFFINITY = { res: 0.65, weak: 1.4 };
+// Giáp nguyên tố của yêu vương: dựng khi còn 50% sinh lực, giảm 60% sát thương.
+// Vỡ khi điểm giáp về 0: đòn hệ khắc -1, phản ứng -2; tự vỡ sau 12 giây.
+export const SHIELD = { at: 0.5, pts: 6, weak: 1, react: 2, cut: 0.4, maxT: 12, stun: 3.5 };
+// chiêu đặc trưng của yêu vương
+export const BOSS_SIG = { gau: 'Gầm Chấn Sơn', huyetho: 'Huyết Ảnh Phân Thân', banggiaoboss: 'Băng Lộ Hàn Tuyến', hoakylan: 'Hỏa Lộ Liệt Địa', quyvuong: 'Triệu Hồn Âm Binh', loilong: 'Cửu Thiên Lôi Tuyến' };
 // phản ứng: thứ tự kiểm tra từ trên xuống
 export const REACTIONS = {
   vankiempha: { n: 'Vạn Kiếm Phá', a: 'kiem', b: '*', c: '#bfefff', d: 'Kiếm ấn đủ 3 tầng + chiêu hệ khác: các kiếm ấn nổ tung, mỗi tầng 160% Công.' },
@@ -244,7 +257,7 @@ export const REACTIONS = {
   loibao: { n: 'Lôi Bạo Không Trung', a: 'loi', b: 'phong', c: '#d8b8ff', d: 'Lôi + Phong: 3 tia sét giáng xuống địch (mỗi tia 130% Công, gần gấp đôi nếu địch đang bị hất tung).' },
 };
 // tàn trang bí kíp rơi theo vùng
-export const BOOK_DROPS = [['loidon', 'tuloi', 'kiemkhi'], ['lietdiem', 'toanphong', 'tuloi'], ['suongtoa', 'hanbang', 'vankiem'], ['lietdiem', 'loidon', 'toanphong'], ['suongtoa', 'loidon', 'lietdiem'], ['lietdiem', 'suongtoa', 'loidon', 'toanphong']];
+export const BOOK_DROPS = [['loidon', 'tuloi', 'kiemkhi'], ['lietdiem', 'hoalong', 'toanphong'], ['suongtoa', 'hoalong', 'lietdiem'], ['suongtoa', 'phongdon', 'hanbang'], ['loidon', 'suongtoa', 'hoalong'], ['phongdon', 'suongtoa', 'loidon', 'hoalong']];
 export const PAGES_LEARN = 10;
 export const tierCost = t => 5 * t; // số trang để lên bậc t+1
 export const TIER_MAX = 5;

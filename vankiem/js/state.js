@@ -32,7 +32,7 @@ export function newSave() {
     ach: {},
     daily: { date: '', prog: {}, claimed: {}, login: false },
     pvp: { rating: 1000, w: 0, l: 0, honor: 0 },
-    set: { autoSalvage: 0, autoPotion: true, quality: 'high', camShake: true, style: 'vivid' },
+    set: { autoSalvage: 0, autoPotion: true, quality: 'auto', qv: 1, camShake: true, style: 'vivid' },
     tutorial: 0,
     // kỹ năng: own = { id: bậc }, pages = tàn trang bí kíp, slots = 4 ô chủ động, codex = phản ứng đã khám phá
     skills: { own: { kiemkhi: 1 }, pages: {}, slots: ['kiemkhi', null, null, null], guard: 'kimquang', codex: {} },
@@ -62,6 +62,8 @@ function migrate(o) {
   while (k.slots.length < 4) k.slots.push(null);
   if (o.v < 2 && o.lv >= 5 && !k.slots.includes('vankiem')) { k.own.vankiem = 1; const i = k.slots.indexOf(null); if (i >= 0) k.slots[i] = 'vankiem'; }
   o.v = 2;
+  // bản 0.4: chất lượng đồ họa tự động cho mọi save cũ
+  if (!o.set.qv) { o.set.quality = 'auto'; o.set.qv = 1; }
   learnByLevel(o);
   return o;
 }

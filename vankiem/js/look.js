@@ -148,9 +148,10 @@ export class Post {
         uRes: { value: new THREE.Vector2() }, uNear: { value: 0.1 }, uFar: { value: 1000 }, uTime: { value: 0 },
         uBloom: { value: 0.7 }, uSat: { value: 1.15 }, uCon: { value: 1.05 }, uExpo: { value: 1 }, uTint: { value: new THREE.Vector3(1, 1, 1) },
         uVig: { value: 0.3 }, uEdge: { value: 1 }, uEdgeA: { value: 0.7 }, uInk: { value: 0 },
+        uShock: { value: new THREE.Vector3(0, 0, 1) }, uPD: { value: 0 },
       },
       vertexShader: VQ, depthTest: false, depthWrite: false,
-      fragmentShader: `uniform sampler2D tCol, tBloom, tDepth; uniform vec2 uRes; uniform float uNear, uFar, uTime, uBloom, uSat, uCon, uExpo, uVig, uEdge, uEdgeA, uInk; uniform vec3 uTint;
+      fragmentShader: `uniform sampler2D tCol, tBloom, tDepth; uniform vec2 uRes; uniform float uNear, uFar, uTime, uBloom, uSat, uCon, uExpo, uVig, uEdge, uEdgeA, uInk, uPD; uniform vec3 uTint, uShock;
         varying vec2 vUv;
         ${NOISE}
         float linZ(float d){ float z = d * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
@@ -169,8 +170,20 @@ export class Post {
           float e = max(-l, 0.0) / c0 + max(l, 0.0) / c0 * 0.35;
           float z = linZ(texture2D(tDepth, vUv).x);
           float edge = smoothstep(0.16, 0.42, e) * (1.0 - smoothstep(45.0, 130.0, z));
-          vec3 hdr = texture2D(tCol, vUv).rgb;
-          vec3 c = toSRGB(tone(hdr + texture2D(tBloom, vUv).rgb * uBloom));
+          // sóng xung kích: vòng méo hình lan ra từ điểm nổ
+          vec2 suv = vUv;
+          if (uShock.z < 1.0) {
+            vec2 asp = vec2(uRes.x / uRes.y, 1.0);
+            vec2 d = (vUv - uShock.xy) * asp; float r = length(d), w = 0.05 + uShock.z * 0.55;
+            float band = smoothstep(0.09, 0.0, abs(r - w)) * (1.0 - uShock.z);
+            suv -= d / max(r, 1e-4) * band * 0.03 / asp;
+          }
+          vec3 hdr;
+          if (uPD > 0.0) { // Tuyệt Ảnh: tách màu nhẹ theo tâm màn hình
+            vec2 cd = (suv - 0.5) * uPD * 0.012;
+            hdr = vec3(texture2D(tCol, suv + cd).r, texture2D(tCol, suv).g, texture2D(tCol, suv - cd).b);
+          } else hdr = texture2D(tCol, suv).rgb;
+          vec3 c = toSRGB(tone(hdr + texture2D(tBloom, suv).rgb * uBloom));
           float L = dot(c, vec3(0.299, 0.587, 0.114));
           // —— Tiên cảnh rực rỡ ——
           vec3 v = mix(vec3(L), c, uSat);
@@ -197,7 +210,8 @@ export class Post {
           vec3 o = mix(v, wash, uInk);
           // vân giấy viền tối (vignette)
           vec2 dv = vUv - 0.5; float vg = smoothstep(0.85, 0.25, length(dv * vec2(uRes.x / uRes.y, 1.0)) * 1.05);
-          o *= mix(1.0 - uVig, 1.0, vg);
+          o *= mix(1.0 - uVig - uPD * 0.35, 1.0, vg);
+          o = mix(o, o * vec3(0.78, 0.92, 1.12) + vec3(0.015, 0.03, 0.07), uPD * 0.7);
           gl_FragColor = vec4(o, 1.0);
         }`,
     });

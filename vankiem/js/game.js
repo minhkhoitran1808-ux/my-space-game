@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — lõi trò chơi: camera góc nhìn thứ ba, điều khiển, chiến đấu, AI, hiệu ứng
 import * as THREE from 'three';
-import { ZONES, MOBS, SKILL_BY, BEAST_BY, CRAR, GRADES, PILLS, LEVEL_CAP, WPN_EL, BOOK_DROPS } from './data.js';
+import { ZONES, MOBS, SKILL_BY, BEAST_BY, CRAR, GRADES, PILLS, LEVEL_CAP, WPN_EL, BOOK_DROPS, AFFINITY, SHIELD, BOSS_SIG, ELEM } from './data.js';
 import {
   S, emit, on, rnd, ri, pick, calcStats, gainExp, rollDrop, addItem, track, itemName, beastMult, saveLocal, addPages,
 } from './state.js';
@@ -138,13 +138,30 @@ export class Game {
     on('levelup', () => this.onLevel());
   }
 
+  // 'auto': bắt đầu ở mức Vừa trên máy cảm ứng, Cao trên máy tính; FPS thấp thì tự hạ một bậc
   setQuality(q) {
+    this.autoQ = q === 'auto';
+    if (this.autoQ) { q = this.qNow || (matchMedia('(pointer: coarse)').matches ? 'med' : 'high'); this.fpsAcc = 0; this.fpsN = 0; this.fpsWait = 4; }
+    this.qNow = q;
     const dpr = window.devicePixelRatio || 1;
     this.renderer.setPixelRatio(q === 'high' ? Math.min(dpr, 2) : q === 'med' ? Math.min(dpr, 1.25) : 1);
     this.renderer.shadowMap.enabled = q !== 'low';
     this.world.setShadowQuality(q);
     this.post.enabled = q !== 'low';
     this.resize();
+  }
+  // gọi mỗi khung hình với thời gian thực (giây)
+  perfTick(real) {
+    if (!this.autoQ || document.hidden) return;
+    if (this.fpsWait > 0) { this.fpsWait -= real; return; }
+    this.fpsAcc += real; this.fpsN++;
+    if (this.fpsAcc < 3) return;
+    const fps = this.fpsN / this.fpsAcc; this.fpsAcc = 0; this.fpsN = 0;
+    if (fps < 40 && this.qNow !== 'low') {
+      const nq = this.qNow === 'high' ? 'med' : 'low';
+      this.qNow = nq; this.setQuality('auto'); this.fpsWait = 4;
+      emit('toast', `Đồ họa tự hạ xuống mức ${nq === 'med' ? 'Vừa' : 'Thấp'} cho mượt hơn (${Math.round(fps)} khung/giây)`);
+    }
   }
   resize() {
     const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight;
@@ -263,7 +280,7 @@ export class Game {
     const d = this.dmgPool.find(x => x.life <= 0) || this.dmgPool[0];
     d.life = 1; d.p.copy(p); d.p.y += up; d.p.x += rnd(-0.3, 0.3);
     d.el.textContent = s; d.el.className = 'dmg ' + cls; d.el.style.display = 'block'; d.el.style.color = color;
-    d.slow = cls === 'react' || cls === 'ult' || cls === 'link';
+    d.slow = cls === 'react' || cls === 'ult' || cls === 'link' || cls === 'sig';
   }
   project(p) {
     _v2.copy(p).project(this.camera);
@@ -428,6 +445,8 @@ export class Game {
     const r = Math.hypot(x, z); if (r > BOUND - 6) { x *= (BOUND - 6) / r; z *= (BOUND - 6) / r; }
     this.boss = this.addMob(Z.boss, Z.lv[1] + 2, x, z);
     this.boss.aggro = true;
+    // trận pháp yêu khí dưới chân theo hệ của vùng
+    { const B = this.boss, sg = sigilMesh(ELEM[Z.res || 'kiem'].c, B.r * 2.6 + 1.5); sg.position.y = 0.06; B.root.add(sg); B.sigil = sg; }
     this.zoneKills = 0;
     this.shake = 0.8;
     this.ring(this.boss.pos, 0xff5a5a, 8, 0.8);
@@ -617,6 +636,7 @@ export class Game {
     const crit = o.crit || (!o.dot && Math.random() < s.crit / 100);
     if (crit) raw *= s.cdmg / 100;
     raw *= rnd(0.92, 1.08);
+    if (tgt.kind === 'mob' && this.mode === 'zone') raw *= this.affinity(tgt, o);
     // đối thủ trực tuyến: gửi sát thương thô, bên kia tự tính phòng ngự
     if (tgt.remote) {
       this.net?.sendHit({ d: Math.round(raw), c: crit, lv: s.lv, kx: o.kb ? +o.kb.x.toFixed(2) : 0, kz: o.kb ? +o.kb.z.toFixed(2) : 0 });
@@ -637,7 +657,7 @@ export class Game {
   perfectDodge(p, src) {
     if (!(p.dodgeT > 0) || p.pdDone || !src || src.kind === 'hero' && !this.duel) return;
     p.pdDone = true;
-    this.slowmo = 0.45; p.qi = Math.min(100, (p.qi || 0) + 10); p.dodgeCd = 0;
+    this.slowmo = 0.45; p.qi = Math.min(100, (p.qi || 0) + 10); p.dodgeCd = 0; this.pdFx = 1;
     this.text(p.root.position, 'Tuyệt Ảnh!', 'link', p.h + 0.6, '#dff6ff');
     this.parts.emit(p.pos.x, p.pos.y + 1, p.pos.z, { n: 30, col: 0xdff6ff, col2: this.weaponGlow(), spd: 6, life: 0.5, size: 0.3, grav: 0 });
     this.ring(p.pos, 0xdff6ff, 3, 0.4);
@@ -685,7 +705,7 @@ export class Game {
     }
     if (u.kind !== 'mob') return;
     this.parts.emit(u.pos.x, u.pos.y + u.h * 0.5, u.pos.z, { n: u.boss ? 120 : 26, col: u.D.look.glow || u.D.look.body, col2: 0xfff4c0, spd: u.boss ? 12 : 6, life: 0.9, size: u.boss ? 0.5 : 0.3 });
-    if (this.mode !== 'zone') return;
+    if (this.mode !== 'zone' || u.noLoot) return;
     // phần thưởng
     const Z = ZONES[S.zone], zi = S.zone, p = this.player;
     const st = p.st;
@@ -790,6 +810,18 @@ export class Game {
     if (this.duel?.online && p) { this.netSendT -= dt; if (this.netSendT <= 0) { this.netSendT = 1 / 15; this.net?.sendState(this.netState()); } }
     LOOK.uTime.value = this.t;
     if (p) LOOK.uFocus.value.set(p.root.position.x, p.root.position.y + p.h * 0.55, p.root.position.z);
+    // sóng xung kích & Tuyệt Ảnh cho hậu kỳ
+    const PU = this.post.mComp?.uniforms;
+    if (PU) {
+      const sh = this.shock;
+      if (sh && sh.t < 1) {
+        sh.t += dt / 0.55;
+        _v2.set(sh.x, sh.y, sh.z).project(this.camera);
+        PU.uShock.value.set(_v2.x * 0.5 + 0.5, _v2.y * 0.5 + 0.5, _v2.z > 1 ? 1 : Math.min(1, sh.t));
+      } else PU.uShock.value.z = 1;
+      this.pdFx = Math.max(0, (this.pdFx || 0) - dt * 1.6);
+      PU.uPD.value = Math.min(1, this.pdFx * 1.5);
+    }
     this.post.render(this.scene, this.camera, this.t);
   }
   netState() {
@@ -969,6 +1001,11 @@ export class Game {
   // AI cho nhân vật (tự động & đối thủ máy)
   heroAI(u, dt) {
     u.aiT -= dt;
+    // né đòn đặc trưng của yêu vương (dải thẳng, sóng chấn, vệt lửa)
+    if (u.dodgeCd <= 0) for (const f of this.fx) {
+      const dir = f.danger && f.danger(u);
+      if (dir) { u.aiDodgeDir = dir; this.dodge(u); u.aiDodgeDir = null; return null; }
+    }
     // né vòng cảnh báo
     for (const t of this.teles) {
       if (t.dur - t.t < 0.75 && Math.hypot(u.pos.x - t.x, u.pos.z - t.z) < t.r + 0.4 && u.dodgeCd <= 0) {
@@ -1022,6 +1059,8 @@ export class Game {
       return;
     }
     u.slowT -= dt; u.cd -= dt * (u.marks?.loi ? 0.5 : 1); u.chargeCd -= dt; u.special -= dt;
+    if (u.esh) this.tickShield(u, dt);
+    else if (u.boss && !u.eshDone && this.mode === 'zone' && u.hp < u.mhp * SHIELD.at) this.raiseShield(u);
     if (SK.tickStatus(this, u, dt)) {
       // bị đóng băng / hất tung: đứng yên, không ra đòn
       u.atkT = -1; st.mode = 'idle';
@@ -1046,6 +1085,7 @@ export class Game {
       st.mode = u.atkKind === 'cast' ? 'cast' : 'atk'; st.p = u.atkT / dur;
       if (u.atkKind === 'charge' && u.atkT > 0.55 && u.atkT < 1.05) {
         u.pos.addScaledVector(u.chargeDir, spd * 3.6 * dt); mv = spd * 3;
+        if (u.fireTrail > 0) { u.trailT = (u.trailT || 0) - dt; if (u.trailT <= 0) { u.trailT = 0.09; this.firePatch(u, u.pos.x, u.pos.z); } }
         if (!u.hitDone && tgt && d2(u.pos, tgt.pos) < u.r + tgt.r + 0.5) { u.hitDone = true; this.damage(u, tgt, 1.4, { kb: u.chargeDir.clone().multiplyScalar(7) }); }
       }
       if (!u.hitDone && st.p >= 0.55 && u.atkKind === 'melee') {
@@ -1056,14 +1096,16 @@ export class Game {
         u.hitDone = true;
         if (tgt) { if (u.boss) { for (let i = -2; i <= 2; i++) this.mobShot(u, tgt, { ang: i * 0.22, mul: 0.8 }); } else this.mobShot(u, tgt); }
       }
-      if (u.atkT >= dur) { u.atkT = -1; u.cd = u.atkKind === 'cast' ? rnd(1.8, 2.6) : rnd(1.1, 1.6); }
+      if (u.atkT >= dur) { u.atkT = -1; u.fireTrail = 0; u.cd = u.atkKind === 'cast' ? rnd(1.8, 2.6) : rnd(1.1, 1.6); }
     } else if (u.aggro && tgt) {
       const face = Math.atan2(tgt.pos.x - u.pos.x, tgt.pos.z - u.pos.z);
       u.yaw += angDiff(u.yaw, face) * Math.min(1, dt * 8);
       // chiêu đặc biệt của yêu vương / tinh anh
       if ((u.boss || u.elite) && u.special <= 0 && dist < 16) {
         u.special = u.boss ? rnd(6, 8) : rnd(9, 13);
-        if (u.boss && Math.random() < 0.45) {
+        u.sigN = (u.sigN || 0) + 1;
+        if (u.boss && BOSS_SIG[u.key] && u.sigN % 2 === 1) this.bossSig(u, tgt);
+        else if (u.boss && Math.random() < 0.45) {
           // mưa cảnh báo quanh người chơi
           for (let i = 0; i < 5; i++) {
             const a = rnd(0, 6.28), r = i === 0 ? 0 : rnd(2, 6);
@@ -1105,8 +1147,174 @@ export class Game {
     this.bound(u);
     u.model.anim(st, this.t + u.lv, dt, mv);
     if (u.model.aura) u.model.aura.rotation.z += dt;
+    if (u.sigil) { u.sigil.rotation.z -= dt * 0.5; u.sigil.material.opacity = 0.55 + 0.2 * Math.sin(this.t * 2); }
     u.root.position.copy(u.pos);
     u.root.rotation.y = u.yaw;
+  }
+  shockAt(p, h = 1) { this.shock = { x: p.x, y: p.y + h, z: p.z, t: 0 }; }
+  // ---------- khắc hệ & giáp nguyên tố ----------
+  affinity(tgt, o) {
+    const Z = ZONES[S.zone]; let k = 1;
+    if (o.el && !o.dot) {
+      if (o.el === Z.weak) {
+        k = AFFINITY.weak;
+        const last = (this._rxT ||= {});
+        if (this.t - (last.khac || -9) > 0.5) { last.khac = this.t; this.text(tgt.root.position, 'Khắc', 'khac', tgt.h + 0.4, ELEM[o.el].css); }
+      } else if (o.el === Z.res) k = AFFINITY.res;
+    }
+    if (tgt.esh) {
+      k *= SHIELD.cut;
+      if (o.el && !o.dot && (Z.weak ? o.el === Z.weak : o.el !== tgt.esh.el)) this.shieldHit(tgt, SHIELD.weak);
+    }
+    return k;
+  }
+  raiseShield(u) {
+    const Z = ZONES[S.zone], el = Z.res || 'kiem';
+    u.eshDone = true;
+    u.esh = { el, pts: SHIELD.pts, t: SHIELD.maxT };
+    const s = Math.max(u.r * 1.6, u.h * 0.75);
+    const m = new THREE.Mesh(fxg('eshG', () => new THREE.IcosahedronGeometry(1, 3)), shieldMat(ELEM[el].c));
+    m.scale.setScalar(s); m.position.y = u.h * 0.5; u.root.add(m); u.esh.mesh = m;
+    u.atkT = -1; u.special = Math.max(u.special, 4);
+    this.text(u.root.position, `Hộ Thể ${ELEM[el].n} Giáp!`, 'react', u.h + 1.6, ELEM[el].css);
+    this.ring(u.pos, ELEM[el].c, u.r * 3 + 4, 0.7);
+    this.parts.emit(u.pos.x, u.pos.y + u.h * 0.5, u.pos.z, { n: 50, col: ELEM[el].c, col2: 0xffffff, spd: 7, life: 0.8, size: 0.4 });
+    this.shake = Math.max(this.shake, 0.4);
+    emit('shield', u);
+  }
+  tickShield(u, dt) {
+    const e = u.esh; e.t -= dt;
+    const m = e.mesh; m.rotation.y += dt * 0.8; m.material.uniforms.uT.value = this.t;
+    m.material.uniforms.uOp.value = 0.55 + 0.45 * (e.pts / SHIELD.pts) + (e.flash || 0); e.flash = Math.max(0, (e.flash || 0) - dt * 4);
+    if (e.t <= 0) this.breakShield(u, false);
+  }
+  shieldHit(u, n) {
+    const e = u.esh; if (!e) return;
+    e.pts -= n; e.flash = 0.8;
+    if (e.pts <= 0) this.breakShield(u, true);
+  }
+  breakShield(u, byHit) {
+    const e = u.esh; if (!e) return;
+    u.root.remove(e.mesh); e.mesh.material.dispose(); u.esh = null;
+    const c = ELEM[e.el].c;
+    this.parts.emit(u.pos.x, u.pos.y + u.h * 0.5, u.pos.z, { n: byHit ? 90 : 30, col: c, col2: 0xffffff, spd: byHit ? 13 : 5, life: 0.9, size: 0.45 });
+    this.ring(u.pos, c, u.r * 3 + 5, 0.6);
+    if (byHit) {
+      u.stunT = SHIELD.stun; u.atkT = -1; u.stag = 0;
+      this.text(u.root.position, 'Phá Giáp!', 'react', u.h + 1.6, '#ffffff');
+      this.shake = Math.max(this.shake, 0.7); this.hitstop = Math.max(this.hitstop, 0.14);
+      this.shock = { x: u.pos.x, y: u.pos.y + u.h * 0.5, z: u.pos.z, t: 0 };
+      if (this.player) this.player.qi = Math.min(100, (this.player.qi || 0) + 25);
+    }
+    emit('shieldBreak', { u, byHit });
+  }
+  // ---------- chiêu đặc trưng của yêu vương ----------
+  lineAttack(u, ox, oz, yaw, len, w, delay, mul, col, after) {
+    const mesh = new THREE.Mesh(fxg('tline', () => { const g = new THREE.PlaneGeometry(1.4, 1); g.rotateX(-Math.PI / 2); g.translate(0, 0, 0.5); return g; }), addMat(col, 0.3));
+    mesh.position.set(ox, this.ground(ox, oz) + 0.12, oz); mesh.rotation.y = yaw; mesh.scale.set(w / 1.4, 1, len);
+    this.scene.add(mesh);
+    const dir = new V3(Math.sin(yaw), 0, Math.cos(yaw));
+    const danger = function (o) {
+      if (this.fired || this.t < delay - 0.55 || o.team === u.team) return null;
+      const dx = o.pos.x - ox, dz = o.pos.z - oz, along = dx * dir.x + dz * dir.z, side = dx * dir.z - dz * dir.x;
+      if (along < -0.5 || along > len + 0.5 || Math.abs(side) > w / 2 + o.r * 0.6 + 0.3) return null;
+      return new V3(dir.z, 0, -dir.x).multiplyScalar(side >= 0 ? 1 : -1);
+    };
+    this.fx.push({ kind: 'x', mesh, t: 0, danger, upd: (f) => {
+      if (f.t < delay) { mesh.material.opacity = 0.12 + 0.16 * (f.t / delay) + 0.06 * Math.sin(f.t * 20); return false; }
+      if (!f.fired) {
+        f.fired = true;
+        for (const o of this.foes(u)) {
+          const dx = o.pos.x - ox, dz = o.pos.z - oz, along = dx * dir.x + dz * dir.z, side = Math.abs(dx * dir.z - dz * dir.x);
+          if (along > -0.5 && along < len + 0.5 && side < w / 2 + o.r * 0.6) { this.damage(u, o, mul); if (after && !o.dead && !(o.invul > 0)) after(o); }
+        }
+        for (let i = 0; i < len; i += 1.5) this.parts.emit(ox + dir.x * i, this.ground(ox + dir.x * i, oz + dir.z * i) + 0.3, oz + dir.z * i, { n: 4, col, col2: 0xffffff, spd: 4, up: 3, life: 0.5, size: 0.4 });
+        mesh.material.opacity = 0.5;
+        if (this.player && d2(this.player.pos, { x: ox, z: oz }) < len + 6) this.shake = Math.max(this.shake, 0.3);
+      }
+      mesh.material.opacity *= 0.85;
+      return f.t > delay + 0.35;
+    } });
+  }
+  summonAdds(u, key, n, o = {}) {
+    for (let i = 0; i < n; i++) {
+      const a = u.yaw + (i - (n - 1) / 2) * 1.1, r = u.r + 2.5;
+      const m = this.addMob(key, u.lv - 2, u.pos.x + Math.sin(a) * r, u.pos.z + Math.cos(a) * r, { elite: !!o.elite });
+      m.noLoot = true; m.aggro = true; m.name = o.name || m.name;
+      if (o.hp) { m.mhp = m.hp = m.ghp = u.mhp * o.hp; }
+      m.atk *= 0.35;
+      this.parts.emit(m.pos.x, m.pos.y + 1, m.pos.z, { n: 24, col: o.col || 0xb38aff, col2: 0xffffff, spd: 5, life: 0.6, size: 0.4 });
+      this.ring(m.pos, o.col || 0xb38aff, 2, 0.4);
+    }
+  }
+  bossSig(u, tgt) {
+    const key = u.key;
+    this.text(u.root.position, BOSS_SIG[key], 'sig', u.h + 1.3);
+    const face = Math.atan2(tgt.pos.x - u.pos.x, tgt.pos.z - u.pos.z);
+    if (key === 'gau') {
+      // ba vòng sóng chấn động lan ra: lướt né xuyên qua
+      u.atkT = 0; u.atkDur = 1.0; u.atkKind = 'slam'; u.hitDone = true;
+      for (let k = 0; k < 3; k++) this.shockRing(u, 0.8 + k * 0.55, 10, 13, 0.6, 0xffb070);
+    } else if (key === 'huyetho') {
+      this.summonAdds(u, 'hoyeu', 2, { elite: true, hp: 0.04, name: 'Huyết Ảnh', col: 0xff3355 });
+      u.special = Math.max(u.special, 7);
+    } else if (key === 'banggiaoboss') {
+      u.atkT = 0; u.atkDur = 1.1; u.atkKind = 'cast'; u.hitDone = true;
+      for (const da of [-0.42, 0, 0.42]) this.lineAttack(u, u.pos.x, u.pos.z, face + da, 16, 2, 1.1, 1.0, 0x9fe6ff, o => { o.slowT = Math.max(o.slowT || 0, 2.5); });
+    } else if (key === 'hoakylan') {
+      // lao thẳng, để lại vệt lửa
+      u.atkT = 0; u.atkDur = 1.25; u.atkKind = 'charge'; u.hitDone = false; u.chargeCd = rnd(4, 6);
+      u.chargeDir = new V3(tgt.pos.x - u.pos.x, 0, tgt.pos.z - u.pos.z).normalize(); u.yaw = face;
+      this.telegraphLine(u, 13);
+      u.fireTrail = 1.3;
+    } else if (key === 'quyvuong') {
+      this.summonAdds(u, 'oanhon', 3, { hp: 0.012, name: 'Âm Binh', col: 0x9a6aff });
+    } else if (key === 'loilong') {
+      u.atkT = 0; u.atkDur = 1.2; u.atkKind = 'cast'; u.hitDone = true;
+      const a0 = rnd(0, 3.14);
+      for (let i = 0; i < 4; i++) {
+        const a = a0 + i * Math.PI / 4, L = 18;
+        const ox = tgt.pos.x - Math.sin(a) * L / 2, oz = tgt.pos.z - Math.cos(a) * L / 2;
+        this.lineAttack(u, ox, oz, a, L, 1.6, 1.15 + i * 0.22, 0.85, 0xd8c8ff, null);
+        const fx2 = { kind: 'x', mesh: new THREE.Object3D(), t: 0, upd: (f) => { if (f.t < 1.15 + i * 0.22) return false; for (let k = 0; k < 3; k++) this.lightning({ x: ox + Math.sin(a) * L * (k + 0.5) / 3, y: 0, z: oz + Math.cos(a) * L * (k + 0.5) / 3 }, 0xe0d0ff); return true; } };
+        this.fx.push(fx2);
+      }
+    }
+  }
+  shockRing(u, delay, rMax, spd, mul, col) {
+    const mesh = new THREE.Mesh(fxg('shR', () => new THREE.RingGeometry(0.86, 1, 64)), addMat(col, 0.9));
+    mesh.rotation.x = -Math.PI / 2; mesh.visible = false;
+    const c = u.pos.clone(); mesh.position.set(c.x, this.ground(c.x, c.z) + 0.15, c.z);
+    this.scene.add(mesh);
+    const hitS = new Set();
+    const danger = function (o) {
+      const tt = this.t - delay; if (tt < -0.3 || hitS.has(o) || o.team === u.team) return null;
+      const r = 1 + Math.max(0, tt) * spd, dd = d2(o.pos, c);
+      if (dd < r || dd - r > 2.2) return null;
+      return new V3(c.x - o.pos.x, 0, c.z - o.pos.z).normalize(); // lướt xuyên vào trong vòng sóng
+    };
+    this.fx.push({ kind: 'x', mesh, t: 0, danger, upd: (f) => {
+      const tt = f.t - delay; if (tt < 0) return false;
+      mesh.visible = true;
+      const r = 1 + tt * spd; mesh.scale.setScalar(r); mesh.material.opacity = 0.9 * (1 - r / rMax);
+      for (const o of this.foes(u)) if (!hitS.has(o) && Math.abs(d2(o.pos, c) - r) < 0.7 + o.r * 0.5) { hitS.add(o); this.damage(u, o, mul, { kb: new V3(o.pos.x - c.x, 0, o.pos.z - c.z).normalize().multiplyScalar(6) }); }
+      if (tt < 0.05) this.parts.emit(c.x, c.y + 0.3, c.z, { n: 20, col, col2: 0xffffff, spd: 9, life: 0.5, size: 0.4, flat: true });
+      return r >= rMax;
+    } });
+  }
+  firePatch(u, x, z) {
+    const mesh = new THREE.Mesh(fxg('tdisc', () => new THREE.CircleGeometry(1, 48)), addMat(0xff6a2a, 0.5));
+    mesh.rotation.x = -Math.PI / 2; mesh.position.set(x, this.ground(x, z) + 0.1, z); mesh.scale.setScalar(1.3);
+    this.scene.add(mesh);
+    let tick = 0.3;
+    const danger = function (o) { if (o.team === u.team || d2(o.pos, { x, z }) > 1.3 + o.r * 0.5) return null; const v = new V3(o.pos.x - x, 0, o.pos.z - z); if (v.lengthSq() < 0.01) v.set(1, 0, 0); return v.normalize(); };
+    this.fx.push({ kind: 'x', mesh, t: 0, danger, upd: (f, dt) => {
+      mesh.material.opacity = 0.45 * Math.min(1, (3.2 - f.t) * 2) + 0.1 * Math.sin(f.t * 12);
+      if (Math.random() < 0.5) this.parts.emit(x + rnd(-1, 1), mesh.position.y + 0.2, z + rnd(-1, 1), { n: 1, col: 0xff7a2a, col2: 0xffe08a, spd: 0.5, up: 2.5, life: 0.5, size: 0.4, grav: -2 });
+      tick -= dt;
+      if (tick <= 0) { tick = 0.5; for (const o of this.foes(u)) if (d2(o.pos, { x, z }) < 1.3 + o.r * 0.5 && !(o.invul > 0)) this.damage(u, o, 0.22, { dot: true }); }
+      return f.t > 3.2;
+    } });
   }
   telegraphLine(u, len) {
     const mesh = new THREE.Mesh(fxg('tline', () => { const g = new THREE.PlaneGeometry(1.4, 1); g.rotateX(-Math.PI / 2); g.translate(0, 0, 0.5); return g; }), addMat(0xff3a3a, 0.35));

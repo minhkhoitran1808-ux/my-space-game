@@ -21,6 +21,8 @@ h1,h2,h3,.serif{font-family:'Noto Serif',Georgia,serif}
 .dmg{position:absolute;left:0;top:0;display:none;font:800 18px/1 'Be Vietnam Pro',sans-serif;color:#fff;text-shadow:0 2px 0 #000,0 0 6px rgba(0,0,0,.6);white-space:nowrap;will-change:transform}
 .dmg.crit{color:#ffd23a;font-size:26px}.dmg.burn{font-size:13px;color:#ffb070;font-weight:700}
 .dmg.react{font:900 25px/1 'Noto Serif',serif;letter-spacing:.5px;text-shadow:0 2px 0 #000,0 0 12px currentColor,0 0 2px #000;z-index:3}
+.dmg.sig{font:800 21px/1 'Noto Serif',serif;color:#ff7a6a;text-shadow:0 2px 0 #000,0 0 14px #ff3a2a;z-index:3}
+.dmg.khac{font:800 13px/1 'Noto Sans',sans-serif;text-shadow:0 1px 0 #000,0 0 6px currentColor}
 .dmg.link{font:800 19px/1 'Noto Serif',serif;text-shadow:0 2px 0 #000,0 0 10px currentColor;z-index:3}
 .dmg.ult{font:900 32px/1 'Noto Serif',serif;text-shadow:0 2px 0 #000,0 0 18px currentColor;z-index:4}
 .hpb s{position:absolute;left:0;top:8px;height:3px;border-radius:2px;background:#ffd76a;box-shadow:0 0 4px #ffd76a;width:0}
@@ -57,6 +59,7 @@ h1,h2,h3,.serif{font-family:'Noto Serif',Georgia,serif}
 .boss-g .bar{height:8px}.boss-g .bar>i{background:linear-gradient(90deg,#8a1f2a,#ff5a4a)}
 .bbtn{margin-top:6px;padding:7px 14px;border-radius:20px;border:1px solid #ffb0a0;background:linear-gradient(#c23a2e,#8a1f1a);font-weight:700;font-size:13px;box-shadow:0 0 18px rgba(255,80,60,.5);animation:pulse 1.2s infinite}
 @keyframes pulse{50%{box-shadow:0 0 4px rgba(255,80,60,.2)}}
+.esh{position:relative;height:12px;margin:3px auto 0;background:rgba(0,0,0,.55);border-radius:6px;overflow:hidden;box-shadow:0 0 8px rgba(160,220,255,.4)}.esh i{display:block;height:100%;width:0;opacity:.85;transition:width .15s;box-shadow:0 0 10px currentColor}.esh span{position:absolute;inset:0;font:600 10px/12px 'Noto Sans',sans-serif;color:#fff;text-shadow:0 1px 2px #000;text-align:center;white-space:nowrap;overflow:hidden}
 .bossbar{margin-top:6px}.bossbar b{display:block;font:700 15px 'Noto Serif';color:#ffb0a0;text-shadow:0 1px 3px #000}.bossbar .bar{height:14px}.bossbar .bar>i{background:linear-gradient(90deg,#8a1f2a,#ff5a4a)}
 .cur{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 .coins{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
@@ -291,7 +294,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--jade)}
       <div class="zn" id="zn">Thanh Vân Cốc<small>Cấp 1–10</small></div>
       <div class="boss-g" id="bossG"><div class="bar"><u></u><i></i><span></span></div></div>
       <button class="bbtn" id="bossBtn" hidden>Khiêu chiến Yêu Vương</button>
-      <div class="bossbar" id="bossBar" hidden><b></b><div class="stg" id="bossStg" title="Phá Thế: kích nổ phản ứng để làm đầy, đầy thì yêu vương bị choáng"><i></i></div><div class="bar"><u></u><i></i></div></div>
+      <div class="bossbar" id="bossBar" hidden><b></b><div class="stg" id="bossStg" title="Phá Thế: kích nổ phản ứng để làm đầy, đầy thì yêu vương bị choáng"><i></i></div><div class="esh" id="bossEsh" hidden><i></i><span></span></div><div class="bar"><u></u><i></i></div></div>
     </div>
     <div class="duel" id="duelHud">
       <div class="side"><b id="dN1"></b><div class="bar" id="dH1"><u></u><i></i><span></span></div></div>
@@ -333,7 +336,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--jade)}
       <div class="sub">Một kiếm phá vân, vạn yêu quy phục</div>
       <input type="text" id="nameIn" maxlength="16" placeholder="Đạo hiệu của bạn" autocomplete="off" aria-label="Đạo hiệu">
       <button class="btn gold" id="startBtn">Nhập thế</button>
-      <div class="note">Tiến trình được lưu trên trình duyệt này. Bản thử nghiệm 0.3.</div>
+      <div class="note">Tiến trình được lưu trên trình duyệt này. Bản thử nghiệm 0.4.</div>
     </div>
   </div>
   <div id="load">Đang tụ linh khí…</div>

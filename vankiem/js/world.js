@@ -74,13 +74,25 @@ export class World {
     // bầu trời gradient
     this.skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { top: { value: new THREE.Color() }, bot: { value: new THREE.Color() }, sunD: { value: new THREE.Vector3(-0.62, 0.62, 0.48).normalize() }, sunC: { value: new THREE.Color(0xfff2d0) }, sunK: { value: 1 } },
+      uniforms: { top: { value: new THREE.Color() }, bot: { value: new THREE.Color() }, sunD: { value: new THREE.Vector3(-0.62, 0.62, 0.48).normalize() }, sunC: { value: new THREE.Color(0xfff2d0) }, sunK: { value: 1 }, uT: { value: 0 }, cloudK: { value: 1 } },
       vertexShader: 'varying vec3 vp; void main(){ vp = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: `uniform vec3 top; uniform vec3 bot; uniform vec3 sunD; uniform vec3 sunC; uniform float sunK; varying vec3 vp;
+      fragmentShader: `uniform vec3 top; uniform vec3 bot; uniform vec3 sunD; uniform vec3 sunC; uniform float sunK, uT, cloudK; varying vec3 vp;
+        float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h2(i), h2(i+vec2(1.,0.)), f.x), mix(h2(i+vec2(0.,1.)), h2(i+vec2(1.,1.)), f.x), f.y); }
+        float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++){ v += a * n2(p); p = p * 2.03 + 7.1; a *= 0.5; } return v; }
         void main(){ vec3 d = normalize(vp); float h = clamp(d.y * 1.6 + 0.12, 0.0, 1.0);
           vec3 c = mix(bot, top, pow(h, 0.8));
           float s = max(dot(d, sunD), 0.0);
           c += sunC * (pow(s, 900.0) * 3.0 + pow(s, 40.0) * 0.35 + pow(s, 6.0) * 0.12) * sunK;
+          // mây trôi: phẳng trên vòm trời, sáng viền phía mặt trời
+          if (d.y > 0.0 && cloudK > 0.0) {
+            vec2 uv = d.xz / (d.y + 0.18) * 1.2 + vec2(uT * 0.012, uT * 0.004);
+            float n = fbm(uv), n2v = fbm(uv * 2.3 + 3.0);
+            float cl = smoothstep(0.48, 0.78, n + n2v * 0.25) * smoothstep(0.0, 0.3, d.y) * cloudK;
+            vec3 cc = mix(mix(bot, vec3(1.0), 0.55), vec3(1.0), smoothstep(0.6, 0.9, n)) * (0.85 + 0.3 * pow(s, 4.0));
+            cc += sunC * pow(s, 12.0) * 0.6 * (1.0 - smoothstep(0.55, 0.85, n));
+            c = mix(c, cc, cl * 0.85);
+          }
           gl_FragColor = vec4(c, 1.0); }`,
     });
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(450, 24, 16), this.skyMat);
@@ -138,7 +150,7 @@ export class World {
     const night = zi === 3 || zi === 4;
     this.sun.intensity = night ? 1.4 : 2.9;
     this.hemi.intensity = zi === 3 ? 1.5 : zi === 4 ? 1.35 : 1.0;
-    this.skyMat.uniforms.sunK.value = zi === 4 ? 0.9 : zi === 3 ? 0.7 : 1;
+    this.skyMat.uniforms.sunK.value = zi === 4 ? 0.9 : zi === 3 ? 0.7 : 1; this.skyMat.uniforms.cloudK.value = zi === 4 ? 0.45 : zi === 3 ? 0.6 : 1;
     if (zi === 3) this.sun.color.set(0xffb48a); else if (zi === 4) this.sun.color.set(0xa8c4ff); else this.sun.color.set(0xffefd6);
     this.skyMat.uniforms.sunC.value.copy(this.sun.color);
     this.scene.fog.near = night ? 18 : 24; this.scene.fog.far = night ? 150 : 200;
@@ -314,7 +326,8 @@ export class World {
       const bg = new THREE.CylinderGeometry(0.05, 0.12, 2, 4); bg.translate(0, 1, 0); bg.rotateZ(0.9);
       tree(kind === 'dead' ? 50 : 40, tg, pal.trunk, [{ g: bg, col: pal.trunk, y: 2.6, s: 1, sy: 1 }, { g: bg.clone().rotateY(2.4), col: pal.trunk, y: 3.4, s: 0.8, sy: 0.8 }]);
       if (kind === 'dead') {
-        this.embers(G, 0xff7a2a);
+        this.embers(G, 0xff7a2a, 0, 1.1, 320);
+        this.embers(G, 0x6a5a58, 1, 0.8, 160);
       } else {
         // bia mộ & đèn lồng ma
         const sm = tmat(0x8a8e92), gm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.9, 1.4, 0.25), sm, 70);
@@ -329,7 +342,8 @@ export class World {
           l.position.set(x, y0, z); G.add(l);
           this.anim.push({ o: l, f: (o, t) => { o.position.y = y0 + Math.sin(t * 1.3 + i) * 0.4; } });
         }
-        this.embers(G, 0x7affd0);
+        this.embers(G, 0x7affd0, 3, 2.2, 140);
+        this.embers(G, 0x9a8aff, 0, 0.7, 120);
       }
     } else if (kind === 'cloud') {
       const tg = new THREE.CylinderGeometry(0.22, 0.38, 3.2, 7); tg.translate(0, 1.6, 0);
@@ -348,27 +362,63 @@ export class World {
     // thảm cỏ, hoa, bụi cây, hồ, bướm, lá rơi
     const clearOf = (x, z, pad = 0) => Math.hypot(x, z - 10) > 5.2 + pad && Math.hypot(x, z - 6) > 2.3 + pad && this.pathDist(x, z) > 1.15 + pad * 0.6;
     decorate(this, G, kind, pal, rand, heightAt, clearOf);
-    if (kind === 'pine') this.embers(G, 0xffffff, true);
-    if (kind === 'bamboo') this.embers(G, 0xeaffb0, false, 0.5);
+    if (kind === 'pine') { this.embers(G, 0xffffff, 1, 1, 420); this.embers(G, 0xbfe8ff, 3, 1.4, 90); }
+    if (kind === 'bamboo') this.embers(G, 0xeaffb0, 3, 1.6, 120);
+    if (kind === 'maple') this.embers(G, 0xffc070, 3, 1.4, 90);
+    if (kind === 'cloud') this.embers(G, 0xffffff, 3, 1.5, 90);
   }
 
   // hạt bay (tro, tuyết, lá rơi, đom đóm)
-  embers(G, col, fall = false, size = 1) {
-    const n = 260, g = new THREE.BufferGeometry(), p = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { p[i * 3] = (Math.random() - 0.5) * 80; p[i * 3 + 1] = Math.random() * 14; p[i * 3 + 2] = (Math.random() - 0.5) * 80; }
+  // hạt bay chạy hoàn toàn trên GPU: mode 0 bay lên (tro, đom đóm), 1 tuyết rơi, 2 lá/cánh hoa rơi xoay, 3 bụi lơ lửng lấp lánh
+  embers(G, col, mode = 0, size = 1, n = 260) {
+    if (mode === true) mode = 1; else if (mode === false) mode = 0;
+    const g = new THREE.BufferGeometry(), p = new Float32Array(n * 3), r = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) {
+      p[i * 3] = (Math.random() - 0.5) * 80; p[i * 3 + 1] = Math.random() * 14; p[i * 3 + 2] = (Math.random() - 0.5) * 80;
+      r[i * 4] = Math.random(); r[i * 4 + 1] = Math.random(); r[i * 4 + 2] = 0.6 + Math.random() * 0.8; r[i * 4 + 3] = Math.random() * 6.28;
+    }
     g.setAttribute('position', new THREE.BufferAttribute(p, 3));
-    const m = new THREE.PointsMaterial({ color: col, size: (fall ? 0.22 : 0.16) * size, transparent: true, opacity: 0.85, depthWrite: false });
-    const pts = new THREE.Points(g, m); G.add(pts);
-    this.anim.push({ o: pts, f: (o, t, dt, c) => {
-      const a = o.geometry.attributes.position;
-      for (let i = 0; i < n; i++) {
-        let y = a.getY(i) + (fall ? -1.2 : 0.6) * dt, x = a.getX(i) + Math.sin(t + i) * dt * 0.5;
-        if (y < 0) y = 14; if (y > 14) y = 0;
-        a.setXY(i, x, y);
-      }
-      a.needsUpdate = true;
-      o.position.set(c.x, 0, c.z);
-    } });
+    g.setAttribute('rnd', new THREE.BufferAttribute(r, 4));
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
+    const glow = mode === 0 || mode === 3;
+    const m = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending,
+      uniforms: { uT: { value: 0 }, uC: { value: new THREE.Color(col) }, uCen: { value: new THREE.Vector3() }, uS: { value: size }, uM: { value: mode } },
+      vertexShader: `attribute vec4 rnd; uniform float uT, uS, uM; uniform vec3 uCen; varying float vA; varying float vRot; varying float vK;
+        void main(){
+          float sp = rnd.z, ph = rnd.w; vec3 b = position;
+          float vy = uM < 0.5 ? 0.6 : uM < 1.5 ? -1.3 : uM < 2.5 ? -0.9 : 0.12;
+          float y = mod(b.y + vy * sp * uT, 14.0);
+          float sw = uM > 1.5 && uM < 2.5 ? 1.4 : 0.5;
+          vec3 w = vec3(b.x + sin(uT * 0.7 * sp + ph) * sw + (uM > 1.5 && uM < 2.5 ? uT * 0.6 : 0.0), y, b.z + cos(uT * 0.5 * sp + ph * 1.3) * sw);
+          w.xz = mod(w.xz - uCen.xz + 40.0, 80.0) - 40.0 + uCen.xz;
+          vec4 mv = modelViewMatrix * vec4(w, 1.0);
+          gl_Position = projectionMatrix * mv;
+          float base = uM < 0.5 ? 0.16 : uM < 1.5 ? 0.22 : uM < 2.5 ? 0.42 : 0.12;
+          gl_PointSize = base * uS * (0.7 + rnd.x * 0.8) * 420.0 / -mv.z;
+          float edge = smoothstep(0.0, 1.5, y) * smoothstep(14.0, 11.0, y);
+          float tw = uM < 0.5 ? 0.6 + 0.4 * sin(uT * 3.0 * sp + ph) : uM > 2.5 ? pow(0.5 + 0.5 * sin(uT * 2.2 * sp + ph), 3.0) : 1.0;
+          vA = edge * tw * smoothstep(60.0, 25.0, -mv.z);
+          vRot = uT * (1.0 + rnd.y * 2.0) + ph; vK = rnd.y;
+        }`,
+      fragmentShader: `uniform vec3 uC; uniform float uM; varying float vA; varying float vRot; varying float vK;
+        void main(){
+          vec2 q = gl_PointCoord - 0.5; float a;
+          if (uM > 1.5 && uM < 2.5) {
+            // lá: elip xoay + gân giữa, lật mặt theo thời gian
+            float c = cos(vRot), s = sin(vRot); q = mat2(c, -s, s, c) * q; q.x /= 0.35 + 0.3 * abs(sin(vRot * 0.7));
+            float d = length(q * vec2(1.0, 1.6)); a = smoothstep(0.5, 0.42, d);
+            vec3 col = uC * (0.75 + 0.35 * vK) * (1.0 - 0.25 * smoothstep(0.04, 0.0, abs(q.x)));
+            gl_FragColor = vec4(col, a * vA * 0.95); return;
+          }
+          float d = length(q);
+          if (uM > 0.5 && uM < 1.5) a = smoothstep(0.5, 0.15, d);
+          else a = exp(-d * d * 22.0) + smoothstep(0.08, 0.0, abs(q.x)) * smoothstep(0.08, 0.0, abs(q.y)) * 0.0;
+          gl_FragColor = vec4(uC * (uM > 0.5 && uM < 1.5 ? 1.0 : 1.8) * a * vA, a * vA);
+        }`,
+    });
+    const pts = new THREE.Points(g, m); pts.frustumCulled = false; G.add(pts);
+    this.anim.push({ o: pts, f: (o, t, dt, c) => { m.uniforms.uT.value = t; m.uniforms.uCen.value.set(c.x, 0, c.z); } });
   }
 
   pavilion(G, pal) {
@@ -448,7 +498,7 @@ export class World {
   arenaHeight() { return 0; }
 
   update(t, dt, center, cam) {
-    this.camPos = cam;
+    this.camPos = cam; this.skyMat.uniforms.uT.value = t;
     for (const a of this.anim) a.f(a.o, t, dt, center);
     if (!cam) return;
     for (const f of this.fades) {

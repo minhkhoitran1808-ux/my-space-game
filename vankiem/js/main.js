@@ -65,7 +65,8 @@ function boot(data) {
 
   let last = performance.now();
   const loop = now => {
-    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const real = (now - last) / 1000, dt = Math.min(0.05, real); last = now;
+    if (real < 1) game.perfTick(real);
     try { game.update(dt); hudTick(dt); } catch (e) { console.error(e); }
     requestAnimationFrame(loop);
   };
