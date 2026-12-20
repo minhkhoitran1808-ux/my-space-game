@@ -1,0 +1,9 @@
+{
+  "appId": "com.vankiem.game",
+  "appName": "Vân Kiếm Lục",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#0c1a17",
+    "allowMixedContent": false
+  }
+}
