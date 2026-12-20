@@ -19,15 +19,16 @@ function vnoise(x, y) {
 function fbm(x, y) { let s = 0, a = 0.5, f = 1; for (let i = 0; i < 4; i++) { s += a * vnoise(x * f, y * f); f *= 2; a *= 0.5; } return s; }
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-let zoneSeed = 0, pond = null;
+let zoneSeed = 0, pools = [];
 export function heightAt(x, z) {
   const r = Math.hypot(x, z);
   const n = fbm(x * 0.035 + zoneSeed, z * 0.035 - zoneSeed);
   let h = (n - 0.5) * 3.2;
   h *= smooth(6, 18, r);                  // khu trung tâm bằng phẳng
   h += smooth(54, 88, r) * (18 + n * 22); // vách núi bao quanh
-  if (pond) {                             // lòng hồ: san phẳng bờ rồi khoét lõm
+  for (const pond of pools) {             // lòng hồ: san phẳng bờ rồi khoét lõm
     const d = Math.hypot(x - pond.x, z - pond.z);
+    if (d > pond.r + 7) continue;
     h += (0.2 - h) * smooth(pond.r + 7, pond.r + 2, d);
     h -= smooth(pond.r + 1.5, pond.r - 2, d) * 1.6;
   }
@@ -35,6 +36,7 @@ export function heightAt(x, z) {
 }
 
 const tmat = (c, o = {}, fx) => patch(new THREE.MeshToonMaterial({ color: c, gradientMap: gradMap(), ...o }), fx);
+const HOT = new THREE.Color(0x8a3418);
 const WIND_TREE = { amp: 0.018, off: 0, world: true }, OCC = { occl: true }, WIND_GRASS = { amp: 0.32 };
 
 export class World {
@@ -103,14 +105,25 @@ export class World {
     this.clear();
     this.mode = 'zone';
     const Z = ZONES[zi], pal = Z.pal;
-    zoneSeed = zi * 17.3 + 3.1; pond = PONDS[Z.flora] || null;
+    zoneSeed = zi * 17.3 + 3.1;
+    pools = PONDS[Z.flora] ? [PONDS[Z.flora]] : [];
+    this.lava = [];
+    if (Z.flora === 'dead') { // hồ dung nham rải rác, cách xa nhau và xa trung tâm
+      const lr = mulberry(77 + zi);
+      for (let t = 0; t < 80 && this.lava.length < 7; t++) {
+        const a = lr() * Math.PI * 2, d = 17 + lr() * 34, x = Math.cos(a) * d, z = Math.sin(a) * d, r = 2.6 + lr() * 2.6;
+        if (this.lava.some(L => Math.hypot(L.x - x, L.z - z) < L.r + r + 9)) continue;
+        this.lava.push({ x, z, r });
+      }
+      pools = this.lava;
+    }
     const rand = mulberry(1000 + zi * 7919);
     this.palette(pal);
     const night = zi === 3 || zi === 4;
     this.sun.intensity = night ? 1.4 : 2.9;
-    this.hemi.intensity = night ? 1.0 : 1.0;
-    this.skyMat.uniforms.sunK.value = night ? 0.25 : 1;
-    if (zi === 3) this.sun.color.set(0xffb48a); else if (zi === 4) this.sun.color.set(0xb8d0ff); else this.sun.color.set(0xffefd6);
+    this.hemi.intensity = zi === 3 ? 1.5 : zi === 4 ? 1.35 : 1.0;
+    this.skyMat.uniforms.sunK.value = zi === 4 ? 0.9 : zi === 3 ? 0.7 : 1;
+    if (zi === 3) this.sun.color.set(0xffb48a); else if (zi === 4) this.sun.color.set(0xa8c4ff); else this.sun.color.set(0xffefd6);
     this.skyMat.uniforms.sunC.value.copy(this.sun.color);
     this.scene.fog.near = night ? 18 : 24; this.scene.fog.far = night ? 150 : 200;
 
@@ -134,6 +147,7 @@ export class World {
       // đường mòn: mép loang theo nhiễu
       const pd = this.pathDist(x, z) + (fbm(x * 0.3, z * 0.3) - 0.5) * 1.4;
       tmp.lerp(cp, smooth(2.1, 0.9, pd) * 0.9);
+      for (const L of this.lava) { const dl = Math.hypot(x - L.x, z - L.z); if (dl < L.r + 6) tmp.lerp(HOT, smooth(L.r + 6, L.r + 0.5, dl) * 0.75); }
       // mảng cỏ sẫm / sáng lớn cho mặt đất bớt phẳng màu
       const big = fbm(x * 0.025 - 3, z * 0.025 + 5);
       tmp.multiplyScalar(0.86 + big * 0.3);
@@ -161,11 +175,14 @@ export class World {
       G.add(im);
     }
     // mây trôi
-    const cm = tmat(0xffffff, { transparent: true, opacity: zi === 3 ? 0.35 : 0.85 });
-    if (zi === 3) cm.color.set(0x6a4a44);
+    const cm = tmat(0xffffff, { transparent: true, opacity: zi === 3 ? 0.35 : 0.92, emissive: new THREE.Color(night ? 0x1a2030 : 0x9aa6b4) });
+    if (zi === 3) { cm.color.set(0x6a4a44); cm.emissive.set(0x2a1410); }
     for (let i = 0; i < 18; i++) {
       const cg = new THREE.Group();
-      for (let j = 0; j < 4; j++) { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), cm); m.position.set(j * 3.5 - 5, rand() * 1.2, rand() * 2); m.scale.set(4 + rand() * 3, 1.5 + rand(), 3); cg.add(m); }
+      const k = 4 + Math.floor(rand() * 4);
+      for (let j = 0; j < k; j++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), cm); const big = 1 - Math.abs(j - (k - 1) / 2) / k; m.position.set((j - (k - 1) / 2) * 3.2, big * 1.6 + rand() * 0.6, (rand() - 0.5) * 2.5); m.scale.set(3 + big * 3 + rand() * 1.5, 2 + big * 2.2 + rand(), 2.6 + rand()); cg.add(m); }
+      // đáy mây phẳng
+      cg.scale.y = 0.85;
       const a = rand() * Math.PI * 2, d = 90 + rand() * 80;
       cg.position.set(Math.cos(a) * d, 25 + rand() * 30, Math.sin(a) * d);
       G.add(cg);
@@ -177,7 +194,7 @@ export class World {
     // --- đá ---
     const rockG = new THREE.DodecahedronGeometry(1, 0);
     const mossC = { bamboo: 0x5f9a48, maple: 0xb0703a, pine: 0xf4f8fb, cloud: 0x8cc070, grave: 0x4a5a40 }[Z.flora];
-    const rocks = new THREE.InstancedMesh(rockG, tmat(pal.rock, {}, mossC ? { moss: mossC, occl: true } : OCC), 60);
+    const rocks = new THREE.InstancedMesh(rockG, tmat(pal.rock, {}, mossC ? { moss: mossC, occl: true } : Z.flora === 'dead' ? { crack: 0xff6a1a, occl: true } : OCC), 60);
     this.scatter(rocks, 60, rand, 12, 58, (i, x, z, m4) => {
       const s = 0.6 + rand() * 1.8;
       m4.compose(new THREE.Vector3(x, heightAt(x, z) + s * 0.3, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rand(), rand() * 6, rand())), new THREE.Vector3(s, s * 0.8, s));
@@ -207,6 +224,7 @@ export class World {
     const B = new Map(); this.pathB = B;
     for (const p of pts) { const k = Math.floor(p[0] / 4) + ',' + Math.floor(p[1] / 4); (B.get(k) || B.set(k, []).get(k)).push(p); }
   }
+  inPool(x, z, pad = 0) { return pools.some(p => Math.hypot(x - p.x, z - p.z) < p.r + 1.5 + pad); }
   pathDist(x, z) {
     const B = this.pathB; if (!B) return 99;
     const cx = Math.floor(x / 4), cz = Math.floor(z / 4); let best = 99;
@@ -222,7 +240,7 @@ export class World {
     for (let i = 0; i < n; i++) {
       let x, z, tries = 0;
       do { const a = rand() * Math.PI * 2, d = rmin + Math.sqrt(rand()) * (rmax - rmin); x = Math.cos(a) * d; z = Math.sin(a) * d; tries++; }
-      while (tries < 8 && Math.abs(x) < 7 && z > -2 && z < 14);
+      while (tries < 14 && ((Math.abs(x) < 7 && z > -2 && z < 14) || this.inPool(x, z, 1)));
       f(i, x, z, m4);
       im.setMatrixAt(i, m4);
     }
@@ -240,7 +258,7 @@ export class World {
       for (let i = 0; i < n; i++) {
         let x, z, tries = 0;
         do { const a = rand() * Math.PI * 2, d = 10 + Math.sqrt(rand()) * 50; x = Math.cos(a) * d; z = Math.sin(a) * d; tries++; }
-        while (tries < 8 && Math.abs(x) < 8 && z > -3 && z < 15);
+        while (tries < 14 && ((Math.abs(x) < 8 && z > -3 && z < 15) || this.inPool(x, z, 1.5)));
         const y = heightAt(x, z), s = 0.8 + rand() * 0.6;
         trunks.setMatrixAt(i, m4.compose(V(x, y, z), Q.setFromEuler(E.set((rand() - 0.5) * 0.1, rand() * 6, (rand() - 0.5) * 0.1)), V(s, s, s)));
         crowns.forEach((c, k) => cms[k].setMatrixAt(i, m4.compose(V(x + (c.dx || 0) * s, y + c.y * s, z), Q.setFromEuler(E.set(0, rand() * 6, 0)), V(c.s * s * (0.85 + rand() * 0.3), c.sy * s, c.s * s * (0.85 + rand() * 0.3)))));
@@ -256,6 +274,7 @@ export class World {
       for (let i = 0; i < n / 5; i++) {
         let a = rand() * Math.PI * 2, d = 12 + Math.sqrt(rand()) * 46, cx = Math.cos(a) * d, cz = Math.sin(a) * d;
         if (Math.abs(cx) < 8 && cz > -3 && cz < 15) cx += 14;
+        for (let t = 0; t < 12 && this.inPool(cx, cz, 2.5); t++) { a = rand() * Math.PI * 2; d = 12 + Math.sqrt(rand()) * 46; cx = Math.cos(a) * d; cz = Math.sin(a) * d; }
         for (let j = 0; j < 5; j++) {
           const k = i * 5 + j, x = cx + (rand() - 0.5) * 2.2, z = cz + (rand() - 0.5) * 2.2, y = heightAt(x, z), s = 0.75 + rand() * 0.6;
           st.setMatrixAt(k, m4.compose(V(x, y, z), Q.setFromEuler(E.set((rand() - 0.5) * 0.15, 0, (rand() - 0.5) * 0.15)), V(1, s, 1)));
@@ -279,14 +298,6 @@ export class World {
       const bg = new THREE.CylinderGeometry(0.05, 0.12, 2, 4); bg.translate(0, 1, 0); bg.rotateZ(0.9);
       tree(kind === 'dead' ? 50 : 40, tg, pal.trunk, [{ g: bg, col: pal.trunk, y: 2.6, s: 1, sy: 1 }, { g: bg.clone().rotateY(2.4), col: pal.trunk, y: 3.4, s: 0.8, sy: 0.8 }]);
       if (kind === 'dead') {
-        // hồ dung nham
-        const lm = new THREE.MeshBasicMaterial({ color: 0xff6a1a });
-        for (let i = 0; i < 9; i++) {
-          const a = rand() * Math.PI * 2, d = 16 + rand() * 38, x = Math.cos(a) * d, z = Math.sin(a) * d;
-          const disc = new THREE.Mesh(new THREE.CircleGeometry(2 + rand() * 3, 20), lm);
-          disc.rotation.x = -Math.PI / 2; disc.position.set(x, heightAt(x, z) + 0.12, z); G.add(disc);
-          this.anim.push({ o: disc, f: (o, t) => { o.material.color.setHSL(0.05 + Math.sin(t * 2 + i) * 0.015, 1, 0.52); } });
-        }
         this.embers(G, 0xff7a2a);
       } else {
         // bia mộ & đèn lồng ma
@@ -386,7 +397,7 @@ export class World {
   buildArena() {
     this.clear();
     this.mode = 'arena';
-    zoneSeed = 999; pond = null;
+    zoneSeed = 999; pools = []; this.lava = [];
     this.palette({ sky: 0x6f8fd8, fog: 0xe9d9e8, ground: 0x8a8070 });
     this.sun.intensity = 2.4; this.sun.color.set(0xffe8d0); this.hemi.intensity = 1.3;
     this.scene.fog.near = 60; this.scene.fog.far = 260;
@@ -421,6 +432,7 @@ export class World {
   arenaHeight() { return 0; }
 
   update(t, dt, center, cam) {
+    this.camPos = cam;
     for (const a of this.anim) a.f(a.o, t, dt, center);
     if (!cam) return;
     for (const f of this.fades) {

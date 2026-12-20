@@ -23,11 +23,12 @@ float vkNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
  * o.ground — vân đất: mảng sáng tối theo vị trí thế giới
  */
 export function patch(m, o = {}) {
-  const key = (o.moss ? 'M' + o.moss : '') + (o.rim ? 'r' : '') + (o.wind ? 'w' + o.wind.amp + '_' + (o.wind.off || 0) + (o.wind.world ? 'W' : '') : '') + (o.ground ? 'g' : '') + (o.up ? 'u' : '') + (o.moss ? 'm' : '') + (o.occl ? 'o' : '');
+  const key = (o.moss ? 'M' + o.moss : '') + (o.rim ? 'r' : '') + (o.wind ? 'w' + o.wind.amp + '_' + (o.wind.off || 0) + (o.wind.world ? 'W' : '') : '') + (o.ground ? 'g' : '') + (o.up ? 'u' : '') + (o.moss ? 'm' : '') + (o.occl ? 'o' : '') + (o.crack ? 'c' + o.crack : '');
   if (!key) return m;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     if (o.moss) s.uniforms.uMoss = { value: new THREE.Color(o.moss) };
+    if (o.crack) s.uniforms.uCrack = { value: new THREE.Color(o.crack) };
     let vs = s.vertexShader, fs = s.fragmentShader;
     vs = vs.replace('#include <common>', `#include <common>\nuniform float uTime; uniform float uWind;\nvarying vec3 vkWP;`);
     let bv = `#include <begin_vertex>\n{ vec4 wp0 = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nwp0 = instanceMatrix * wp0;\n#endif\nwp0 = modelMatrix * wp0; vkWP = wp0.xyz;`;
@@ -56,6 +57,15 @@ export function patch(m, o = {}) {
       vs = vs.replace('varying vec3 vkWP;', 'varying vec3 vkWP; varying float vkUp;');
       fs = fs.replace('varying vec3 vkWP;', 'varying vec3 vkWP; varying float vkUp; uniform vec3 uMoss;');
       fs = fs.replace('#include <color_fragment>', '#include <color_fragment>\n{ float mk = smoothstep(0.45, 0.75, vkUp + (vkNoise(vkWP.xz * 1.7) - 0.5) * 0.5); diffuseColor.rgb = mix(diffuseColor.rgb, uMoss, mk * 0.85); }');
+    }
+    if (o.crack) { // vân nứt phát sáng (đá núi lửa)
+      fs = fs.replace('varying vec3 vkWP;', 'varying vec3 vkWP; uniform vec3 uCrack;');
+      fs = fs.replace('#include <opaque_fragment>', `{ float cn = vkNoise(vkWP.xz * 1.1 + vec2(vkWP.y * 0.8, -vkWP.y * 0.5)) * 0.7 + vkNoise(vkWP.xz * 3.1 - vkWP.y) * 0.3;
+        float g = 1.0 - smoothstep(0.012, 0.045, abs(cn - 0.5));
+        float low = 1.0 - smoothstep(0.2, 3.5, vkWP.y);
+        float pulse = 0.75 + 0.25 * sin(uTime * 2.0 + vkWP.x * 0.3);
+        outgoingLight = mix(outgoingLight, uCrack * 2.6 * pulse, g * (0.35 + 0.65 * low)); }
+      #include <opaque_fragment>`);
     }
     if (o.occl) { // vật chắn giữa camera và nhân vật: tan dần theo lưới chấm
       fs = fs.replace('varying vec3 vkWP;', 'varying vec3 vkWP; uniform vec3 uFocus;');

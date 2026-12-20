@@ -78,7 +78,7 @@ const ZCFG = {
 export function decorate(world, G, kind, pal, rand, heightAt, clearOf) {
   const cfg = ZCFG[kind] || ZCFG.bamboo;
   const pond = PONDS[kind];
-  const free = (x, z, pad = 0) => clearOf(x, z, pad) && (!pond || Math.hypot(x - pond.x, z - pond.z) > pond.r + 1.2 + pad);
+  const free = (x, z, pad = 0) => clearOf(x, z, pad) && !world.inPool(x, z, pad - 0.3);
   const noise = (x, z) => (Math.sin(x * 0.13 + z * 0.07) + Math.sin(x * 0.05 - z * 0.17 + 2.1) + Math.sin((x + z) * 0.21 + 4.3) * 0.5) / 2.5;
 
   // --- thảm cỏ ---
@@ -144,6 +144,10 @@ export function decorate(world, G, kind, pal, rand, heightAt, clearOf) {
   }
 
   if (pond) buildPond(world, G, pond, pal, rand);
+  if (kind === 'dead') volcano(world, G, rand, heightAt, free);
+  if (kind === 'grave') { groundMist(world, G, 0x7fc8c0, 0.2); mushrooms(world, G, rand, heightAt, free); }
+  if (kind === 'bamboo' || kind === 'cloud') groundMist(world, G, 0xffffff, 0.16);
+  mistBands(world, G, pal, kind);
   if (cfg.fall) fallers(world, G, cfg);
   if (cfg.fly === 'butterfly') butterflies(world, G, rand, false);
   if (cfg.fly === 'wisp') butterflies(world, G, rand, true);
@@ -253,7 +257,10 @@ function fallers(world, G, cfg) {
       // gói quanh người chơi
       if (p.x > 22) p.x -= 44; else if (p.x < -22) p.x += 44;
       if (p.z > 22) p.z -= 44; else if (p.z < -22) p.z += 44;
-      o.setMatrixAt(i, M4.compose(V.set(c.x + p.x, c.y + p.y, c.z + p.z), Q.setFromEuler(E.set(p.rx, p.ry, Math.sin(t * 2 + p.ph))), S3.set(1, 1, 1)));
+      V.set(c.x + p.x, c.y + p.y, c.z + p.z);
+      const cm = world.camPos, near = cm ? V.distanceTo(cm) : 99; // lá sát ống kính trông như mảng lớn: ẩn đi
+      const sc = near < 3.5 ? 0 : near < 5 ? (near - 3.5) / 1.5 : 1;
+      o.setMatrixAt(i, M4.compose(V, Q.setFromEuler(E.set(p.rx, p.ry, Math.sin(t * 2 + p.ph))), S3.set(sc, sc, sc)));
     }
     o.instanceMatrix.needsUpdate = true;
   } });
@@ -288,4 +295,170 @@ function butterflies(world, G, rand, wisp) {
       L.rotation.z = f; R.rotation.z = -f;
     } });
   }
+}
+
+// ---------- Hỏa Diệm Sơn: hồ dung nham động, khói, cột đá hắc diệu ----------
+const LAVA_FS = `uniform float uTime; varying vec3 wp; varying vec2 vUv;
+  #include <common>
+  #include <fog_pars_fragment>
+  vec2 h22(vec2 p){ p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return fract(sin(p) * 43758.5453); }
+  float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h2(i), h2(i+vec2(1.,0.)), f.x), mix(h2(i+vec2(0.,1.)), h2(i+vec2(1.,1.)), f.x), f.y); }
+  float cell(vec2 p){ vec2 i = floor(p), f = fract(p); float d1 = 8.0, d2 = 8.0;
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(float(x), float(y)); vec2 o = h22(i + g); o = 0.5 + 0.45 * sin(uTime * 0.35 + 6.2831 * o);
+      float d = length(g + o - f); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
+    return d2 - d1; }
+  void main(){
+    float d = length(vUv - 0.5) * 2.0;
+    vec2 q = wp.xz + vec2(n2(wp.xz * 0.4 + uTime * 0.08), n2(wp.xz * 0.4 - uTime * 0.06)) * 1.2;
+    float e = cell(q * 0.9);
+    float crack = 1.0 - smoothstep(0.03, 0.2, e);
+    float flow = n2(q * 0.35 + uTime * 0.12);
+    float molten = clamp(smoothstep(0.95, 0.15, d) * 0.55 + crack + flow * 0.25 - 0.2, 0.0, 1.0);
+    vec3 hot = mix(vec3(1.0, 0.28, 0.04), vec3(1.0, 0.78, 0.25), flow) * (2.0 + 0.4 * sin(uTime * 1.7 + wp.x));
+    vec3 crust = mix(vec3(0.09, 0.04, 0.035), vec3(0.25, 0.08, 0.04), crack * 0.5);
+    vec3 col = mix(crust, hot, molten);
+    float a = 1.0 - smoothstep(0.82, 1.0, d + (n2(wp.xz * 1.5) - 0.5) * 0.12);
+    gl_FragColor = vec4(col, a);
+    #include <fog_fragment>
+    #include <colorspace_fragment>
+  }`;
+const SIMPLE_VS = `varying vec3 wp; varying vec2 vUv;
+  #include <fog_pars_vertex>
+  void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); wp = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
+  #include <fog_vertex>
+  }`;
+
+function softTex() {
+  if (softTex.t) return softTex.t;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  softTex.t = new THREE.CanvasTexture(c); softTex.t.colorSpace = THREE.SRGBColorSpace;
+  return softTex.t;
+}
+
+function volcano(world, G, rand, heightAt, free) {
+  const lvl = pondLevel() - 0.05;
+  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: true, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 } }]), vertexShader: SIMPLE_VS, fragmentShader: LAVA_FS });
+  world.anim.push({ o: mat, f: (o, t) => { o.uniforms.uTime.value = t; } });
+  const smokeP = [];
+  for (const L of world.lava) {
+    const m = new THREE.Mesh(new THREE.CircleGeometry(L.r + 1.6, 48), mat);
+    m.rotation.x = -Math.PI / 2; m.position.set(L.x, lvl, L.z); m.renderOrder = 2; G.add(m);
+    world.colliders.push({ x: L.x, z: L.z, r: L.r - 0.4 });
+    // ánh lửa hắt lên (tối đa 4 đèn cho nhẹ máy)
+    if (smokeP.length >= 4) { smokeP.push(L); continue; }
+    const pl = new THREE.PointLight(0xff6a2a, 14, L.r * 3.2, 1.6); pl.position.set(L.x, 1.6, L.z); G.add(pl);
+    world.anim.push({ o: pl, f: (o, t) => { o.intensity = 12 + Math.sin(t * 3.1 + L.x) * 3 + Math.sin(t * 7.3) * 1.5; } });
+    smokeP.push(L);
+  }
+  // khói bốc từ hồ
+  const n = smokeP.length * 26, g = new THREE.BufferGeometry(), pa = new Float32Array(n * 3), P = [];
+  for (let i = 0; i < n; i++) { const L = smokeP[i % smokeP.length]; P.push({ L, y: Math.random() * 14, ox: (Math.random() - 0.5) * L.r, oz: (Math.random() - 0.5) * L.r, sp: 0.8 + Math.random() * 0.8 }); }
+  g.setAttribute('position', new THREE.BufferAttribute(pa, 3));
+  const sm = new THREE.Points(g, new THREE.PointsMaterial({ map: softTex(), color: 0x3a2622, size: 5.5, transparent: true, opacity: 0.32, depthWrite: false }));
+  sm.frustumCulled = false; G.add(sm);
+  world.anim.push({ o: sm, f: (o, t, dt) => {
+    for (let i = 0; i < n; i++) {
+      const p = P[i]; p.y += p.sp * dt; if (p.y > 14) p.y = 0;
+      const w = p.y * 0.35;
+      pa[i * 3] = p.L.x + p.ox + Math.sin(t * 0.5 + i) * w * 0.4 + w; pa[i * 3 + 1] = lvl + 0.5 + p.y; pa[i * 3 + 2] = p.L.z + p.oz + Math.cos(t * 0.4 + i) * w * 0.3;
+    }
+    o.geometry.attributes.position.needsUpdate = true;
+  } });
+  // cột đá hắc diệu có vân nứt lửa
+  const sg = new THREE.ConeGeometry(1, 1, 5); sg.translate(0, 0.5, 0);
+  const sp = new THREE.InstancedMesh(sg, tmat(0x1d1517, {}, { crack: 0xff5a14, occl: true }), 46);
+  sp.castShadow = true;
+  let k = 0;
+  for (let c = 0; c < 14; c++) {
+    let cx, cz, t = 0;
+    do { const a = rand() * 6.3, d = 14 + Math.sqrt(rand()) * 42; cx = Math.cos(a) * d; cz = Math.sin(a) * d; t++; } while (t < 12 && !free(cx, cz, 2));
+    const m = 2 + Math.floor(rand() * 3);
+    for (let j = 0; j < m && k < 46; j++) {
+      const x = cx + (rand() - 0.5) * 2.4, z = cz + (rand() - 0.5) * 2.4, h = (j ? 1.8 : 3.2) + rand() * 2.5, w = 0.35 + rand() * 0.35;
+      sp.setMatrixAt(k++, M4.compose(V.set(x, heightAt(x, z) - 0.2, z), Q.setFromEuler(E.set((rand() - 0.5) * 0.35, rand() * 6, (rand() - 0.5) * 0.35)), S3.set(w, h, w)));
+    }
+    world.colliders.push({ x: cx, z: cz, r: 1.2 });
+  }
+  sp.count = k; G.add(sp);
+}
+
+// ---------- sương sát mặt đất (đi theo người chơi) ----------
+function groundMist(world, G, col, op) {
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, fog: true,
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 }, uC: { value: new THREE.Color(col) }, uOp: { value: op }, uCen: { value: new THREE.Vector2() } }]),
+    vertexShader: SIMPLE_VS,
+    fragmentShader: `uniform float uTime, uOp; uniform vec3 uC; uniform vec2 uCen; varying vec3 wp; varying vec2 vUv;
+      #include <common>
+      #include <fog_pars_fragment>
+      float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h2(i), h2(i+vec2(1.,0.)), f.x), mix(h2(i+vec2(0.,1.)), h2(i+vec2(1.,1.)), f.x), f.y); }
+      void main(){
+        vec2 q = wp.xz * 0.07 + vec2(uTime * 0.02, uTime * 0.012);
+        float n = n2(q) * 0.6 + n2(q * 2.3 - uTime * 0.03) * 0.4;
+        float a = smoothstep(0.42, 0.9, n) * uOp;
+        a *= 1.0 - smoothstep(18.0, 30.0, length(wp.xz - uCen));
+        gl_FragColor = vec4(uC, a);
+        #include <fog_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  const ms = [];
+  for (const y of [0.4]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(64, 64), mat); m.rotation.x = -Math.PI / 2; m.position.y = y; m.renderOrder = 3; G.add(m); ms.push(m); }
+  world.anim.push({ o: mat, f: (o, t, dt, c) => { o.uniforms.uTime.value = t; o.uniforms.uCen.value.set(c.x, c.z); for (const m of ms) m.position.set(c.x, c.y + 0.4, c.z); } });
+}
+
+// ---------- nấm phát quang (U Minh) ----------
+function mushrooms(world, G, rand, heightAt, free) {
+  const n = 160;
+  const stem = new THREE.InstancedMesh((() => { const g = new THREE.CylinderGeometry(0.035, 0.05, 0.26, 6); g.translate(0, 0.13, 0); return g; })(), tmat(0xd8e0d8), n);
+  const cap = new THREE.InstancedMesh((() => { const g = new THREE.SphereGeometry(0.13, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.5); g.scale(1, 0.6, 1); g.translate(0, 0.25, 0); return g; })(), new THREE.MeshBasicMaterial({ color: 0xffffff }), n);
+  const cols = [0x5affd0, 0x7ab8ff, 0xb08aff];
+  let k = 0;
+  for (let c = 0; c < 26; c++) {
+    let cx, cz, t = 0;
+    do { const a = rand() * 6.3, d = 8 + Math.sqrt(rand()) * 46; cx = Math.cos(a) * d; cz = Math.sin(a) * d; t++; } while (t < 10 && !free(cx, cz, 1));
+    const col = cols[c % 3];
+    for (let i = 0; i < 6 && k < n; i++) {
+      const x = cx + (rand() - 0.5) * 1.6, z = cz + (rand() - 0.5) * 1.6, s = 0.7 + rand() * 1.1;
+      M4.compose(V.set(x, heightAt(x, z), z), Q.setFromEuler(E.set((rand() - 0.5) * 0.3, rand() * 6, (rand() - 0.5) * 0.3)), S3.set(s, s, s));
+      stem.setMatrixAt(k, M4); cap.setMatrixAt(k, M4); cap.setColorAt(k, C.set(col).multiplyScalar(1.8)); k++;
+    }
+  }
+  stem.count = cap.count = k; G.add(stem); G.add(cap);
+}
+
+// ---------- dải mây ôm vách núi ----------
+function mistBands(world, G, pal, kind) {
+  const dark = kind === 'dead' || kind === 'grave';
+  const col = new THREE.Color(pal.fog).lerp(new THREE.Color(dark ? pal.fog : 0xffffff), 0.6);
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: true,
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 }, uC: { value: col }, uOp: { value: dark ? 0.45 : 0.75 } }]),
+    vertexShader: SIMPLE_VS,
+    fragmentShader: `uniform float uTime, uOp; uniform vec3 uC; varying vec3 wp; varying vec2 vUv;
+      #include <common>
+      #include <fog_pars_fragment>
+      float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h2(i), h2(i+vec2(1.,0.)), f.x), mix(h2(i+vec2(0.,1.)), h2(i+vec2(1.,1.)), f.x), f.y); }
+      void main(){
+        vec2 q = vec2(vUv.x * 40.0 + uTime * 0.03, vUv.y * 3.0);
+        float n = n2(q) * 0.55 + n2(q * 2.7 + 3.1) * 0.3 + n2(q * 6.0 - uTime * 0.05) * 0.15;
+        float v = smoothstep(0.0, 0.35, vUv.y) * (1.0 - smoothstep(0.45, 1.0, vUv.y));
+        float a = smoothstep(0.3, 0.75, n * v * 1.5) * uOp;
+        gl_FragColor = vec4(uC * (0.92 + 0.12 * vUv.y), a);
+        #include <fog_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  for (const [r, y, h] of [[70, 13, 9], [86, 21, 12], [104, 30, 14]]) {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 96, 1, true), mat);
+    m.position.y = y; m.renderOrder = 1; G.add(m);
+    world.anim.push({ o: m, f: (o, t, dt, c) => { o.position.x = c.x * 0.15; o.position.z = c.z * 0.15; } });
+  }
+  world.anim.push({ o: mat, f: (o, t) => { o.uniforms.uTime.value = t; } });
 }
