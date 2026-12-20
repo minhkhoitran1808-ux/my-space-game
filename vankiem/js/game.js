@@ -7,6 +7,7 @@ import {
 import { buildHero, buildCreature } from './models.js';
 import { World, heightAt, BOUND } from './world.js';
 import { Post, U as LOOK } from './look.js';
+import { crescentGeo, crescentMat, sigilMesh, shieldMat, flyingSword, setOpacity, FXK } from './fxlib.js';
 
 const V3 = THREE.Vector3;
 const _v = new V3(), _v2 = new V3();
@@ -33,7 +34,7 @@ class Particles {
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       uniforms: { scale: { value: 400 } },
       vertexShader: 'attribute vec3 pcol; attribute float psize; uniform float scale; varying vec3 vc; void main(){ vc=pcol; vec4 mv=modelViewMatrix*vec4(position,1.0); gl_PointSize=psize*scale/max(0.1,-mv.z); gl_Position=projectionMatrix*mv; }',
-      fragmentShader: 'varying vec3 vc; void main(){ vec2 c=gl_PointCoord-0.5; float d=length(c); if(d>0.5) discard; float a=smoothstep(0.5,0.0,d); gl_FragColor=vec4(vc*a*1.2,a); }',
+      fragmentShader: 'varying vec3 vc; void main(){ vec2 c=gl_PointCoord-0.5; float d=length(c); if(d>0.5) discard; float a=smoothstep(0.5,0.0,d); gl_FragColor=vec4(vc*a*2.3,a); }',
     });
     this.pts = new THREE.Points(g, this.mat); this.pts.frustumCulled = false; this.pts.renderOrder = 5;
     scene.add(this.pts);
@@ -83,7 +84,7 @@ class Trail {
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
       uniforms: { col: { value: new THREE.Color(0x9fdcff) } },
       vertexShader: 'attribute float alpha; varying float va; void main(){ va=alpha; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-      fragmentShader: 'uniform vec3 col; varying float va; void main(){ gl_FragColor=vec4(col*va, va); }',
+      fragmentShader: 'uniform vec3 col; varying float va; void main(){ vec3 c = mix(col * 2.6, vec3(2.6), smoothstep(0.55, 0.85, va)); gl_FragColor=vec4(c*va, va); }',
     });
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 6;
     scene.add(this.mesh);
@@ -105,7 +106,7 @@ class Trail {
 // ---------- hình khối hiệu ứng dùng chung ----------
 const FXG = {};
 const fxg = (k, f) => FXG[k] || (FXG[k] = f());
-const addMat = (c, o = 0.9) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+const addMat = (c, o = 0.9) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.7), transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
 
 export class Game {
   constructor(canvas, overlay) {
@@ -527,31 +528,45 @@ export class Game {
   // KỸ NĂNG & HIỆU ỨNG
   // ======================================================================
   wave(u, mul, scale = 1, cosmetic = false) {
-    const g = fxg('crescent', () => { const g = new THREE.TorusGeometry(1.5, 0.14, 6, 28, Math.PI); g.rotateX(Math.PI / 2); g.rotateY(Math.PI / 2); return g; });
     const col = u.isPlayer ? this.weaponGlow() : (u.glowCol || 0xff8a8a);
-    const mesh = new THREE.Mesh(g, addMat(col, 0.95));
+    const mesh = new THREE.Mesh(crescentGeo(), crescentMat(col));
     const f = dirOf(u.yaw).clone();
     mesh.position.copy(u.pos).add(f.clone().multiplyScalar(1)); mesh.position.y += 1.0;
-    mesh.rotation.y = u.yaw; mesh.scale.setScalar(scale);
+    mesh.rotation.set(0, u.yaw, (Math.random() < 0.5 ? -1 : 1) * rnd(0.45, 0.8)); mesh.scale.setScalar(scale * 1.15);
     this.scene.add(mesh);
+    this.parts.emit(mesh.position.x, mesh.position.y, mesh.position.z, { n: 16, col, col2: 0xffffff, spd: 5, life: 0.35, size: 0.28, flat: true });
     this.projs.push({ kind: 'wave', src: u, team: u.team, mesh, vel: f.multiplyScalar(24), life: 0.85, r: 1.6 * scale, mul, hit: new Set(), pierce: true, cosmetic });
   }
   swordRain(u, c, mul, cosmetic = false) {
     const col = u.isPlayer ? this.weaponGlow() : 0xff8a8a;
-    const g = fxg('fsword', () => { const g = new THREE.BoxGeometry(0.12, 1.6, 0.04); g.translate(0, 0.8, 0); return g; });
+    // trận pháp phù văn dưới chân mục tiêu
+    const sg = sigilMesh(col, 3.8); sg.position.set(c.x, this.ground(c.x, c.z) + 0.07, c.z); this.scene.add(sg);
+    this.fx.push({ kind: 'sigil', mesh: sg, t: 0, dur: 1.5, spin: 1.2 });
     for (let i = 0; i < 10; i++) {
       const a = rnd(0, 6.28), r = Math.sqrt(Math.random()) * 3.4;
       const x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r, gy = this.ground(x, z);
-      const mesh = new THREE.Mesh(g, addMat(col, 0.95));
-      mesh.rotation.x = Math.PI; mesh.position.set(x, gy + 14, z); mesh.visible = false;
+      const mesh = flyingSword(col);
+      mesh.rotation.set(Math.PI + rnd(-0.12, 0.12), rnd(0, 6.28), rnd(-0.12, 0.12)); mesh.position.set(x, gy + 14, z); mesh.visible = false;
       this.scene.add(mesh);
-      this.fx.push({ kind: 'sword', mesh, t: -i * 0.07 - 0.15, x, z, gy, src: u, mul, cosmetic });
+      this.fx.push({ kind: 'sword', mesh, col, t: -i * 0.07 - 0.25, x, z, gy, src: u, mul, cosmetic });
     }
     this.ring(c, col, 3.6, 0.9, 0.25);
   }
+  // vết chém lóe trên mục tiêu: lưỡi trăng mảnh quay về phía camera, xoay ngẫu nhiên
+  slashMark(tgt, crit) {
+    const col = crit ? 0xffd76a : this.weaponGlow();
+    const mesh = new THREE.Mesh(crescentGeo(true), crescentMat(col));
+    mesh.position.set(tgt.pos.x, tgt.pos.y + tgt.h * 0.55, tgt.pos.z);
+    mesh.quaternion.copy(this.camera.quaternion); mesh.rotateZ(rnd(0, 6.28));
+    const s = (crit ? 0.55 : 0.38) * Math.max(0.8, Math.min(2, tgt.h * 0.6));
+    mesh.scale.setScalar(s); mesh.renderOrder = 7; this.scene.add(mesh);
+    this.fx.push({ kind: 'slash', mesh, t: 0, dur: crit ? 0.2 : 0.14, s });
+  }
   goldShield(u) {
-    const mesh = new THREE.Mesh(fxg('shield', () => new THREE.IcosahedronGeometry(1.2, 2)), addMat(0xffd76a, 0.28));
+    const mesh = new THREE.Mesh(fxg('shield', () => new THREE.IcosahedronGeometry(1.25, 4)), shieldMat(0xffc84a));
     mesh.position.copy(u.pos); this.scene.add(mesh);
+    const sg = sigilMesh(0xffc84a, 2.2); sg.position.set(u.pos.x, this.ground(u.pos.x, u.pos.z) + 0.07, u.pos.z); this.scene.add(sg);
+    this.fx.push({ kind: 'sigil', mesh: sg, t: 0, dur: 1.1, spin: -2 });
     this.fx.push({ kind: 'shield', mesh, u, t: 0 });
   }
   ring(p, col, r, dur = 0.5, h = 0.1) {
@@ -650,6 +665,7 @@ export class Game {
     this.text(tgt.root.position, Math.round(d) + (crit ? '!' : ''), cls, tgt.h);
     const c = tgt.isPlayer ? 0xff5a5a : 0xffe0a0;
     this.parts.emit(tgt.pos.x, tgt.pos.y + tgt.h * 0.55, tgt.pos.z, { n: crit ? 14 : 7, col: c, col2: 0xffffff, spd: crit ? 7 : 4, life: 0.4, size: 0.22 });
+    if (!tgt.isPlayer && d > 0) this.slashMark(tgt, crit);
     if (tgt.isPlayer) { this.shake = Math.max(this.shake, 0.18); emit('hurt'); if (tgt.state.mode !== 'atk' && tgt.castT <= 0) tgt.hurtT = 0.18; }
     if (tgt.hp <= 0) { tgt.hp = 0; tgt.dead = true; tgt.deadT = 0; }
     return d;
@@ -1172,7 +1188,7 @@ export class Game {
         p.vel.lerp(want, Math.min(1, dt * 8));
       }
       p.mesh.position.addScaledVector(p.vel, dt);
-      if (p.kind === 'wave') { p.mesh.material.opacity = Math.min(0.95, p.life * 2); p.mesh.scale.multiplyScalar(1 + dt * 0.6); }
+      if (p.kind === 'wave') { const o = Math.min(1, p.life * 2.2); if (p.mesh.material.uniforms) p.mesh.material.uniforms.uOp.value = o; else p.mesh.material.opacity = o; p.mesh.scale.multiplyScalar(1 + dt * 0.7); }
       if (Math.random() < 0.5) this.parts.emit(p.mesh.position.x, p.mesh.position.y, p.mesh.position.z, { n: 1, col: p.col || 0xbfe8ff, spd: 0.4, life: 0.3, size: p.kind === 'wave' ? 0.5 : 0.25, grav: 0, up: 0 });
       let done = p.life <= 0;
       if (!done && !p.cosmetic) {
@@ -1198,14 +1214,14 @@ export class Game {
       if (f.kind === 'ring') {
         const k = f.t / f.dur; f.mesh.scale.setScalar(0.3 + k * f.r); f.mesh.material.opacity = 0.9 * (1 - k); done = k >= 1;
       } else if (f.kind === 'pillar') {
-        const k = f.t / f.dur; f.mesh.material.opacity = 0.4 * Math.sin(k * Math.PI); f.mesh.scale.set(f.r * (1 - k * 0.5), 1, f.r * (1 - k * 0.5)); done = k >= 1;
+        const k = f.t / f.dur; f.mesh.material.opacity = 0.22 * Math.sin(k * Math.PI); f.mesh.scale.set(f.r * (1 - k * 0.5), 1, f.r * (1 - k * 0.5)); done = k >= 1;
       } else if (f.kind === 'fade') {
         f.mesh.material.opacity = 0.35 * (1 - f.t / f.dur); done = f.t >= f.dur;
       } else if (f.kind === 'bolt') {
         f.mesh.material.opacity = 1 - f.t / 0.25; done = f.t >= 0.25;
       } else if (f.kind === 'shield') {
         const u = f.u; f.mesh.position.copy(u.pos); f.mesh.position.y += 1;
-        f.mesh.rotation.y += dt; f.mesh.material.opacity = 0.18 + Math.sin(f.t * 8) * 0.06;
+        f.mesh.rotation.y += dt; f.mesh.material.uniforms.uT.value = f.t; f.mesh.material.uniforms.uOp.value = Math.min(1, f.t * 4) * (0.85 + Math.sin(f.t * 8) * 0.15);
         done = u.shieldT <= 0 || u.dead || !this.units.includes(u);
       } else if (f.kind === 'sword') {
         if (f.t >= 0) {
@@ -1214,13 +1230,23 @@ export class Game {
           f.mesh.position.y = f.gy + 14 * (1 - k * k) + 0.2;
           if (k >= 1 && !f.landed) {
             f.landed = true;
-            this.parts.emit(f.x, f.gy + 0.2, f.z, { n: 12, col: f.mesh.material.color.getHex(), col2: 0xffffff, spd: 5, life: 0.4, size: 0.3, flat: true });
+            this.parts.emit(f.x, f.gy + 0.2, f.z, { n: 14, col: f.col, col2: 0xffffff, spd: 5, life: 0.45, size: 0.3, flat: true });
+            this.ring({ x: f.x, z: f.z }, f.col, 1.6, 0.35);
             if (!f.cosmetic) for (const o of this.foes(f.src)) if (Math.hypot(o.pos.x - f.x, o.pos.z - f.z) < 1.9 + o.r) this.damage(f.src, o, f.mul);
             if (f.src.isPlayer) this.shake = Math.max(this.shake, 0.08);
           }
-          if (f.landed) f.mesh.material.opacity = Math.max(0, 0.95 - (f.t - 0.22) * 2.5);
+          if (f.landed) setOpacity(f.mesh, Math.max(0, 1 - (f.t - 0.22) * 2.6));
           done = f.t > 0.6;
         }
+      } else if (f.kind === 'sigil') {
+        const k = f.t / f.dur;
+        f.mesh.material.opacity = Math.min(1, k * 6) * (1 - Math.max(0, (k - 0.6) / 0.4));
+        f.mesh.rotation.z += dt * f.spin; f.mesh.scale.setScalar(f.mesh.scale.x * (1 + dt * 0.08));
+        done = k >= 1;
+      } else if (f.kind === 'slash') {
+        const k = f.t / f.dur;
+        f.mesh.material.uniforms.uOp.value = 1 - k; f.mesh.scale.setScalar(f.s * (0.7 + k * 0.6));
+        done = k >= 1;
       } else if (f.kind === 'loot') {
         if (f.t < 0.7) { f.vel.y -= 14 * dt; f.mesh.position.addScaledVector(f.vel, dt); const gy = this.ground(f.mesh.position.x, f.mesh.position.z) + 0.4; if (f.mesh.position.y < gy) { f.mesh.position.y = gy; f.vel.set(0, 0, 0); } }
         else if (this.player) { const tp = this.player.pos.clone(); tp.y += 1; f.mesh.position.lerp(tp, Math.min(1, dt * 7)); if (f.mesh.position.distanceTo(tp) < 0.5) done = true; }

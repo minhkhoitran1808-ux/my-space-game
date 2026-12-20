@@ -67,7 +67,7 @@ export function buildHero(o = {}) {
   const skin = M.get(0xf6d7bf), hair = M.get(o.hair ?? 0x1b1820), robe = M.get(o.robe ?? 0xf1f4f2),
     robe2 = M.get(o.robe2 ?? 0x2f8a7e), belt = M.get(o.belt ?? 0x22343a), boot = M.get(0x23252b),
     dark = M.get(0x15151a), gold = M.get(0xe6c068, { emissive: 0x3a2a00 }),
-    ribbon = M.get(o.ribbon ?? 0x9fe3d8, { side: THREE.DoubleSide });
+    ribbon = M.get(o.ribbon ?? 0x9fe3d8, { side: THREE.DoubleSide, emissive: 0x3f8f86 });
   const body = grp(root);
   const hips = grp(body, [0, 0.92, 0]);
 
@@ -82,6 +82,13 @@ export function buildHero(o = {}) {
   const skirt = grp(hips, [0, 0.02, 0]);
   const sk = part(skirt, SKIRT(), robe, [0, -0.3, 0]); sk.material = robe; robe.side = THREE.DoubleSide;
   part(skirt, SKIRT(), robe2, [0, -0.6, 0], [1.02, 0.08, 1.02]);
+  // nẹp vạt trước + dải thắt lưng buông + ngọc bội
+  for (const sx of [-1, 1]) part(skirt, BOX(), robe2, [0.035 * sx, -0.3, 0.3], [0.035, 0.64, 0.02], [-0.28, 0, 0]);
+  const jade = M.get(0x5fd0a8, { emissive: 0x0a3a2a });
+  part(skirt, BOX(), belt, [0.12, -0.14, 0.215], [0.045, 0.26, 0.015], [-0.12, 0, 0.12]);
+  part(skirt, BOX(), belt, [0.165, -0.12, 0.2], [0.04, 0.22, 0.015], [-0.12, 0, 0.3]);
+  part(skirt, SPH(), jade, [-0.12, -0.12, 0.25], [0.045, 0.055, 0.02]);
+  part(skirt, CAP(), M.get(0xd9463b), [-0.12, -0.22, 0.25], [0.014, 0.05, 0.014]);
 
   // thân trên
   const chest = grp(hips, [0, 0.02, 0]);
@@ -104,6 +111,10 @@ export function buildHero(o = {}) {
   part(head, BOX(), dark, [-0.058, 0.01, 0.152], [0.032, 0.045, 0.02]);
   part(head, BOX(), hair, [0.06, 0.065, 0.15], [0.05, 0.012, 0.02], [0, 0, -0.15]);
   part(head, BOX(), hair, [-0.06, 0.065, 0.15], [0.05, 0.012, 0.02], [0, 0, 0.15]);
+  // tóc mai hai bên & dải buộc tóc
+  for (const sx of [-1, 1]) part(head, CAP(), hair, [0.135 * sx, -0.07, 0.07], [0.032, 0.11, 0.03], [0.1, 0, 0.12 * sx]);
+  part(head, SPH(), hair, [0, 0.11, 0.1], [0.15, 0.05, 0.08], [0.5, 0, 0]);
+  for (const sx of [-1, 1]) part(head, BOX(), robe2, [0.035 * sx, 0.06, -0.2], [0.022, 0.3, 0.01], [0.25, 0, 0.12 * sx]);
   // tóc đuôi ngựa
   const tail = [];
   let tp = grp(head, [0, 0.16, -0.14]);
@@ -148,7 +159,7 @@ export function buildHero(o = {}) {
   let rp = grp(chest, [0, 0.5, -0.2]);
   for (let i = 0; i < 7; i++) {
     const seg = grp(rp, i ? [0, -0.2, 0] : [0, 0, 0]);
-    const p = part(seg, PLANE(), ribbon, [0, -0.1, 0], [0.2 - i * 0.012, 0.21, 1]);
+    const p = part(seg, PLANE(), ribbon, [0, -0.1, 0], [0.11 - i * 0.008, 0.21, 1]);
     p.castShadow = false;
     rib.push(seg); rp = seg;
   }

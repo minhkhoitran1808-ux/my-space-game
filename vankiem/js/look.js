@@ -98,7 +98,7 @@ export function patch(m, o = {}) {
 // ======================================================================
 export const STYLES = {
   vivid: {
-    n: 'Tiên cảnh rực rỡ', ink: 0, bloom: 0.75, thr: 0.8, sat: 1.1, con: 1.06, expo: 1.06,
+    n: 'Tiên cảnh rực rỡ', ink: 0, bloom: 0.62, thr: 0.86, sat: 1.1, con: 1.06, expo: 1.06,
     tint: [1.03, 1.0, 0.96], vig: 0.32, edge: 1, edgeA: 0.75, rimK: 0.55,
   },
   ink: {

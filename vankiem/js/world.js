@@ -37,6 +37,22 @@ export function heightAt(x, z) {
 
 const tmat = (c, o = {}, fx) => patch(new THREE.MeshToonMaterial({ color: c, gradientMap: gradMap(), ...o }), fx);
 const HOT = new THREE.Color(0x8a3418);
+// chùm lá trúc: 7 lá dài thon xoè xuống quanh một điểm
+function leafFan() {
+  const pos = [], nor = [], idx = [];
+  for (let i = 0; i < 7; i++) {
+    const g = new THREE.SphereGeometry(1, 6, 3); g.scale(0.07, 0.012, 0.55); g.translate(0, 0, 0.5);
+    g.rotateX(0.55 + (i % 3) * 0.22); g.rotateY(i / 7 * Math.PI * 2 + (i % 2) * 0.3); g.translate(0, (i % 3) * 0.18 - 0.1, 0);
+    const gi = g.toNonIndexed(), b = pos.length / 3, pa = gi.attributes.position.array, na = gi.attributes.normal.array;
+    for (let k = 0; k < pa.length; k++) { pos.push(pa[k]); nor.push(na[k]); }
+    for (let k = 0; k < pa.length / 3; k++) idx.push(b + k);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setIndex(idx);
+  return g;
+}
 const WIND_TREE = { amp: 0.018, off: 0, world: true }, OCC = { occl: true }, WIND_GRASS = { amp: 0.32 };
 
 export class World {
@@ -268,7 +284,7 @@ export class World {
     };
     if (kind === 'bamboo') {
       const n = 160, bg = new THREE.CylinderGeometry(0.09, 0.11, 7, 6); bg.translate(0, 3.5, 0);
-      const st = new THREE.InstancedMesh(bg, tmat(pal.trunk, {}, { wind: WIND_TREE, occl: true }), n), lf = new THREE.InstancedMesh(new THREE.ConeGeometry(0.55, 1.5, 5), tmat(pal.leaf, {}, { wind: WIND_TREE, occl: true }), n * 2);
+      const st = new THREE.InstancedMesh(bg, tmat(pal.trunk, {}, { wind: WIND_TREE, occl: true }), n), lf = new THREE.InstancedMesh(leafFan(), tmat(pal.leaf, { side: THREE.DoubleSide }, { wind: WIND_TREE, occl: true }), n * 2);
       st.castShadow = lf.castShadow = true;
       const m4 = new THREE.Matrix4();
       for (let i = 0; i < n / 5; i++) {

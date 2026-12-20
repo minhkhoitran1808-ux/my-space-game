@@ -269,12 +269,21 @@ function fallers(world, G, cfg) {
 // ---------- bướm (hoặc hồn đăng ma trơi ở U Minh) ----------
 function butterflies(world, G, rand, wisp) {
   const cols = wisp ? [0x7affd0, 0x9ad8ff] : [0xffd84a, 0xff9ac8, 0x9ad8ff, 0xffffff, 0xffa64a];
-  const wg = new THREE.PlaneGeometry(0.22, 0.18); wg.translate(0.11, 0, 0); wg.rotateX(-Math.PI / 2);
+  // cánh bướm: thùy trên to, thùy dưới nhỏ; màu đậm dần ra mép
+  const sh = new THREE.Shape();
+  sh.moveTo(0, 0.01);
+  sh.bezierCurveTo(0.05, 0.12, 0.2, 0.16, 0.19, 0.06);
+  sh.bezierCurveTo(0.185, 0.02, 0.1, 0.0, 0.07, -0.005);
+  sh.bezierCurveTo(0.14, -0.03, 0.13, -0.12, 0.06, -0.1);
+  sh.bezierCurveTo(0.03, -0.09, 0.01, -0.04, 0, -0.01);
+  const wg = new THREE.ShapeGeometry(sh, 6);
+  { const pa = wg.attributes.position, cl = []; for (let i = 0; i < pa.count; i++) { const d = Math.hypot(pa.getX(i), pa.getY(i)) / 0.2; const k = 1 - Math.min(1, d) * 0.55; cl.push(k, k, k); } wg.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); }
+  wg.rotateX(-Math.PI / 2); wg.scale(0.75, 0.75, 0.75);
   for (let i = 0; i < (wisp ? 10 : 12); i++) {
-    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(cols[i % cols.length]).multiplyScalar(wisp ? 2 : 1), side: THREE.DoubleSide });
+    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(cols[i % cols.length]).multiplyScalar(wisp ? 2 : 1), vertexColors: true, side: THREE.DoubleSide });
     const b = new THREE.Group(), L = new THREE.Mesh(wg, mat), R = new THREE.Mesh(wg, mat);
     R.scale.x = -1; b.add(L); b.add(R);
-    if (wisp) { const glow = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), mat); b.add(glow); }
+    if (wisp) { const glow = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), new THREE.MeshBasicMaterial({ color: mat.color })); b.add(glow); }
     b.scale.setScalar(wisp ? 0.8 : 1);
     const st = { x: (rand() - 0.5) * 30, z: (rand() - 0.5) * 30, y: 1, tx: 0, tz: 0, ty: 1, ph: rand() * 6, t: 0 };
     b.position.set(st.x, 1, st.z); G.add(b);
