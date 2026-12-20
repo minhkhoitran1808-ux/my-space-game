@@ -254,7 +254,7 @@ export class Game {
     for (let i = 0; i < 60; i++) { const el = document.createElement('div'); el.className = 'dmg'; o.appendChild(el); this.dmgPool.push({ el, life: 0, p: new V3() }); }
     for (let i = 0; i < 28; i++) {
       const el = document.createElement('div'); el.className = 'hpb';
-      el.innerHTML = '<b></b><i></i><span></span><em class="mk"></em>';
+      el.innerHTML = '<b></b><i></i><span></span><em class="mk"></em><s></s>';
       o.appendChild(el); this.barPool.push(el);
     }
     this.joyEl = document.createElement('div'); this.joyEl.className = 'joy'; this.joyEl.innerHTML = '<i></i>'; o.appendChild(this.joyEl);
@@ -289,7 +289,8 @@ export class Game {
       const el = this.barPool[bi++];
       el.style.display = 'block';
       el.style.transform = `translate(${s[0]}px,${s[1]}px) translate(-50%,-100%)`;
-      el.className = 'hpb' + (u.elite ? ' elite' : '') + (u.boss ? ' boss' : '') + (u.kind === 'hero' ? ' foe' : '');
+      el.className = 'hpb' + (u.elite ? ' elite' : '') + (u.boss ? ' boss' : '') + (u.kind === 'hero' ? ' foe' : '') + (u.stunT > 0 ? ' stun' : '');
+      el.children[4].style.width = (u.stunT > 0 ? 100 : (u.stag || 0)) + '%';
       el.children[0].style.width = (u.hp / u.mhp * 100) + '%';
       el.children[1].style.width = (u.ghp / u.mhp * 100) + '%';
       const nm = u.kind === 'hero' ? u.name : (u.elite ? 'Tinh anh · ' : '') + u.name + ' · ' + u.lv;
@@ -486,7 +487,7 @@ export class Game {
     const mv = u.isPlayer ? this.moveInput() : null;
     u.dodgeDir.copy(mv || u.aiDodgeDir || dirOf(u.yaw)).normalize();
     u.yaw = Math.atan2(u.dodgeDir.x, u.dodgeDir.z);
-    u.dodgeT = 0.3; u.dodgeCd = 0.85; u.invul = 0.34; u.atkT = -1; u.dashSpd = 0;
+    u.dodgeT = 0.3; u.dodgeCd = 0.85; u.invul = 0.34; u.atkT = -1; u.dashSpd = 0; u.pdDone = false;
     SK.onEvent(u, 'dodge');
     this.parts.emit(u.pos.x, u.pos.y + 0.8, u.pos.z, { n: 14, col: 0xdff6ff, spd: 2, life: 0.5, size: 0.3, grav: 0 });
     if (u.isPlayer) this.netFx('dodge');
@@ -609,6 +610,7 @@ export class Game {
     return { atk: src.atk, crit: src.elite || src.boss ? 10 : 5, cdmg: 150, lv: src.lv, ls: 0 };
   }
   damage(src, tgt, mul, o = {}) {
+    if (tgt && tgt.isPlayer && !tgt.dead && tgt.invul > 0 && !o.force) { this.perfectDodge(tgt, src); return 0; }
     if (!tgt || tgt.dead || (tgt.invul > 0 && !o.force)) return 0;
     const s = this.statsOf(src);
     let raw = s.atk * mul;
@@ -631,6 +633,16 @@ export class Game {
     if (src.isPlayer || (src.kind === 'pet' && src.owner.isPlayer)) { if (crit) this.shake = Math.max(this.shake, 0.12); }
     return d;
   }
+  // né hoàn mỹ: bị đánh trúng đúng lúc đang lướt né
+  perfectDodge(p, src) {
+    if (!(p.dodgeT > 0) || p.pdDone || !src || src.kind === 'hero' && !this.duel) return;
+    p.pdDone = true;
+    this.slowmo = 0.45; p.qi = Math.min(100, (p.qi || 0) + 10); p.dodgeCd = 0;
+    this.text(p.root.position, 'Tuyệt Ảnh!', 'link', p.h + 0.6, '#dff6ff');
+    this.parts.emit(p.pos.x, p.pos.y + 1, p.pos.z, { n: 30, col: 0xdff6ff, col2: this.weaponGlow(), spd: 6, life: 0.5, size: 0.3, grav: 0 });
+    this.ring(p.pos, 0xdff6ff, 3, 0.4);
+    emit('perfect');
+  }
   mitigate(raw, lv, tgt) {
     const K = 120 + 12 * lv;
     const def = tgt.kind === 'hero' ? tgt.st.def : tgt.def;
@@ -641,9 +653,10 @@ export class Game {
   applyDamage(tgt, raw, lv, crit, kb, dot = false) {
     let d = this.mitigate(raw, lv, tgt);
     if (tgt.boss && tgt.invul > 0) d = 0;
+    if (tgt.stunT > 0) d *= 1.35;
     tgt.hp -= d; tgt.flash = 1;
     if (kb) tgt.kb.add(kb.clone().multiplyScalar(tgt.boss ? 0.15 : tgt.elite ? 0.5 : 1));
-    const cls = tgt.isPlayer ? 'hurt' : dot ? 'dot' : crit ? 'crit' : 'hit';
+    const cls = tgt.isPlayer ? 'hurt' : dot ? 'burn' : crit ? 'crit' : 'hit';
     this.text(tgt.root.position, Math.round(d) + (crit ? '!' : ''), cls, tgt.h);
     const c = tgt.isPlayer ? 0xff5a5a : 0xffe0a0;
     if (!dot) this.parts.emit(tgt.pos.x, tgt.pos.y + tgt.h * 0.55, tgt.pos.z, { n: crit ? 14 : 7, col: c, col2: 0xffffff, spd: crit ? 7 : 4, life: 0.4, size: 0.22 });
@@ -749,6 +762,7 @@ export class Game {
     this.t += dt;
     let sdt = dt;
     if (this.hitstop > 0) { this.hitstop -= dt; sdt = dt * 0.08; }
+    else if (this.slowmo > 0) { this.slowmo -= dt; sdt = dt * 0.35; }
     if (this.paused) sdt = 0;
     const p = this.player;
     if (sdt > 0) {
@@ -1198,7 +1212,7 @@ export class Game {
           if (d2(p.mesh.position, u.pos) < p.r + u.r && dy < u.h * 0.7 + 0.8) {
             p.hit.add(u);
             if (p.kind === 'wave') this.damage(p.src, u, p.mul, { kb: p.vel.clone().normalize().multiplyScalar(3), el: p.el });
-            else if (u.invul > 0 && u.kind === 'hero') { this.text(u.root.position, 'Né', 'miss', u.h); done = true; }
+            else if (u.invul > 0 && u.kind === 'hero') { this.text(u.root.position, 'Né', 'miss', u.h); if (u.isPlayer) this.perfectDodge(u, p.src); done = true; }
             else { this.damage(p.src, u, p.mul, { el: p.el }); if (p.slow) u.slowT = 2; }
             if (!p.pierce) { done = true; this.parts.emit(p.mesh.position.x, p.mesh.position.y, p.mesh.position.z, { n: 8, col: p.col, spd: 3, life: 0.3 }); break; }
           }

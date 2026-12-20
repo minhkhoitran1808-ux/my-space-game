@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — tâm pháp: thi triển chiêu, dấu ngũ hành, phản ứng tổ hợp, chiêu nối, tuyệt kỹ
 import * as THREE from 'three';
-import { ELEM, SKILLS, SKILL_BY, LINKS, GUARDS, ULTS, REACTIONS, QI_MAX } from './data.js';
+import { ELEM, SKILLS, SKILL_BY, LINKS, GUARDS, ULTS, REACTIONS, QI_MAX, BREAK } from './data.js';
 import { S, emit, rnd, track, discover } from './state.js';
 import { crescentGeo, crescentMat, sigilMesh, flyingSword, setOpacity, FXK } from './fxlib.js';
 
@@ -80,6 +80,7 @@ export function castSlot(g, u, slot) {
     const ctx = mkCtx(g, u, L.mul * (1 + spell / 100) * tierMul(kit, id), L.el, 14);
     LINK[sk.link.to](g, u, ctx);
     u.qi = Math.min(QI_MAX, (u.qi || 0) + 5);
+    if (ctx.t) addBreak(g, ctx.t, BREAK.link);
     g.text(u.root.position, L.n, 'link', u.h + 0.9, ELEM[L.el].css);
     g.shake = Math.max(g.shake, u.isPlayer ? 0.25 : 0);
     if (u.isPlayer) g.netFx('sk', { id: 'link:' + sk.link.to, ...pos(ctx) });
@@ -415,6 +416,58 @@ const ULT = {
   },
 };
 
+const later = (g, at, fn) => { let done = false; fx(g, null, (f) => { if (done || f.t < at) return done; done = true; fn(); return true; }); };
+Object.assign(ULT, {
+  bang(g, u, ctx) {
+    u.castT = 0.6; u.invul = Math.max(u.invul, 0.6);
+    const c0 = u.pos.clone();
+    sigil(g, c0, ELEM.bang.c, 7, 2, -0.8);
+    g.pillar(c0, ELEM.bang.c, 1.6, 1.2);
+    for (let i = 0; i < 9; i++) {
+      later(g, i * 0.13, () => {
+        const a = i * 2.1, r = 1.5 + i * 0.6, c = new V3(c0.x + Math.cos(a) * r, 0, c0.z + Math.sin(a) * r);
+        iceSpikes(g, c, 7, 0.2, 2.2, 1.1); ring(g, c, ELEM.bang.c, 3, 0.4);
+        for (const o of foesNear(g, u, c, 2.6)) hit(g, u, o, ctx, ctx.mul, { st: 2 });
+        if (u.isPlayer) g.shake = Math.max(g.shake, 0.15);
+      });
+    }
+    if (u.isPlayer) emit('ultFlash', ELEM.bang.css);
+  },
+  hoa(g, u, ctx) {
+    u.castT = 0.5; u.invul = Math.max(u.invul, 0.5);
+    const dir = fwd(u.yaw).clone(), p0 = u.pos.clone();
+    // đầu rồng: quả cầu lửa lớn bay dọc đường, nổ 8 lần
+    const head = new THREE.Group();
+    head.add(new THREE.Mesh(once('orbB', () => new THREE.SphereGeometry(0.42, 14, 10)), addMat(ELEM.hoa.c, 0.85)));
+    head.add(new THREE.Mesh(once('orbS', () => new THREE.SphereGeometry(0.2, 10, 8)), addMat(0xfff0a0, 1)));
+    head.scale.setScalar(2.2);
+    let k = 0;
+    fx(g, head, (f) => {
+      const d = Math.min(16, f.t * 26);
+      head.position.copy(p0).addScaledVector(dir, d + 1); head.position.y = g.ground(head.position.x, head.position.z) + 1.4 + Math.sin(f.t * 14) * 0.4;
+      g.parts.emit(head.position.x, head.position.y, head.position.z, { n: 6, col: ELEM.hoa.c, col2: 0xffe08a, spd: 2.5, life: 0.6, size: 0.6, grav: -2 });
+      while (k < 8 && d >= k * 2) {
+        const c = p0.clone().addScaledVector(dir, k * 2 + 1.5); k++;
+        ring(g, c, ELEM.hoa.c, 2.8, 0.4);
+        g.parts.emit(c.x, g.ground(c.x, c.z) + 0.4, c.z, { n: 24, col: ELEM.hoa.c, col2: 0xffe08a, spd: 6, up: 4, life: 0.6, size: 0.5, grav: -1 });
+        for (const o of foesNear(g, u, c, 2.6)) hit(g, u, o, ctx);
+      }
+      return f.t > 0.7;
+    });
+    sigil(g, p0, 0xff5a2a, 3.5, 1.2, 2);
+    g.shake = Math.max(g.shake, u.isPlayer ? 0.45 : 0);
+    if (u.isPlayer) emit('ultFlash', ELEM.hoa.css);
+  },
+  phong(g, u, ctx) {
+    u.castT = 0.3;
+    whirl(g, u, u.pos, ELEM.phong.c, 3, 4.6, 5.5, {
+      every: 0.25, fn: c => { for (const o of foesNear(g, u, c, 5)) { hit(g, u, o, ctx, ctx.mul, { air: 0.6 }); o.kb.add(new V3(c.x - o.pos.x, 0, c.z - o.pos.z).multiplyScalar(1.1)); } },
+    });
+    u.spinT = 3;
+    if (u.isPlayer) emit('ultFlash', ELEM.phong.css);
+  },
+});
+
 // ======================================================================
 // HỘ THÂN
 // ======================================================================
@@ -503,6 +556,7 @@ function react(g, src, tgt, rid, el) {
   g.hitstop = Math.max(g.hitstop, src.isPlayer ? 0.07 : 0);
   if (src.isPlayer) g.shake = Math.max(g.shake, 0.32);
   src.qi = Math.min(QI_MAX, (src.qi || 0) + (shown ? 15 : 4));
+  addBreak(g, tgt, tgt.boss ? BREAK.boss : BREAK.elite);
   if (src.isPlayer) {
     if (discover(rid)) emit('discover', rid);
     emit('react', rid);
@@ -551,6 +605,19 @@ function react(g, src, tgt, rid, el) {
   onEvent(src, 'react');
 }
 
+// Phá Thế: chỉ yêu vương & tinh anh
+export function addBreak(g, u, n) {
+  if (!u || u.dead || !(u.boss || u.elite) || u.stunT > 0) return;
+  u.stag = Math.min(100, (u.stag || 0) + n); u.stagT = 4;
+  if (u.stag < 100) return;
+  u.stag = 0; u.stunT = u.boss ? BREAK.stunBoss : BREAK.stunElite; u.atkT = -1;
+  g.text(u.root.position, 'Phá Thế!', 'react', u.h + 1.6, '#ffd76a');
+  g.ring(u.pos, 0xffd76a, u.r * 3 + 3, 0.6);
+  g.parts.emit(u.pos.x, u.pos.y + u.h * 0.6, u.pos.z, { n: 60, col: 0xffd76a, col2: 0xffffff, spd: 9, life: 0.8, size: 0.45 });
+  g.shake = Math.max(g.shake, 0.6); g.hitstop = Math.max(g.hitstop, 0.12);
+  emit('break', u);
+}
+
 // cập nhật dấu mỗi khung hình; trả về true nếu đơn vị đang bị khống chế
 export function tickStatus(g, u, dt) {
   const M = u.marks;
@@ -566,6 +633,11 @@ export function tickStatus(g, u, dt) {
     if (M.bang) u.slowT = Math.max(u.slowT || 0, 0.2);
   }
   if (u.frzImm > 0) u.frzImm -= dt;
+  if (u.stag > 0 && !(u.stunT > 0)) { u.stagT -= dt; if (u.stagT <= 0) u.stag = Math.max(0, u.stag - dt * 8); }
+  if (u.stunT > 0) {
+    u.stunT -= dt; dis = true;
+    if (Math.random() < 0.5) { const a = g.t * 6 + Math.random(); g.parts.emit(u.pos.x + Math.cos(a) * u.r, u.pos.y + u.h + 0.3, u.pos.z + Math.sin(a) * u.r, { n: 1, col: 0xffd76a, spd: 0.3, life: 0.4, size: 0.35, grav: 0, up: 0 }); }
+  }
   if (u.frozenT > 0) { u.frozenT -= dt; dis = true; if (u.frozenT <= 0) { u.frozenT = 0.001; unfreeze(u); if (M?.bang) M.bang.n = 1; } }
   u.airY = 0;
   if (u.airT > 0) {

@@ -19,10 +19,13 @@ h1,h2,h3,.serif{font-family:'Noto Serif',Georgia,serif}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none}
 #ov{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .dmg{position:absolute;left:0;top:0;display:none;font:800 18px/1 'Be Vietnam Pro',sans-serif;color:#fff;text-shadow:0 2px 0 #000,0 0 6px rgba(0,0,0,.6);white-space:nowrap;will-change:transform}
-.dmg.crit{color:#ffd23a;font-size:26px}.dmg.dot{font-size:13px;color:#ffb070;font-weight:700}
+.dmg.crit{color:#ffd23a;font-size:26px}.dmg.burn{font-size:13px;color:#ffb070;font-weight:700}
 .dmg.react{font:900 25px/1 'Noto Serif',serif;letter-spacing:.5px;text-shadow:0 2px 0 #000,0 0 12px currentColor,0 0 2px #000;z-index:3}
 .dmg.link{font:800 19px/1 'Noto Serif',serif;text-shadow:0 2px 0 #000,0 0 10px currentColor;z-index:3}
 .dmg.ult{font:900 32px/1 'Noto Serif',serif;text-shadow:0 2px 0 #000,0 0 18px currentColor;z-index:4}
+.hpb s{position:absolute;left:0;top:8px;height:3px;border-radius:2px;background:#ffd76a;box-shadow:0 0 4px #ffd76a;width:0}
+.hpb.stun b{background:#ffd76a}
+.stg{height:5px;margin:3px auto 0;background:rgba(0,0,0,.5);border-radius:3px;overflow:hidden}.stg i{display:block;height:100%;width:0;background:linear-gradient(90deg,#c98f2a,#ffe08a);transition:width .15s}.stg.on i{background:#fff6d0;box-shadow:0 0 10px #ffd76a}
 .hpb em.mk{position:absolute;left:100%;top:-5px;margin-left:4px;display:flex;gap:2px;font-style:normal}
 .hpb em.mk i{font:700 13px/1 'Noto Serif',serif;font-style:normal;text-shadow:0 1px 2px #000,0 0 6px currentColor}
 .hpb em.mk sub{font-size:9px;vertical-align:baseline}.dmg.hurt{color:#ff6a5a}.dmg.heal{color:#7aff9a}.dmg.exp{color:#e6c068;font-size:14px;font-weight:600}.dmg.miss{color:#bfe8ff;font-size:16px}
@@ -288,7 +291,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--jade)}
       <div class="zn" id="zn">Thanh Vân Cốc<small>Cấp 1–10</small></div>
       <div class="boss-g" id="bossG"><div class="bar"><u></u><i></i><span></span></div></div>
       <button class="bbtn" id="bossBtn" hidden>Khiêu chiến Yêu Vương</button>
-      <div class="bossbar" id="bossBar" hidden><b></b><div class="bar"><u></u><i></i></div></div>
+      <div class="bossbar" id="bossBar" hidden><b></b><div class="stg" id="bossStg" title="Phá Thế: kích nổ phản ứng để làm đầy, đầy thì yêu vương bị choáng"><i></i></div><div class="bar"><u></u><i></i></div></div>
     </div>
     <div class="duel" id="duelHud">
       <div class="side"><b id="dN1"></b><div class="bar" id="dH1"><u></u><i></i><span></span></div></div>
@@ -330,7 +333,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--jade)}
       <div class="sub">Một kiếm phá vân, vạn yêu quy phục</div>
       <input type="text" id="nameIn" maxlength="16" placeholder="Đạo hiệu của bạn" autocomplete="off" aria-label="Đạo hiệu">
       <button class="btn gold" id="startBtn">Nhập thế</button>
-      <div class="note">Tiến trình được lưu trên trình duyệt này. Bản thử nghiệm 0.2.</div>
+      <div class="note">Tiến trình được lưu trên trình duyệt này. Bản thử nghiệm 0.3.</div>
     </div>
   </div>
   <div id="load">Đang tụ linh khí…</div>

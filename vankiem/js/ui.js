@@ -201,7 +201,7 @@ function slowHud() {
     $('bossG').hidden = !!b;
     $('bossBtn').hidden = !!b || G.zoneKills < 40;
     $('bossBar').hidden = !b;
-    if (b) { $('bossBar').firstChild.textContent = `${b.name} · Cấp ${b.lv}`; setBar($('bossBar').lastChild, b.hp, b.mhp, b.ghp); }
+    if (b) { $('bossBar').firstChild.textContent = `${b.name} · Cấp ${b.lv}${b.stunT > 0 ? ' · PHÁ THẾ' : ''}`; setBar($('bossBar').lastChild, b.hp, b.mhp, b.ghp); const sg = $('bossStg'); sg.firstChild.style.width = (b.stunT > 0 ? 100 : (b.stag || 0)) + '%'; sg.classList.toggle('on', b.stunT > 0); }
     else { const k = G.zoneKills; setBar($('bossG').firstChild, k, 40, k, k >= 40 ? 'Yêu vương đã cảm nhận sát khí' : `Sát khí ${k}/40`); }
   }
 }
@@ -442,6 +442,8 @@ function pSkill(pb, t) {
   if (t === 'codex') {
     const found = Object.keys(REACTIONS).filter(r => k.codex[r]).length;
     pb.innerHTML = `<div class="card"><p style="margin:0">Mỗi chiêu mang một <b>hệ</b>. Trúng đích sẽ để lại <b>dấu</b> trong 4 giây. Chiêu hệ khác đánh vào dấu đó sẽ <b>kích nổ phản ứng</b>: sát thương lớn, tích 15 <b>Khí tổ hợp</b>. Đầy 100 Khí thì dùng được <b>Tuyệt kỹ</b> (R).</p>
+      <p class="tip"><b style="color:#ffd76a">Phá Thế:</b> yêu vương và tinh anh không bị đóng băng hay hất tung, nhưng mỗi phản ứng làm đầy thanh vàng dưới thanh máu. Đầy thì địch bị choáng 3 giây và nhận thêm 35% sát thương.</p>
+      <p class="tip"><b style="color:#dff6ff">Tuyệt Ảnh:</b> lướt né đúng lúc sắp trúng đòn sẽ làm chậm thời gian, hồi ngay lượt né và tích 10 Khí.</p>
       <p class="tip">Linh thú hệ Băng, Hỏa, Lôi, Phong cũng đặt dấu, nhưng chỉ chiêu của bạn mới kích nổ. Nhát chém thứ 3 mang hệ của thần binh đang cầm.</p></div>
       <h3>Phản ứng ngũ hành · ${found}/${Object.keys(REACTIONS).length}</h3><div class="list">${Object.entries(REACTIONS).map(([id, R]) => {
         const on = k.codex[id], a = ELEM[R.a], b = R.b === '*' ? null : ELEM[R.b];

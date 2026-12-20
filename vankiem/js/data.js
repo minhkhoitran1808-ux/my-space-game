@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — dữ liệu game (cảnh giới, vùng đất, yêu thú, trang bị, linh thú, thần binh)
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 
 // ---------- Cảnh giới tu luyện: mỗi cảnh giới 10 tầng (10 cấp) ----------
 export const REALMS = [
@@ -227,7 +227,12 @@ export const GUARDS = [
 export const ULTS = {
   kiem: { n: 'Vạn Kiếm Triều Tông', el: 'kiem', mul: 1.1, d: '30 thanh phi kiếm trút xuống 7 trượng quanh thân trong 1,6 giây (mỗi kiếm 110% Công).' },
   loi: { n: 'Cửu Thiên Lôi Phạt', el: 'loi', mul: 1.6, d: 'Ba đợt thiên lôi, mỗi đợt giáng xuống tối đa 6 kẻ địch trong 14 trượng (mỗi tia 160% Công).' },
+  bang: { n: 'Thiên Sương Cửu Liên', el: 'bang', mul: 1.3, d: 'Chín đóa băng liên nở xoắn ốc quanh thân trong 1,2 giây, mỗi đóa 130% Công và 2 tầng Băng hàn.' },
+  hoa: { n: 'Hỏa Long Phần Thiên', el: 'hoa', mul: 1.5, d: 'Hỏa long lao thẳng 16 trượng, nổ 8 lần dọc đường (mỗi lần 150% Công, thiêu đốt).' },
+  phong: { n: 'Cuồng Phong Diệt Thế', el: 'phong', mul: 0.6, d: 'Cuồng phong 5 trượng theo người trong 3 giây, cuốn và chém mỗi 0,25 giây (60% Công), hất tung kẻ địch.' },
 };
+// Phá Thế: phản ứng trên yêu vương / tinh anh tích thanh Phá Thế, đầy thì choáng và nhận thêm sát thương
+export const BREAK = { boss: 20, elite: 34, link: 8, stunBoss: 3, stunElite: 3.5, dmg: 1.35 };
 export const QI_MAX = 100;
 // phản ứng: thứ tự kiểm tra từ trên xuống
 export const REACTIONS = {
