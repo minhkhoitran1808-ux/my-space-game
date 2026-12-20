@@ -1,7 +1,7 @@
 // Vân Kiếm Lục — trạng thái người chơi: lưu, chỉ số, trang bị, gacha, tiến trình
 import {
   SLOTS, SLOT_BY, GRADES, SUBS, ITEM_NAMES, GRADE_PREFIX, DIVINE, DIVINE_BY, BEASTS, BEAST_BY, CRAR,
-  GACHA, LEVEL_CAP, PILLS, expNeed, ACH, DAILY,
+  GACHA, LEVEL_CAP, PILLS, expNeed, ACH, DAILY, SKILLS, SKILL_BY, GUARDS, PAGES_LEARN, tierCost, TIER_MAX,
 } from './data.js';
 
 const KEY = 'vankiem_save_v1';
@@ -20,7 +20,7 @@ export function dayKey(t = new Date()) {
 
 export function newSave() {
   return {
-    v: 1, name: '', lv: 1, exp: 0,
+    v: 2, name: '', lv: 1, exp: 0,
     silver: 300, stones: 1600, iron: 10, potions: 5,
     tickets: { beast: 0, weapon: 10 },
     pills: PILLS.map(() => 0),
@@ -34,6 +34,8 @@ export function newSave() {
     pvp: { rating: 1000, w: 0, l: 0, honor: 0 },
     set: { autoSalvage: 0, autoPotion: true, quality: 'high', camShake: true, style: 'vivid' },
     tutorial: 0,
+    // kỹ năng: own = { id: bậc }, pages = tàn trang bí kíp, slots = 4 ô chủ động, codex = phản ứng đã khám phá
+    skills: { own: { kiemkhi: 1 }, pages: {}, slots: ['kiemkhi', null, null, null], guard: 'kimquang', codex: {} },
     savedAt: 0, lastSeen: Date.now(),
   };
 }
@@ -49,7 +51,25 @@ function migrate(o) {
   for (const k in o.eq) if (!o.eq[k] || !SLOT_BY[k]) delete o.eq[k];
   for (const id in o.beasts) if (!BEAST_BY[id]) delete o.beasts[id];
   o.team = (o.team || []).filter(id => o.beasts[id]);
+  // bản 0.1 → 0.2: chuyển 3 kỹ năng cố định sang hệ thống tâm pháp
+  const k = o.skills = { ...d.skills, ...(o.skills || {}) };
+  k.own = { ...k.own }; k.pages = { ...k.pages }; k.codex = { ...k.codex };
+  const okId = id => typeof id === 'string' && Object.prototype.hasOwnProperty.call(SKILL_BY, id);
+  for (const id in k.own) if (!okId(id) || !(k.own[id] >= 1)) delete k.own[id]; else k.own[id] = Math.min(TIER_MAX, Math.floor(k.own[id]));
+  for (const id in k.pages) if (!okId(id) || !(k.pages[id] >= 0)) delete k.pages[id];
+  k.slots = (Array.isArray(k.slots) ? k.slots : []).slice(0, 4).map(id => (okId(id) && k.own[id] ? id : null));
+  k.slots = k.slots.map((id, i) => (id && k.slots.indexOf(id) === i ? id : null));
+  while (k.slots.length < 4) k.slots.push(null);
+  if (o.v < 2 && o.lv >= 5 && !k.slots.includes('vankiem')) { k.own.vankiem = 1; const i = k.slots.indexOf(null); if (i >= 0) k.slots[i] = 'vankiem'; }
+  o.v = 2;
+  learnByLevel(o);
   return o;
+}
+// tự lĩnh ngộ chiêu khi đủ cấp, gắn vào ô trống
+function learnByLevel(o = S) {
+  const k = o.skills, got = [];
+  for (const s of SKILLS) if (s.lv && o.lv >= s.lv && !k.own[s.id]) { k.own[s.id] = 1; got.push(s); const i = k.slots.indexOf(null); if (i >= 0) k.slots[i] = s.id; }
+  return got;
 }
 
 export function loadLocal() {
@@ -166,6 +186,7 @@ export function gainExp(n) {
     if (S.lv % 10 === 0 || S.lv >= LEVEL_CAP) { S.exp = expNeed(S.lv); emit('bottleneck'); break; }
     S.exp -= expNeed(S.lv); S.lv++; S.stones += 15;
     emit('levelup', S.lv);
+    for (const sk of learnByLevel()) emit('learn', sk);
   }
 }
 export function pillFor() { return S.lv / 10 - 1; }
@@ -174,6 +195,7 @@ export function breakthrough() {
   if (!canBreak()) return false;
   S.pills[pillFor()]--; S.lv++; S.exp = 0; S.stones += 100;
   emit('breakthrough', S.lv); emit('levelup', S.lv);
+  for (const sk of learnByLevel()) emit('learn', sk);
   return true;
 }
 
@@ -388,3 +410,32 @@ export function readyCount() {
   return n;
 }
 export { expNeed, LEVEL_CAP };
+
+// ---------- tâm pháp ----------
+export const skillTier = id => S.skills.own[id] || 0;
+export const guardReady = () => GUARDS.find(g => g.id === S.skills.guard && S.lv >= g.lv) || null;
+export function addPages(id, n) {
+  const k = S.skills; k.pages[id] = (k.pages[id] || 0) + n;
+  if (!k.own[id] && k.pages[id] >= PAGES_LEARN) {
+    k.pages[id] -= PAGES_LEARN; k.own[id] = 1;
+    const i = k.slots.indexOf(null); if (i >= 0) k.slots[i] = id;
+    emit('learn', SKILL_BY[id]);
+  }
+  emit('skills');
+}
+export const canUpgrade = id => { const t = skillTier(id); return t > 0 && t < TIER_MAX && (S.skills.pages[id] || 0) >= tierCost(t); };
+export function upgradeSkill(id) {
+  if (!canUpgrade(id)) return false;
+  const t = skillTier(id); S.skills.pages[id] -= tierCost(t); S.skills.own[id] = t + 1;
+  emit('skills'); return true;
+}
+export function setSlot(i, id) {
+  const k = S.skills; if (i < 0 || i > 3) return;
+  if (id && !k.own[id]) return;
+  const j = k.slots.indexOf(id); if (id && j >= 0) k.slots[j] = k.slots[i];
+  k.slots[i] = id; emit('skills');
+}
+export function discover(rid) {
+  if (S.skills.codex[rid]) return false;
+  S.skills.codex[rid] = 1; S.stones += 50; emit('skills'); return true;
+}

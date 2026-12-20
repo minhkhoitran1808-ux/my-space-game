@@ -38,7 +38,8 @@ function tutorial() {
       <div><b>Chém:</b> chuột trái hoặc nút đỏ lớn. Chém liên tiếp ra đủ 3 đòn, đòn thứ ba đánh bật.</div>
       <div><b>Xoay camera:</b> kéo chuột hoặc vuốt nửa phải màn hình.</div>
       <div><b>Lướt né:</b> Space. Lúc lướt bạn không bị trúng đòn: dùng nó để tránh vòng đỏ cảnh báo của yêu vương.</div>
-      <div><b>Kỹ năng:</b> 1, 2, 3, tốn linh lực (thanh xanh), hồi dần và hồi thêm khi chém trúng.</div>
+      <div><b>Chiêu thức:</b> 1–4, tốn linh lực (thanh xanh). Mỗi chiêu mang một hệ và để lại dấu trên quái. Chiêu khác hệ đánh vào dấu sẽ <b>kích nổ phản ứng</b>, tích Khí tổ hợp (thanh vàng) cho <b>Tuyệt kỹ</b> (R).</div>
+      <div><b>Chiêu nối:</b> khi một nút chiêu sáng viền vàng, bấm ngay để ra chiêu nối, không tốn hồi chiêu. Xem bảng <b>Tâm pháp</b>.</div>
       <div><b>Tự động:</b> phím T hoặc nút Tự động để treo máy cày cấp.</div>
     </div>
     <p>Bạn có sẵn 1.600 Linh thạch và 10 vé Thần Binh: mở <b>Triệu hồi</b> để rước linh thú và thần binh đầu tiên.</p>

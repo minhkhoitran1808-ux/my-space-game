@@ -1,14 +1,15 @@
 // Vân Kiếm Lục — giao diện: HUD, bảng chức năng, gacha, luận kiếm
 import {
-  ZONES, MOBS, SKILLS, SLOTS, SLOT_BY, GRADES, STAT_NAMES, PCT_STATS, DIVINE, DIVINE_BY, BEASTS, BEAST_BY, CRAR,
+  ZONES, MOBS, SKILLS, SKILL_BY, ELEM, LINKS, LINK_WHEN, GUARDS, ULTS, REACTIONS, QI_MAX, BOOK_DROPS, PAGES_LEARN, TIER_MAX, tierCost, SLOTS, SLOT_BY, GRADES, STAT_NAMES, PCT_STATS, DIVINE, DIVINE_BY, BEASTS, BEAST_BY, CRAR,
   ROLE_NAMES, BSTAT_NAMES, GACHA, PILLS, REALMS, realmOf, ACH, DAILY, RANKS, rankOf, DAO_NAMES, LEVEL_CAP, VERSION,
 } from './data.js';
 import {
   S, on, emit, calcStats, power, powerSplit, powerWith, itemMain, itemName, equip, unequip, bestEquip, enhance, enhCost,
   ENH_MAX, refine, refineCost, salvage, salvageValue, pullBeast, pullWeapon, canStar, starUp, toggleTeam, teamSlots, achState, claimAch,
   claimDaily, claimLogin, readyCount, ensureDaily, canBreak, breakthrough, maxedRealm, pillFor, expNeed, saveLocal, wipe,
-  setState, rnd, ri, pick, track, beastMult, BAG_CAP,
+  setState, rnd, ri, pick, track, beastMult, BAG_CAP, skillTier, canUpgrade, upgradeSkill, setSlot,
 } from './state.js';
+import { defaultKit, ultOf } from './skills.js';
 import { portrait } from './models.js';
 import { DUEL_HP } from './game.js';
 
@@ -29,9 +30,24 @@ const ICON = {
   map: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2Z M9 4v14 M15 6v14"/>',
   duel: '<path d="M4 4l11 11M4 4h3.5M4 4v3.5M20 4 9 15M20 4h-3.5M20 4v3.5M6 16l2 2M18 16l-2 2M7.5 19.5l-2 1M16.5 19.5l2 1"/>',
   quest: '<path d="M6 4h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M9 9h7M9 13h7M9 17h4"/>',
+  skill: '<circle cx="12" cy="12" r="9"/><path d="M12 3a4.5 4.5 0 0 1 0 9 4.5 4.5 0 0 0 0 9"/><circle cx="12" cy="7.5" r="1"/><circle cx="12" cy="16.5" r="1"/>',
   set: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
 };
-const NAV = [['char', 'Nhân vật'], ['beast', 'Linh thú'], ['gacha', 'Triệu hồi'], ['map', 'Bản đồ'], ['duel', 'Luận kiếm'], ['quest', 'Nhiệm vụ'], ['set', 'Cài đặt']];
+// biểu tượng chiêu thức
+export const SK_ICON = {
+  kiemkhi: '<path d="M17 3a9 9 0 1 0 4 12A7 7 0 0 1 17 3Z"/>',
+  vankiem: '<path d="M6 3v11M12 3v13M18 3v11M4 14l2 3 2-3M10 16l2 3 2-3M16 14l2 3 2-3"/>',
+  tuloi: '<circle cx="12" cy="12" r="7.5"/><path d="M13 6.5l-3 5.5h4l-3 5.5"/>',
+  hanbang: '<path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 3.5l3 2 3-2M9 20.5l3-2 3 2"/>',
+  toanphong: '<path d="M3 8c4-3.5 14-3.5 18 0M5 12c3-2.5 11-2.5 14 0M7 16c3-1.8 7-1.8 10 0M10 20c1-.7 3-.7 4 0"/>',
+  lietdiem: '<path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-3 2-4 2-6 1 1 2 2 3 2 0-2-1-4 0-6Z"/>',
+  loidon: '<path d="M13 2 4 14h7l-2 8 11-13h-7l2-7Z"/>',
+  suongtoa: '<circle cx="12" cy="12" r="9"/><path d="M12 6v12M7 9l10 6M7 15l10-6"/>',
+  kimquang: '<path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6Z"/><path d="M9 12l2 2 4-4"/>',
+  ult: '<path d="M12 2l2.5 6.5L21 9l-5 4.5L17.5 21 12 17l-5.5 4L8 13.5 3 9l6.5-.5Z"/>',
+};
+const skSvg = id => `<svg viewBox="0 0 24 24">${SK_ICON[id] || ''}</svg>`;
+const NAV = [['char', 'Nhân vật'], ['skill', 'Tâm pháp'], ['beast', 'Linh thú'], ['gacha', 'Triệu hồi'], ['map', 'Bản đồ'], ['duel', 'Luận kiếm'], ['quest', 'Nhiệm vụ'], ['set', 'Cài đặt']];
 
 let G, N;
 const PORT = {};
@@ -64,7 +80,7 @@ export function initUI(game, net) {
     if (e.target.closest && e.target.closest('input,textarea,select')) return;
     const k = e.key.toLowerCase();
     if (k === 'escape') { if ($('modal').classList.contains('open')) { if (modalDismiss) closeModal(); } else closePanel(); }
-    const map = { c: 'char', b: 'beast', g: 'gacha', m: 'map', p: 'duel', n: 'quest' };
+    const map = { c: 'char', v: 'skill', b: 'beast', g: 'gacha', m: 'map', p: 'duel', n: 'quest' };
     if (map[k] && !G.duel) togglePanel(map[k]);
   });
 
@@ -75,6 +91,10 @@ export function initUI(game, net) {
   on('bottleneck', () => { if (!bottleT || performance.now() - bottleT > 30000) { bottleT = performance.now(); toast(S.lv >= LEVEL_CAP ? 'Đã đạt giới hạn cấp của bản này' : `Bình cảnh! Cần ${PILLS[pillFor()]} để đột phá (Nhân vật → Tu luyện)`); } });
   on('auto', v => { $('autoBtn').classList.toggle('on', v); $('autoBtn').setAttribute('aria-pressed', v); });
   on('zone', () => { closePanel(); renderZoneHud(); });
+  on('skills', () => { actIcons(); schedule(); });
+  on('learn', sk => { banner(sk.n, 'Lĩnh ngộ chiêu thức mới'); feed(`Lĩnh ngộ: ${sk.n}`, ELEM[sk.el].css); actIcons(); });
+  on('discover', rid => { const R = REACTIONS[rid]; toast(`Khám phá tổ hợp: ${R.n} (+50 Linh thạch)`); });
+  on('ultFlash', c => { const f = $('flash'); f.style.setProperty('--fc', c); f.classList.add('ult'); setTimeout(() => f.classList.remove('ult'), 140); });
   on('hurt', () => { const f = $('flash'); f.classList.add('on'); setTimeout(() => f.classList.remove('on'), 80); });
   on('equip', () => schedule());
   on('team', () => schedule());
@@ -85,8 +105,8 @@ export function initUI(game, net) {
   on('challenge', ch => incoming(ch));
   on('peers', () => { if (panel === 'duel') schedule(); });
   on('net', () => { if (panel === 'duel') schedule(); });
-  on('reset', () => { renderZoneHud(); schedule(); });
-  dots();
+  on('reset', () => { renderZoneHud(); schedule(); actIcons(); });
+  dots(); actIcons();
 }
 let bottleT = 0;
 
@@ -111,21 +131,38 @@ function banner(t, s, boss) {
 }
 
 // ---------- HUD ----------
-let hudT = 0, miniT = 0;
+let hudT = 0, miniT = 0, hudSlots = '';
 export function hudTick(dt) {
   const p = G.player; if (!p) return;
   setBar($('hpBar'), p.hp, p.mhp, p.ghp, `${fmt(p.hp)} / ${fmt(p.mhp)}`);
   $('mpBar').firstChild.style.width = (p.mp / p.mmp * 100) + '%';
+  const qb = $('qiBar'), qv = Math.min(1, (p.qi || 0) / QI_MAX);
+  qb.firstChild.style.width = (qv * 100) + '%'; if (qb._f !== (qv >= 1)) { qb._f = qv >= 1; qb.classList.toggle('full', qv >= 1); }
   // nút kỹ năng
+  const sk = S.skills.slots.join();
+  if (sk !== hudSlots) { hudSlots = sk; actIcons(); }
   const btns = $('act').children;
   for (const b of btns) {
     const k = b.dataset.k;
     let cd = 0, max = 1, lock = false, nomp = false;
-    if (k[0] === 's' && k.length === 2) {
-      const i = +k[1] - 1, sk = SKILLS[i];
-      cd = p.cds[i]; max = sk.cd * (1 - (p.st.cdr || 0) / 100); lock = S.lv < sk.lv; nomp = p.mp < sk.mp;
-      const t = b.querySelector('.cdt'); const txt = lock ? `Lv${sk.lv}` : cd > 0 ? Math.ceil(cd) : '';
+    if (k[0] === 's' && k.length === 2 && k[1] <= '4') {
+      const id = S.skills.slots[+k[1] - 1], sk = SKILL_BY[id];
+      if (sk) { cd = p.cds[id] || 0; max = sk.cd * (1 - (p.st.cdr || 0) / 100); nomp = p.mp < sk.mp; }
+      const lk = !!(sk && p.links?.[id] > 0);
+      if (b._lk !== lk) { b._lk = lk; b.classList.toggle('link', lk); }
+      const t = b.querySelector('.cdt'); const txt = cd > 0 && !lk ? Math.ceil(cd) : '';
       if (t.textContent !== String(txt)) t.textContent = txt;
+      if (lk) nomp = false;
+    } else if (k === 'sg') {
+      const g = GUARDS.find(x => x.id === S.skills.guard);
+      lock = !g || S.lv < g.lv;
+      if (g) { cd = p.cds[g.id] || 0; max = g.cd * (1 - (p.st.cdr || 0) / 100); nomp = p.mp < g.mp; }
+      const t = b.querySelector('.cdt'); const txt = lock ? `Lv${g ? g.lv : ''}` : cd > 0 ? Math.ceil(cd) : '';
+      if (t.textContent !== String(txt)) t.textContent = txt;
+    } else if (k === 'su') {
+      const q = Math.min(1, (p.qi || 0) / QI_MAX);
+      b.style.setProperty('--q', (q * 100).toFixed(1) + '%');
+      if (b._r !== (q >= 1)) { b._r = q >= 1; b.classList.toggle('ready', q >= 1); }
     } else if (k === 'dodge') { cd = Math.max(0, p.dodgeCd); max = 0.85; }
     else if (k === 'pot') { cd = Math.max(0, p.potCd); max = 8; }
     const c = b.querySelector('.cd');
@@ -207,7 +244,25 @@ function dots() {
   const n = readyCount();
   const d = document.querySelector('#nav [data-p=quest] .dot'); if (d) { d.hidden = !n; d.textContent = n; }
   const c = document.querySelector('#nav [data-p=char] .dot'); if (c) { const b = canBreak(); c.hidden = !b; c.textContent = '!'; }
+  const sd = document.querySelector('#nav [data-p=skill] .dot'); if (sd) { const k = S.skills; const n = SKILLS.some(x => canUpgrade(x.id)) || (k.slots.includes(null) && Object.keys(k.own).some(id => !k.slots.includes(id))); sd.hidden = !n; sd.textContent = '!'; }
   const bb = document.querySelector('#nav [data-p=beast] .dot'); if (bb) { const s = Object.keys(S.beasts).some(canStar); bb.hidden = !s; bb.textContent = '!'; }
+}
+
+// ---------- nút chiêu ----------
+function actIcons() {
+  const act = $('act'); if (!act) return;
+  S.skills.slots.forEach((id, i) => {
+    const b = act.querySelector(`[data-k=s${i + 1}]`); if (!b) return;
+    const sk = SKILL_BY[id];
+    if (b._id === (id || '')) return;
+    b._id = id || '';
+    b.querySelector('svg').innerHTML = sk ? SK_ICON[id] : '<path d="M12 7v10M7 12h10"/>';
+    b.style.setProperty('--c', sk ? ELEM[sk.el].css : '');
+    b.classList.toggle('empty', !sk);
+    b.setAttribute('aria-label', sk ? sk.n : 'Ô chiêu trống');
+  });
+  const u = $('act').querySelector('[data-k=su]');
+  if (u) { const el = ultOf(S.skills.slots); u.style.setProperty('--c', ELEM[el].css); u.setAttribute('aria-label', 'Tuyệt kỹ: ' + ULTS[el].n); }
 }
 
 // ======================================================================
@@ -229,6 +284,7 @@ export function closePanel() {
 }
 const PANELS = {
   char: { t: 'Nhân vật', tabs: [['eq', 'Trang bị'], ['bag', 'Túi đồ'], ['cult', 'Tu luyện'], ['shop', 'Thương hội']] },
+  skill: { t: 'Tâm pháp', tabs: [['kit', 'Bộ chiêu'], ['codex', 'Tổ hợp']] },
   beast: { t: 'Linh thú' },
   gacha: { t: 'Triệu hồi', tabs: [['beast', 'Linh Thú Các'], ['weapon', 'Thần Binh Các']] },
   map: { t: 'Bản đồ' },
@@ -246,7 +302,7 @@ function render(reset) {
     $('ptabs').innerHTML = P.tabs.map(([k, n]) => `<button data-t="${k}" class="${tab[panel] === k ? 'on' : ''}">${n}</button>`).join('');
     $('ptabs').onclick = e => { const b = e.target.closest('button'); if (b) { tab[panel] = b.dataset.t; render(true); } };
   } else $('ptabs').hidden = true;
-  const f = { char: pChar, beast: pBeast, gacha: pGacha, map: pMap, duel: pDuel, quest: pQuest, set: pSet }[panel];
+  const f = { char: pChar, skill: pSkill, beast: pBeast, gacha: pGacha, map: pMap, duel: pDuel, quest: pQuest, set: pSet }[panel];
   pb.innerHTML = '';
   f(pb, tab[panel]);
   pb.scrollTop = scroll;
@@ -306,7 +362,8 @@ function pChar(pb, t) {
       ${S.lv >= LEVEL_CAP ? '<p class="tip">Bản 0.1 dừng ở cấp 60. Cảnh giới tiếp theo sẽ mở ở bản cập nhật sau.</p>' : ''}</div>
       <h3>Lộ trình tu luyện</h3><div class="list">${REALMS.slice(0, 7).map((x, i) => `<div class="li" style="${i > r.i ? 'opacity:.55' : ''}"><div class="t"><b style="color:${x.c}">${x.n}</b><span class="muted">Cấp ${i * 10 + 1}–${i * 10 + 10}${i ? ` · cần ${PILLS[i - 1]}` : ''} · mọi chỉ số gốc +${i * 10}%</span></div>${i < r.i ? '<span class="up">Đã đạt</span>' : i === r.i ? '<span style="color:var(--gold)">Hiện tại</span>' : ''}</div>`).join('')}</div>
       <h3>Đan dược</h3><div class="list">${PILLS.slice(0, 6).map((n, i) => `<div class="li"><div class="t"><b>${n}</b><span class="muted">Yêu vương ${esc(MOBS[ZONES[i].boss].n)}, tinh anh ${esc(ZONES[i].n)}</span></div><b>${S.pills[i]}</b></div>`).join('')}</div>
-      <h3>Kiếm pháp</h3><div class="list">${SKILLS.map((s, i) => `<div class="li" style="${S.lv < s.lv ? 'opacity:.55' : ''}"><div class="t"><b>${i + 1}. ${s.n}</b><span class="muted">${s.d} Hồi ${s.cd}s · ${s.mp} linh lực${S.lv < s.lv ? ` · mở ở cấp ${s.lv}` : ''}</span></div></div>`).join('')}</div>`;
+      <h3>Kiếm pháp</h3><div class="card"><p class="muted" style="margin:0 0 8px">Chiêu thức, chiêu nối và tổ hợp ngũ hành nằm trong bảng Tâm pháp.</p><button class="btn sm" id="toSk">Mở Tâm pháp</button></div>`;
+    pb.querySelector('#toSk').onclick = () => openPanel('skill');
     const b = pb.querySelector('#brk');
     if (b) b.onclick = () => { closePanel(); G.tribulation(() => { if (breakthrough()) { banner(realmOf(S.lv).n, 'Đột phá thành công'); saveLocal(); } }); };
   } else {
@@ -378,6 +435,79 @@ function beastStat(b, star) {
   return { atk: `Công +${v.toFixed(1)}%`, hp: `Sinh lực +${(v * 1.4).toFixed(1)}%`, def: `Phòng +${(v * 1.6).toFixed(1)}%`, crit: `Bạo kích +${(v * 0.35).toFixed(1)}%, ST bạo +${(v * 0.8).toFixed(1)}%`,
     mix: `Công +${(v * 0.7).toFixed(1)}%, Sinh lực +${(v * 0.7).toFixed(1)}%`, gold: `Bạc +${(v * 3).toFixed(0)}%, Phòng +${(v * 0.8).toFixed(1)}%`, all: `Công/Sinh lực/Phòng +${(v * 0.6).toFixed(1)}%, Bạo kích +${(v * 0.15).toFixed(1)}%` }[b.st];
 }
+// ---------- tâm pháp ----------
+const zonesOf = id => BOOK_DROPS.map((l, i) => l.includes(id) ? ZONES[i].n : null).filter(Boolean);
+function pSkill(pb, t) {
+  const k = S.skills;
+  if (t === 'codex') {
+    const found = Object.keys(REACTIONS).filter(r => k.codex[r]).length;
+    pb.innerHTML = `<div class="card"><p style="margin:0">Mỗi chiêu mang một <b>hệ</b>. Trúng đích sẽ để lại <b>dấu</b> trong 4 giây. Chiêu hệ khác đánh vào dấu đó sẽ <b>kích nổ phản ứng</b>: sát thương lớn, tích 15 <b>Khí tổ hợp</b>. Đầy 100 Khí thì dùng được <b>Tuyệt kỹ</b> (R).</p>
+      <p class="tip">Linh thú hệ Băng, Hỏa, Lôi, Phong cũng đặt dấu, nhưng chỉ chiêu của bạn mới kích nổ. Nhát chém thứ 3 mang hệ của thần binh đang cầm.</p></div>
+      <h3>Phản ứng ngũ hành · ${found}/${Object.keys(REACTIONS).length}</h3><div class="list">${Object.entries(REACTIONS).map(([id, R]) => {
+        const on = k.codex[id], a = ELEM[R.a], b = R.b === '*' ? null : ELEM[R.b];
+        const ch = `<span style="color:${a.css}">${a.ch}</span>${b ? `<span style="color:${b.css}">${b.ch}</span>` : '<span class="muted">✦</span>'}`;
+        return `<div class="li rx"><div class="ch">${ch}</div><div class="t">${on ? `<b style="color:${R.c}">${R.n}</b><span class="muted">${R.d}</span>` : `<b>???</b><span class="muted">Thử kết hợp hệ ${a.n} với ${b ? 'một hệ khác' : 'hệ khác khi đủ 3 tầng'}. Khám phá lần đầu: +50 Linh thạch.</span>`}</div></div>`;
+      }).join('')}</div>
+      <h3>Dấu ngũ hành</h3><div class="list">${Object.values(ELEM).map(e => `<div class="li rx"><div class="ch" style="color:${e.css}">${e.ch}</div><div class="t"><b style="color:${e.css}">${e.n} · ${e.mark}</b><span class="muted">${e.md}</span></div></div>`).join('')}</div>
+      <h3>Chiêu nối</h3><div class="list">${SKILLS.filter(s => s.link).map(s => { const L = LINKS[s.link.to]; return `<div class="li rx"><div class="ch" style="color:${ELEM[L.el].css}">${ELEM[L.el].ch}</div><div class="t"><b style="color:#ffe08a">${L.n}</b><span class="muted">Nút ${esc(s.n)} sáng ${LINK_WHEN[s.link.after]}. ${L.d}</span></div></div>`; }).join('')}</div>`;
+    return;
+  }
+  const ue = ultOf(k.slots), U = ULTS[ue];
+  const g = GUARDS.find(x => x.id === k.guard);
+  const hints = [];
+  for (const id of k.slots) { const s = SKILL_BY[id]; if (s?.link) hints.push(`${LINK_WHEN[s.link.after][0].toUpperCase() + LINK_WHEN[s.link.after].slice(1)} → bấm <b>${esc(s.n)}</b> ra <b style="color:#ffe08a">${LINKS[s.link.to].n}</b>`); }
+  const els = new Set(k.slots.filter(Boolean).map(id => SKILL_BY[id].el));
+  const reacts = Object.entries(REACTIONS).filter(([, R]) => R.b !== '*' && els.has(R.a) && els.has(R.b)).map(([, R]) => R.n);
+  if (els.has('kiem') && els.size > 1) reacts.unshift(REACTIONS.vankiempha.n);
+  pb.innerHTML = `<div class="card"><div class="muted">Bộ chiêu đang mang · chạm một ô để đổi</div>
+    <div class="kslots">${k.slots.map((id, i) => { const s = SKILL_BY[id]; return `<button class="ks" data-slot="${i}" style="--c:${s ? ELEM[s.el].css : 'var(--line)'}">${s ? skSvg(id) : '<svg viewBox="0 0 24 24"><path d="M12 7v10M7 12h10"/></svg>'}<b>${s ? esc(s.n) : 'Trống'}</b><small>Phím ${i + 1}${s ? ' · ' + ELEM[s.el].n : ''}</small></button>`; }).join('')}</div>
+    <div class="list" style="margin-top:10px">
+      <div class="li sk" style="--c:#ffd76a"><div class="ic">${skSvg('kimquang')}</div><div class="t"><b>${g ? esc(g.n) : '—'} <span class="el">Hộ thân · Q</span></b><span class="muted">${g ? esc(g.d) + (S.lv < g.lv ? ` Mở ở cấp ${g.lv}.` : '') : ''}</span></div></div>
+      <div class="li sk" style="--c:${ELEM[ue].css}"><div class="ic">${skSvg('ult')}</div><div class="t"><b>${esc(U.n)} <span class="el">Tuyệt kỹ · R</span></b><span class="muted">${esc(U.d)} Cần đầy ${QI_MAX} Khí tổ hợp. Đổi theo hệ chiếm đa số trong bộ chiêu.</span></div></div>
+    </div>
+    ${reacts.length ? `<p class="tip">Bộ chiêu này kích được: <b style="color:var(--ink)">${reacts.join(', ')}</b>.</p>` : '<p class="tip">Bộ chiêu chưa có hai hệ khác nhau, chưa kích được phản ứng nào. Hãy mang thêm chiêu khác hệ.</p>'}
+    ${hints.length ? `<p class="tip">${hints.join('<br>')}</p>` : ''}</div>
+    <h3>Chiêu thức</h3><div class="list">${SKILLS.map(s => skCard(s)).join('')}</div>`;
+  pb.querySelectorAll('.ks').forEach(b => b.onclick = () => slotPick(+b.dataset.slot));
+  pb.querySelectorAll('[data-eq]').forEach(b => b.onclick = () => equipPick(b.dataset.eq));
+  pb.querySelectorAll('[data-un]').forEach(b => b.onclick = () => { setSlot(k.slots.indexOf(b.dataset.un), null); saveLocal(); });
+  pb.querySelectorAll('[data-upg]').forEach(b => b.onclick = () => { const s = SKILL_BY[b.dataset.upg]; if (upgradeSkill(s.id)) { toast(`${s.n} lên bậc ${skillTier(s.id)}`); saveLocal(); } });
+}
+function skCard(s) {
+  const k = S.skills, tier = skillTier(s.id), E = ELEM[s.el], pg = k.pages[s.id] || 0, at = k.slots.indexOf(s.id);
+  const L = s.link ? LINKS[s.link.to] : null;
+  let st, bt = '';
+  if (tier) {
+    const cost = tierCost(tier);
+    st = `<span class="muted">Bậc <b style="color:var(--gold)">${tier}/${TIER_MAX}</b> (+${(tier - 1) * 12}% sát thương)${tier < TIER_MAX ? ` · Tàn trang ${pg}/${cost} để lên bậc` : ''}</span>`;
+    bt = (at >= 0 ? `<button class="btn sm ghost" data-un="${s.id}">Gỡ · ô ${at + 1}</button>` : `<button class="btn sm" data-eq="${s.id}">Mang theo</button>`)
+      + (tier < TIER_MAX ? `<button class="btn sm gold" data-upg="${s.id}" ${canUpgrade(s.id) ? '' : 'disabled'}>Nâng bậc</button>` : '');
+  } else if (s.lv) st = `<span class="muted">Tự lĩnh ngộ khi đạt cấp ${s.lv}.</span>`;
+  else st = `<span class="muted">Bí kíp: gom ${PAGES_LEARN} tàn trang (${pg}/${PAGES_LEARN}). Rơi từ tinh anh và yêu vương ở ${zonesOf(s.id).join(', ')}.</span><div class="pg"><i style="width:${Math.min(100, pg / PAGES_LEARN * 100)}%"></i></div>`;
+  return `<div class="li sk" style="--c:${E.css};${tier ? '' : 'opacity:.72'}"><div class="ic">${skSvg(s.id)}</div>
+    <div class="t"><b>${esc(s.n)} <span class="el">${E.ch} ${E.n}</span></b><span class="muted">${esc(s.d)} Hồi ${s.cd}s · ${s.mp} linh lực.</span>
+    ${L ? `<span class="lk">Chiêu nối <b>${L.n}</b>: nút sáng ${LINK_WHEN[s.link.after]}. ${L.d}</span>` : ''}${st}</div>
+    ${bt ? `<div class="bt">${bt}</div>` : ''}</div>`;
+}
+function slotPick(i) {
+  const k = S.skills, own = SKILLS.filter(s => k.own[s.id]);
+  modal(`<h2>Ô chiêu ${i + 1}</h2><div class="list">${own.map(s => `<button class="li sk" data-id="${s.id}" style="--c:${ELEM[s.el].css};text-align:left;width:100%"><div class="ic">${skSvg(s.id)}</div><div class="t"><b>${esc(s.n)} <span class="el">${ELEM[s.el].n}</span></b><span class="muted">${k.slots[i] === s.id ? 'Đang ở ô này' : k.slots.includes(s.id) ? `Đang ở ô ${k.slots.indexOf(s.id) + 1} (sẽ đổi chỗ)` : 'Chưa mang'}</span></div></button>`).join('')}</div>
+    <div class="acts">${k.slots[i] ? '<button class="btn ghost" data-a="clr">Để trống</button>' : ''}<button class="btn" data-a="c">Đóng</button></div>`, true);
+  $('mb').onclick = e => {
+    const b = e.target.closest('[data-id],[data-a]'); if (!b) return;
+    if (b.dataset.id) { setSlot(i, b.dataset.id); saveLocal(); }
+    else if (b.dataset.a === 'clr') { setSlot(i, null); saveLocal(); }
+    closeModal();
+  };
+}
+function equipPick(id) {
+  const k = S.skills, e = k.slots.indexOf(null);
+  if (e >= 0) { setSlot(e, id); saveLocal(); return; }
+  const s = SKILL_BY[id];
+  modal(`<h2>Mang ${esc(s.n)}</h2><p class="muted">Chọn ô để thay.</p><div class="list">${k.slots.map((x, i) => `<button class="li sk" data-i="${i}" style="--c:${ELEM[SKILL_BY[x].el].css};text-align:left;width:100%"><div class="ic">${skSvg(x)}</div><div class="t"><b>Ô ${i + 1}: ${esc(SKILL_BY[x].n)}</b></div></button>`).join('')}</div><div class="acts"><button class="btn" data-a="c">Đóng</button></div>`, true);
+  $('mb').onclick = e => { const b = e.target.closest('[data-i],[data-a]'); if (!b) return; if (b.dataset.i) { setSlot(+b.dataset.i, id); saveLocal(); } closeModal(); };
+}
+
 function pBeast(pb) {
   const slots = teamSlots();
   const owned = Object.keys(S.beasts).length;
@@ -477,7 +607,7 @@ function makeBot(f) {
   const robes = [[0x2a2a34, 0x8a1f2a, 0x6a2a2a], [0xf2e9d8, 0x3a5a9a, 0x9fc0ff], [0x3a2a4a, 0xc98fe0, 0xe0c0ff], [0x1f3a2a, 0xe6c068, 0xfff0b0], [0xe8e8ee, 0xd9463b, 0xffb0a0]];
   const rb = pick(robes);
   const lvl = S.lv;
-  return { name: pick(DAO_NAMES), lv: lvl, st: o, cp: power(o), r: Math.max(800, Math.round(S.pvp.rating + (f - 1) * 400 + ri(-30, 30))), beasts, look: { robe: rb[0], robe2: rb[1], ribbon: rb[2], hair: pick([0x1b1820, 0xd8d8e0, 0x5a3a2a]) }, glow: pick([0xff6a5a, 0xb07cff, 0x6ff0c0, 0xffd76a]) };
+  return { name: pick(DAO_NAMES), lv: lvl, st: o, cp: power(o), r: Math.max(800, Math.round(S.pvp.rating + (f - 1) * 400 + ri(-30, 30))), beasts, look: { robe: rb[0], robe2: rb[1], ribbon: rb[2], hair: pick([0x1b1820, 0xd8d8e0, 0x5a3a2a]) }, glow: pick([0xff6a5a, 0xb07cff, 0x6ff0c0, 0xffd76a]), kit: defaultKit(lvl, true), wel: pick(['kiem', 'loi', 'bang', 'hoa', 'phong']) };
 }
 let bots = null;
 function pDuel(pb, t) {

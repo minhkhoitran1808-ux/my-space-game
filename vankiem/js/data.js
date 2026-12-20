@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — dữ liệu game (cảnh giới, vùng đất, yêu thú, trang bị, linh thú, thần binh)
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 // ---------- Cảnh giới tu luyện: mỗi cảnh giới 10 tầng (10 cấp) ----------
 export const REALMS = [
@@ -103,20 +103,20 @@ export const CRAR = [
 export const BEASTS = [
   { id: 'ngoctho', n: 'Ngọc Thỏ', r: 0, st: 'hp', ro: 'heal', arch: 'quad', look: { body: 0xf4f1ea, acc: 0xffb3c6, ear: 'long', size: 0.5, legs: 0.5 } },
   { id: 'tieuho', n: 'Tiểu Hồ', r: 0, st: 'atk', ro: 'melee', arch: 'quad', look: { body: 0xe8893a, acc: 0xfff2e0, ear: 'fox', tails: 1, size: 0.55 } },
-  { id: 'thanhtuoc', n: 'Thanh Tước', r: 0, st: 'crit', ro: 'ranged', arch: 'flyer', look: { body: 0x4fa3d9, acc: 0xe9f6ff, size: 0.45 } },
-  { id: 'thuylinh', n: 'Thủy Linh', r: 0, st: 'def', ro: 'ranged', arch: 'blob', look: { body: 0x5fc7e8, acc: 0xffffff, size: 0.55, glow: 0x9be8ff } },
-  { id: 'hoanha', n: 'Hỏa Nha', r: 0, st: 'atk', ro: 'ranged', arch: 'flyer', look: { body: 0x2b2326, acc: 0xff7a3a, size: 0.45 } },
+  { id: 'thanhtuoc', el: 'phong', n: 'Thanh Tước', r: 0, st: 'crit', ro: 'ranged', arch: 'flyer', look: { body: 0x4fa3d9, acc: 0xe9f6ff, size: 0.45 } },
+  { id: 'thuylinh', el: 'bang', n: 'Thủy Linh', r: 0, st: 'def', ro: 'ranged', arch: 'blob', look: { body: 0x5fc7e8, acc: 0xffffff, size: 0.55, glow: 0x9be8ff } },
+  { id: 'hoanha', el: 'hoa', n: 'Hỏa Nha', r: 0, st: 'atk', ro: 'ranged', arch: 'flyer', look: { body: 0x2b2326, acc: 0xff7a3a, size: 0.45 } },
   { id: 'bachlang', n: 'Bạch Lang', r: 1, st: 'atk', ro: 'melee', arch: 'quad', look: { body: 0xe9edf2, acc: 0x8fb4d6, ear: 'wolf', tails: 1, size: 0.75 } },
-  { id: 'thanhloan', n: 'Thanh Loan', r: 1, st: 'crit', ro: 'ranged', arch: 'flyer', look: { body: 0x3fc1b0, acc: 0xf5e27a, size: 0.6, tailLong: 1 } },
+  { id: 'thanhloan', el: 'phong', n: 'Thanh Loan', r: 1, st: 'crit', ro: 'ranged', arch: 'flyer', look: { body: 0x3fc1b0, acc: 0xf5e27a, size: 0.6, tailLong: 1 } },
   { id: 'kimthiem', n: 'Kim Thiềm', r: 1, st: 'gold', ro: 'ranged', arch: 'blob', look: { body: 0xe0b84a, acc: 0xc0392b, size: 0.6, toad: 1 } },
-  { id: 'tudieu', n: 'Tử Điện Điêu', r: 1, st: 'crit', ro: 'burst', arch: 'flyer', look: { body: 0x6a4fb3, acc: 0xe0d0ff, size: 0.65, glow: 0xc9a8ff } },
+  { id: 'tudieu', el: 'loi', n: 'Tử Điện Điêu', r: 1, st: 'crit', ro: 'burst', arch: 'flyer', look: { body: 0x6a4fb3, acc: 0xe0d0ff, size: 0.65, glow: 0xc9a8ff } },
   { id: 'mocinh', n: 'Mộc Linh Tinh', r: 1, st: 'hp', ro: 'heal', arch: 'biped', look: { body: 0x7a5a3a, acc: 0x7fd06a, size: 0.6, leafy: 1 } },
   { id: 'cuuvi', n: 'Cửu Vĩ Hồ', r: 2, st: 'mix', ro: 'burst', arch: 'quad', look: { body: 0xfaf3e6, acc: 0xff8fb0, ear: 'fox', tails: 9, size: 0.8, glow: 0xffb3d0 } },
-  { id: 'hoaphuong', n: 'Hỏa Phượng', r: 2, st: 'atk', ro: 'burst', arch: 'flyer', look: { body: 0xff5a2a, acc: 0xffd24a, size: 0.8, tailLong: 1, glow: 0xff8a3a } },
+  { id: 'hoaphuong', el: 'hoa', n: 'Hỏa Phượng', r: 2, st: 'atk', ro: 'burst', arch: 'flyer', look: { body: 0xff5a2a, acc: 0xffd24a, size: 0.8, tailLong: 1, glow: 0xff8a3a } },
   { id: 'bachho', n: 'Bạch Hổ', r: 2, st: 'atk', ro: 'melee', arch: 'quad', look: { body: 0xf3f3f0, acc: 0x30343a, ear: 'cat', tails: 1, size: 0.95, stripes: 1 } },
-  { id: 'banggiao', n: 'Băng Giao', r: 2, st: 'def', ro: 'slow', arch: 'serpent', look: { body: 0x9fd8ff, acc: 0xffffff, size: 0.7, horns: 1, glow: 0xc8f0ff } },
-  { id: 'thanhlong', n: 'Thanh Long', r: 3, st: 'mix', ro: 'burst', arch: 'serpent', look: { body: 0x2fa37a, acc: 0xf2d16b, size: 0.95, horns: 1, whisker: 1, glow: 0x7affd0 } },
-  { id: 'kylan', n: 'Kỳ Lân', r: 3, st: 'all', ro: 'burst', arch: 'quad', look: { body: 0xe8c25a, acc: 0x3fb7a0, ear: 'horse', horn: 1, tails: 1, size: 1.0, glow: 0xffe08a, flame: 1 } },
+  { id: 'banggiao', el: 'bang', n: 'Băng Giao', r: 2, st: 'def', ro: 'slow', arch: 'serpent', look: { body: 0x9fd8ff, acc: 0xffffff, size: 0.7, horns: 1, glow: 0xc8f0ff } },
+  { id: 'thanhlong', el: 'loi', n: 'Thanh Long', r: 3, st: 'mix', ro: 'burst', arch: 'serpent', look: { body: 0x2fa37a, acc: 0xf2d16b, size: 0.95, horns: 1, whisker: 1, glow: 0x7affd0 } },
+  { id: 'kylan', el: 'hoa', n: 'Kỳ Lân', r: 3, st: 'all', ro: 'burst', arch: 'quad', look: { body: 0xe8c25a, acc: 0x3fb7a0, ear: 'horse', horn: 1, tails: 1, size: 1.0, glow: 0xffe08a, flame: 1 } },
 ];
 export const BEAST_BY = Object.fromEntries(BEASTS.map(b => [b.id, b]));
 export const ROLE_NAMES = { melee: 'Cận chiến', ranged: 'Đánh xa', heal: 'Trị thương', burst: 'Bộc phá diện rộng', slow: 'Băng hàn làm chậm' };
@@ -179,12 +179,72 @@ export const ZONES = [
     d: 'Những hòn đảo trôi trên mây, nơi lôi long canh giữ cửa trời.' },
 ];
 
-// ---------- Kỹ năng ----------
+// ---------- Kỹ năng: ngũ hành, phản ứng tổ hợp, chiêu nối ----------
+// Mỗi chiêu mang một hệ. Trúng đích để lại dấu hệ; chiêu hệ khác đánh vào dấu sẽ kích nổ phản ứng.
+export const ELEM = {
+  kiem: { n: 'Kiếm', ch: '剑', c: 0x9fe8ff, css: '#9fe8ff', mark: 'Kiếm ấn', md: 'Cộng dồn tối đa 3 tầng, đủ 3 tầng thì chiêu hệ khác kích nổ Vạn Kiếm Phá.' },
+  loi: { n: 'Lôi', ch: '雷', c: 0xc69bff, css: '#c69bff', mark: 'Điện tích', md: 'Quái ra đòn chậm một nửa.' },
+  bang: { n: 'Băng', ch: '冰', c: 0x8fe0ff, css: '#8fe0ff', mark: 'Băng hàn', md: 'Làm chậm 40%. Đủ 3 tầng thì đóng băng 1,5 giây.' },
+  hoa: { n: 'Hỏa', ch: '火', c: 0xff8a3a, css: '#ff9a4a', mark: 'Thiêu đốt', md: 'Mất máu liên tục trong 4 giây.' },
+  phong: { n: 'Phong', ch: '风', c: 0x9affc8, css: '#9affc8', mark: 'Hất tung', md: 'Bị hất lên không 0,8 giây, không thể ra đòn.' },
+};
+// kind: proj (phóng xa) | aoe (quanh thân/mục tiêu) | dash (lướt) | buff
+// lv: tự lĩnh ngộ khi đạt cấp. book: phải gom đủ 10 tàn trang bí kíp.
+// link: { after: 'combo3' | 'dodge' | 'react', to: id chiêu nối } — điều kiện xảy ra thì nút sáng 2,5 giây
 export const SKILLS = [
-  { k: 's1', n: 'Kiếm Khí Trảm', lv: 1, cd: 5, mp: 20, mul: 2.2, d: 'Phóng một vầng kiếm khí hình trăng khuyết bay xa, xuyên qua mọi kẻ địch (220% Công).' },
-  { k: 's2', n: 'Vạn Kiếm Quy Tông', lv: 5, cd: 12, mp: 35, mul: 0.9, d: 'Gọi 10 thanh phi kiếm từ trời giáng xuống vùng quanh mục tiêu (mỗi kiếm 90% Công).' },
-  { k: 's3', n: 'Kim Quang Hộ Thể', lv: 12, cd: 18, mp: 30, mul: 1.5, d: 'Kim quang bao phủ thân: giảm 50% sát thương nhận trong 5 giây, hồi 20% sinh lực, đánh bật kẻ địch xung quanh (150% Công).' },
+  { id: 'kiemkhi', n: 'Kiếm Khí Trảm', el: 'kiem', kind: 'proj', lv: 1, cd: 5, mp: 20, mul: 2.2, rng: 11, link: { after: 'combo3', to: 'tamlien' },
+    d: 'Phóng vầng kiếm khí trăng khuyết bay xa, xuyên qua mọi kẻ địch (220% Công).' },
+  { id: 'tuloi', n: 'Tử Lôi Chưởng', el: 'loi', kind: 'proj', lv: 3, cd: 6, mp: 22, mul: 1.8, rng: 10, link: { after: 'react', to: 'loidinh' },
+    d: 'Đẩy ra một quả lôi cầu, nổ khi chạm địch rồi phóng điện sang 2 kẻ gần nhất (180% Công).' },
+  { id: 'vankiem', n: 'Vạn Kiếm Quy Tông', el: 'kiem', kind: 'aoe', lv: 5, cd: 12, mp: 35, mul: 0.9, rng: 12, aoe: 1,
+    d: 'Gọi 10 thanh phi kiếm giáng xuống vùng quanh mục tiêu (mỗi kiếm 90% Công, mỗi kiếm cộng 1 Kiếm ấn).' },
+  { id: 'hanbang', n: 'Hàn Băng Liên', el: 'bang', kind: 'aoe', lv: 8, cd: 8, mp: 25, mul: 1.4, rng: 4.5, aoe: 1, link: { after: 'dodge', to: 'bangphong' },
+    d: 'Băng liên nở quanh thân, gai băng đâm lên trúng mọi kẻ địch trong 4,5 trượng (140% Công, 2 tầng Băng hàn).' },
+  { id: 'toanphong', n: 'Toàn Phong Trảm', el: 'phong', kind: 'aoe', lv: 15, cd: 9, mp: 28, mul: 0.55, rng: 3.5, aoe: 1, link: { after: 'combo3', to: 'phongthang' },
+    d: 'Xoay kiếm thành lốc xoáy trong 1,2 giây, chém 6 lần quanh thân (mỗi lần 55% Công), hất tung kẻ địch.' },
+  { id: 'lietdiem', n: 'Liệt Diễm Phù', el: 'hoa', kind: 'proj', book: 1, cd: 7, mp: 25, mul: 1.6, rng: 12, aoe: 1,
+    d: 'Ném hỏa phù nổ tung tại mục tiêu, thiêu đốt mọi kẻ địch trong 3 trượng (160% Công).' },
+  { id: 'loidon', n: 'Lôi Độn', el: 'loi', kind: 'dash', book: 1, cd: 8, mp: 20, mul: 1.5, rng: 9,
+    d: 'Hóa thành tia sét lướt 9 trượng về phía trước, miễn thương khi lướt, chém mọi kẻ địch trên đường (150% Công).' },
+  { id: 'suongtoa', n: 'Sương Tỏa Trận', el: 'bang', kind: 'aoe', book: 1, cd: 14, mp: 35, mul: 0.4, rng: 12, aoe: 1,
+    d: 'Bày hàn trận bán kính 4 trượng tại mục tiêu trong 3 giây, mỗi 0,5 giây gây 40% Công và 1 tầng Băng hàn.' },
 ];
+export const SKILL_BY = Object.fromEntries(SKILLS.map(s => [s.id, s]));
+// chiêu nối: không tốn hồi chiêu, không tốn linh lực
+export const LINKS = {
+  tamlien: { n: 'Tam Liên Kiếm Khí', el: 'kiem', mul: 1.7, d: 'Ba vầng kiếm khí tỏa hình quạt (mỗi vầng 170% Công).' },
+  loidinh: { n: 'Lôi Đình Vạn Quân', el: 'loi', mul: 1.5, d: 'Sét giáng xuống tối đa 6 kẻ địch trong 10 trượng (mỗi tia 150% Công).' },
+  bangphong: { n: 'Băng Phong Ấn', el: 'bang', mul: 1.8, d: 'Hàn khí bùng nổ 6 trượng, đóng băng tức thì mọi kẻ địch (180% Công).' },
+  phongthang: { n: 'Phong Thăng Thiên', el: 'phong', mul: 2.4, d: 'Cuồng phong cuốn kẻ địch quanh 4,5 trượng lên trời 1,4 giây (240% Công).' },
+};
+export const LINK_WHEN = { combo3: 'sau nhát chém thứ 3', dodge: 'ngay sau khi lướt né', react: 'khi vừa kích nổ một phản ứng' };
+// chiêu hộ thân (ô riêng)
+export const GUARDS = [
+  { id: 'kimquang', n: 'Kim Quang Hộ Thể', lv: 12, cd: 18, mp: 30, mul: 1.5,
+    d: 'Kim quang bao phủ thân: giảm 50% sát thương nhận trong 5 giây, hồi 20% sinh lực, đánh bật kẻ địch xung quanh (150% Công).' },
+];
+// tuyệt kỹ: cần đầy 100 Khí tổ hợp, theo hệ chiếm đa số trong bộ chiêu
+export const ULTS = {
+  kiem: { n: 'Vạn Kiếm Triều Tông', el: 'kiem', mul: 1.1, d: '30 thanh phi kiếm trút xuống 7 trượng quanh thân trong 1,6 giây (mỗi kiếm 110% Công).' },
+  loi: { n: 'Cửu Thiên Lôi Phạt', el: 'loi', mul: 1.6, d: 'Ba đợt thiên lôi, mỗi đợt giáng xuống tối đa 6 kẻ địch trong 14 trượng (mỗi tia 160% Công).' },
+};
+export const QI_MAX = 100;
+// phản ứng: thứ tự kiểm tra từ trên xuống
+export const REACTIONS = {
+  vankiempha: { n: 'Vạn Kiếm Phá', a: 'kiem', b: '*', c: '#bfefff', d: 'Kiếm ấn đủ 3 tầng + chiêu hệ khác: các kiếm ấn nổ tung, mỗi tầng 160% Công.' },
+  vobang: { n: 'Vỡ Băng', a: 'bang', b: 'loi', c: '#b8f0ff', d: 'Băng + Lôi: 360% Công, chắc chắn bạo kích nếu địch đang bị đóng băng.' },
+  bochoi: { n: 'Bốc Hơi', a: 'bang', b: 'hoa', c: '#ffffff', d: 'Băng + Hỏa: 320% Công và xóa mọi dấu trên địch.' },
+  quatai: { n: 'Quá Tải', a: 'loi', b: 'hoa', c: '#ffb07a', d: 'Lôi + Hỏa: nổ lan 4 trượng, 240% Công, đẩy lùi.' },
+  hoaloc: { n: 'Hỏa Lốc', a: 'hoa', b: 'phong', c: '#ffa040', d: 'Hỏa + Phong: lốc lửa tại chỗ 3 giây, hút và thiêu kẻ địch xung quanh (55% Công mỗi 0,3 giây).' },
+  loibao: { n: 'Lôi Bạo Không Trung', a: 'loi', b: 'phong', c: '#d8b8ff', d: 'Lôi + Phong: 3 tia sét giáng xuống địch (mỗi tia 130% Công, gần gấp đôi nếu địch đang bị hất tung).' },
+};
+// tàn trang bí kíp rơi theo vùng
+export const BOOK_DROPS = [['loidon', 'tuloi', 'kiemkhi'], ['lietdiem', 'toanphong', 'tuloi'], ['suongtoa', 'hanbang', 'vankiem'], ['lietdiem', 'loidon', 'toanphong'], ['suongtoa', 'loidon', 'lietdiem'], ['lietdiem', 'suongtoa', 'loidon', 'toanphong']];
+export const PAGES_LEARN = 10;
+export const tierCost = t => 5 * t; // số trang để lên bậc t+1
+export const TIER_MAX = 5;
+// hệ của đòn chém thứ 3 theo thần binh
+export const WPN_EL = { tudien: 'loi', cuutieu: 'loi', hansuong: 'bang', huyetam: 'hoa', thanhphong: 'phong', luuvan: 'phong' };
 
 // ---------- Thành tựu & nhiệm vụ ngày ----------
 export const ACH = [

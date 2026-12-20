@@ -1,9 +1,10 @@
 // Vân Kiếm Lục — lõi trò chơi: camera góc nhìn thứ ba, điều khiển, chiến đấu, AI, hiệu ứng
 import * as THREE from 'three';
-import { ZONES, MOBS, SKILLS, BEAST_BY, CRAR, GRADES, PILLS, LEVEL_CAP } from './data.js';
+import { ZONES, MOBS, SKILL_BY, BEAST_BY, CRAR, GRADES, PILLS, LEVEL_CAP, WPN_EL, BOOK_DROPS } from './data.js';
 import {
-  S, emit, on, rnd, ri, pick, calcStats, gainExp, rollDrop, addItem, track, itemName, beastMult, saveLocal,
+  S, emit, on, rnd, ri, pick, calcStats, gainExp, rollDrop, addItem, track, itemName, beastMult, saveLocal, addPages,
 } from './state.js';
+import * as SK from './skills.js';
 import { buildHero, buildCreature } from './models.js';
 import { World, heightAt, BOUND } from './world.js';
 import { Post, U as LOOK } from './look.js';
@@ -168,10 +169,13 @@ export class Game {
       if (k === '1' || k === 'u') this.useSkill(0);
       if (k === '2' || k === 'i') this.useSkill(1);
       if (k === '3' || k === 'o') this.useSkill(2);
-      if (k === 'h' || k === 'r') this.potion();
+      if (k === '4' || k === 'l') this.useSkill(3);
+      if (k === 'q') this.useSkill('guard');
+      if (k === 'r') this.useSkill('ult');
+      if (k === 'h') this.potion();
       if (k === 't') this.toggleAuto();
-      if (k === 'q') this.cam.yaw += 0.35;
-      if (k === 'e') this.cam.yaw -= 0.35;
+      if (k === 'z') this.cam.yaw += 0.35;
+      if (k === 'x') this.cam.yaw -= 0.35;
       if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
     });
     addEventListener('keyup', e => { const k = e.key.toLowerCase(); K[k] = false; if (k === 'j') this.input.atk = false; });
@@ -223,7 +227,8 @@ export class Game {
     if (k === 'atk') { this.input.atk = down; if (down) this.queueAttack(); }
     else if (down) {
       if (k === 'dodge') this.dodge();
-      else if (k === 's1') this.useSkill(0); else if (k === 's2') this.useSkill(1); else if (k === 's3') this.useSkill(2);
+      else if (k[0] === 's' && k.length === 2 && k[1] >= '1' && k[1] <= '4') this.useSkill(+k[1] - 1);
+      else if (k === 'sg') this.useSkill('guard'); else if (k === 'su') this.useSkill('ult');
       else if (k === 'pot') this.potion();
     }
   }
@@ -249,15 +254,16 @@ export class Game {
     for (let i = 0; i < 60; i++) { const el = document.createElement('div'); el.className = 'dmg'; o.appendChild(el); this.dmgPool.push({ el, life: 0, p: new V3() }); }
     for (let i = 0; i < 28; i++) {
       const el = document.createElement('div'); el.className = 'hpb';
-      el.innerHTML = '<b></b><i></i><span></span>';
+      el.innerHTML = '<b></b><i></i><span></span><em class="mk"></em>';
       o.appendChild(el); this.barPool.push(el);
     }
     this.joyEl = document.createElement('div'); this.joyEl.className = 'joy'; this.joyEl.innerHTML = '<i></i>'; o.appendChild(this.joyEl);
   }
-  text(p, s, cls = '', up = 1) {
+  text(p, s, cls = '', up = 1, color = '') {
     const d = this.dmgPool.find(x => x.life <= 0) || this.dmgPool[0];
     d.life = 1; d.p.copy(p); d.p.y += up; d.p.x += rnd(-0.3, 0.3);
-    d.el.textContent = s; d.el.className = 'dmg ' + cls; d.el.style.display = 'block';
+    d.el.textContent = s; d.el.className = 'dmg ' + cls; d.el.style.display = 'block'; d.el.style.color = color;
+    d.slow = cls === 'react' || cls === 'ult' || cls === 'link';
   }
   project(p) {
     _v2.copy(p).project(this.camera);
@@ -267,7 +273,7 @@ export class Game {
   updateOverlay(dt) {
     for (const d of this.dmgPool) {
       if (d.life <= 0) continue;
-      d.life -= dt * 1.1; d.p.y += dt * 1.4;
+      d.life -= dt * (d.slow ? 0.75 : 1.1); d.p.y += dt * (d.slow ? 0.8 : 1.4);
       const s = this.project(d.p);
       if (!s || d.life <= 0) { d.el.style.display = 'none'; d.life = 0; continue; }
       d.el.style.transform = `translate(${s[0]}px,${s[1]}px) translate(-50%,-50%) scale(${0.8 + Math.min(1, (1 - d.life) * 6) * 0.3})`;
@@ -275,7 +281,7 @@ export class Game {
     }
     let bi = 0;
     const cp = this.camera.position;
-    const list = this.units.filter(u => !u.isPlayer && !u.dead && (u.hp < u.mhp || u.elite || u.boss || u.kind === 'hero') && u.root.position.distanceTo(cp) < 40);
+    const list = this.units.filter(u => !u.isPlayer && !u.dead && (u.hp < u.mhp || u.elite || u.boss || u.kind === 'hero' || u.marks) && u.root.position.distanceTo(cp) < 40);
     for (const u of list) {
       if (bi >= this.barPool.length) break;
       _v2.copy(u.root.position); _v2.y += u.h + 0.35;
@@ -288,6 +294,8 @@ export class Game {
       el.children[1].style.width = (u.ghp / u.mhp * 100) + '%';
       const nm = u.kind === 'hero' ? u.name : (u.elite ? 'Tinh anh · ' : '') + u.name + ' · ' + u.lv;
       if (el.children[2].textContent !== nm) el.children[2].textContent = nm;
+      const mk = SK.markHtml(u);
+      if (el._mk !== mk) { el._mk = mk; el.children[3].innerHTML = mk; }
     }
     for (; bi < this.barPool.length; bi++) this.barPool[bi].style.display = 'none';
   }
@@ -303,7 +311,7 @@ export class Game {
     const u = {
       kind: 'hero', model: m, root: m.root, h: m.height, r: m.radius, pos: new V3(o.x || 0, 0, o.z || 0), yaw: o.yaw || 0,
       kb: new V3(), team: o.team, st: o.st, lv: o.lv, name: o.name || '', isPlayer: !!o.isPlayer, ai: !!o.ai, remote: !!o.remote,
-      hp: 0, mhp: 0, ghp: 0, mp: 100, mmp: 100, cds: [0, 0, 0], combo: 0, comboT: 0, atkT: -1, atkDur: 0.42, hitDone: false, queued: 0,
+      hp: 0, mhp: 0, ghp: 0, mp: 100, mmp: 100, cds: {}, links: {}, qi: 0, kit: o.kit || null, wel: o.wel || 'kiem', combo: 0, comboT: 0, atkT: -1, atkDur: 0.42, hitDone: false, queued: 0,
       dodgeT: 0, dodgeCd: 0, dodgeDir: new V3(), shieldT: 0, potCd: 0, invul: 0, flash: 0, dead: false, deadT: 0,
       castT: 0, slowT: 0, state: { mode: 'idle', p: 0, t: 0, spd: 0, combo: 1 }, spd: 0, pets: [], hpMul: o.hpMul || 1, wanderT: 0,
       aiT: 0, aiDodgeT: 0,
@@ -435,7 +443,7 @@ export class Game {
     this.player = this.addHero({ isPlayer: true, team: 0, st, lv: S.lv, name: S.name, x: 0, z: -7, yaw: 0, look: this.heroLook(S), beasts: S.team.map(id => [id, S.beasts[id].s]), hpMul: DUEL_HP, glow: this.weaponGlow() });
     this.trail.mat.uniforms.col.value.set(this.weaponGlow());
     const e = o.opp;
-    this.enemyHero = this.addHero({ team: 1, st: e.st, lv: e.lv, name: e.name, x: 0, z: 7, yaw: Math.PI, look: e.look, beasts: e.beasts || [], hpMul: DUEL_HP, ai: !o.online, remote: !!o.online, glow: e.glow });
+    this.enemyHero = this.addHero({ team: 1, st: e.st, lv: e.lv, name: e.name, x: 0, z: 7, yaw: Math.PI, look: e.look, beasts: e.beasts || [], hpMul: DUEL_HP, ai: !o.online, remote: !!o.online, glow: e.glow, kit: e.kit ? { ...e.kit, tier: () => 1 } : null, wel: e.wel });
     if (o.online) { this.enemyHero.netPos = this.enemyHero.pos.clone(); this.enemyHero.netYaw = Math.PI; }
     this.cam.yaw = 0; this.cam.init = false;
     emit('duelStart', this.duel);
@@ -478,7 +486,8 @@ export class Game {
     const mv = u.isPlayer ? this.moveInput() : null;
     u.dodgeDir.copy(mv || u.aiDodgeDir || dirOf(u.yaw)).normalize();
     u.yaw = Math.atan2(u.dodgeDir.x, u.dodgeDir.z);
-    u.dodgeT = 0.3; u.dodgeCd = 0.85; u.invul = 0.34; u.atkT = -1;
+    u.dodgeT = 0.3; u.dodgeCd = 0.85; u.invul = 0.34; u.atkT = -1; u.dashSpd = 0;
+    SK.onEvent(u, 'dodge');
     this.parts.emit(u.pos.x, u.pos.y + 0.8, u.pos.z, { n: 14, col: 0xdff6ff, spd: 2, life: 0.5, size: 0.3, grav: 0 });
     if (u.isPlayer) this.netFx('dodge');
   }
@@ -490,44 +499,13 @@ export class Game {
     this.parts.emit(u.pos.x, u.pos.y + 1, u.pos.z, { n: 30, col: 0x7aff9a, col2: 0xffffff, spd: 2, up: 3, life: 0.9, size: 0.3, grav: -1 });
   }
   heal(u, n) { if (u.dead) return; u.hp = Math.min(u.mhp, u.hp + n); this.text(u.root.position, '+' + Math.round(n), 'heal', u.h); }
-  useSkill(i, u = this.player) {
-    const sk = SKILLS[i];
-    if (!this.canAct(u)) return;
-    if ((u.isPlayer || u.remote === false) && u.lv < sk.lv) { if (u.isPlayer) emit('toast', `Cần cấp ${sk.lv} để lĩnh ngộ ${sk.n}`); return; }
-    if (u.cds[i] > 0) return;
-    if (u.mp < sk.mp) { if (u.isPlayer) emit('toast', 'Không đủ linh lực'); return; }
-    u.mp -= sk.mp; u.cds[i] = sk.cd * (1 - (u.st.cdr || 0) / 100);
-    u.atkT = -1;
-    if (u.isPlayer) track('skills');
-    const t = this.softTarget(u, 14);
-    if (t) u.yaw = Math.atan2(t.pos.x - u.pos.x, t.pos.z - u.pos.z);
-    const mul = sk.mul * (1 + (u.st.skill || 0) / 100);
-    if (i === 0) {
-      u.castT = 0.32; u.state.mode = 'atk'; u.combo = 2; u.atkT = 0; u.atkDur = 0.32; u.hitDone = true;
-      this.wave(u, mul, 1);
-    } else if (i === 1) {
-      u.castT = 0.6;
-      const c = t ? t.pos.clone() : u.pos.clone().add(dirOf(u.yaw).clone().multiplyScalar(6));
-      this.swordRain(u, c, mul);
-    } else {
-      u.castT = 0.45;
-      u.shieldT = 5;
-      this.heal(u, u.mhp * 0.2);
-      this.goldShield(u);
-      this.ring(u.pos, 0xffd76a, 4.5, 0.5);
-      for (const o of this.foes(u)) {
-        const d = d2(o.pos, u.pos);
-        if (d < 4 + o.r) { _v2.set(o.pos.x - u.pos.x, 0, o.pos.z - u.pos.z).normalize().multiplyScalar(9); this.damage(u, o, mul, { kb: _v2 }); }
-      }
-      this.shake = Math.max(this.shake, 0.3);
-    }
-    if (u.isPlayer) this.netFx('s' + (i + 1), i === 1 && t ? { x: t.pos.x, z: t.pos.z } : {});
-  }
+  // i: 0..3 (ô chiêu) | 'guard' | 'ult'
+  useSkill(i, u = this.player) { return SK.castSlot(this, u, i); }
 
   // ======================================================================
   // KỸ NĂNG & HIỆU ỨNG
   // ======================================================================
-  wave(u, mul, scale = 1, cosmetic = false) {
+  wave(u, mul, scale = 1, cosmetic = false, el = null) {
     const col = u.isPlayer ? this.weaponGlow() : (u.glowCol || 0xff8a8a);
     const mesh = new THREE.Mesh(crescentGeo(), crescentMat(col));
     const f = dirOf(u.yaw).clone();
@@ -535,22 +513,25 @@ export class Game {
     mesh.rotation.set(0, u.yaw, (Math.random() < 0.5 ? -1 : 1) * rnd(0.45, 0.8)); mesh.scale.setScalar(scale * 1.15);
     this.scene.add(mesh);
     this.parts.emit(mesh.position.x, mesh.position.y, mesh.position.z, { n: 16, col, col2: 0xffffff, spd: 5, life: 0.35, size: 0.28, flat: true });
-    this.projs.push({ kind: 'wave', src: u, team: u.team, mesh, vel: f.multiplyScalar(24), life: 0.85, r: 1.6 * scale, mul, hit: new Set(), pierce: true, cosmetic });
+    this.projs.push({ kind: 'wave', src: u, team: u.team, mesh, vel: f.multiplyScalar(24), life: 0.85, r: 1.6 * scale, mul, hit: new Set(), pierce: true, cosmetic, el });
   }
-  swordRain(u, c, mul, cosmetic = false) {
-    const col = u.isPlayer ? this.weaponGlow() : 0xff8a8a;
+  swordRain(u, c, mul, cosmetic = false, o = {}) {
+    const col = u.isPlayer ? this.weaponGlow() : (u.glowCol || 0xff8a8a);
+    const R = o.r || 3.4, N = o.n || 10;
     // trận pháp phù văn dưới chân mục tiêu
-    const sg = sigilMesh(col, 3.8); sg.position.set(c.x, this.ground(c.x, c.z) + 0.07, c.z); this.scene.add(sg);
-    this.fx.push({ kind: 'sigil', mesh: sg, t: 0, dur: 1.5, spin: 1.2 });
-    for (let i = 0; i < 10; i++) {
-      const a = rnd(0, 6.28), r = Math.sqrt(Math.random()) * 3.4;
+    if (o.sigil !== false) {
+      const sg = sigilMesh(col, R + 0.4); sg.position.set(c.x, this.ground(c.x, c.z) + 0.07, c.z); this.scene.add(sg);
+      this.fx.push({ kind: 'sigil', mesh: sg, t: 0, dur: 1.5, spin: 1.2 });
+    }
+    for (let i = 0; i < N; i++) {
+      const a = rnd(0, 6.28), r = Math.sqrt(Math.random()) * R;
       const x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r, gy = this.ground(x, z);
       const mesh = flyingSword(col);
       mesh.rotation.set(Math.PI + rnd(-0.12, 0.12), rnd(0, 6.28), rnd(-0.12, 0.12)); mesh.position.set(x, gy + 14, z); mesh.visible = false;
       this.scene.add(mesh);
-      this.fx.push({ kind: 'sword', mesh, col, t: -i * 0.07 - 0.25, x, z, gy, src: u, mul, cosmetic });
+      this.fx.push({ kind: 'sword', mesh, col, t: -i * 0.07 - 0.25, x, z, gy, src: u, mul, cosmetic, el: o.el });
     }
-    this.ring(c, col, 3.6, 0.9, 0.25);
+    this.ring(c, col, R + 0.2, 0.9, 0.25);
   }
   // vết chém lóe trên mục tiêu: lưỡi trăng mảnh quay về phía camera, xoay ngẫu nhiên
   slashMark(tgt, crit) {
@@ -616,7 +597,7 @@ export class Game {
     const mesh = new THREE.Mesh(fxg('porb', () => new THREE.SphereGeometry(0.18, 8, 6)), addMat(col, 0.95));
     mesh.position.copy(pt.root.position); mesh.position.y += pt.model.flyer ? 1.3 : 0.8;
     this.scene.add(mesh);
-    this.projs.push({ kind: 'porb', src: pt, team: pt.owner.team, mesh, vel: new V3(), home: target, life: 1.6, r: 0.6, mul: o.mul ?? 1, hit: new Set(), slow: o.slow, col });
+    this.projs.push({ kind: 'porb', src: pt, team: pt.owner.team, mesh, vel: new V3(), home: target, life: 1.6, r: 0.6, mul: o.mul ?? 1, hit: new Set(), slow: o.slow, col, el: pt.b.el });
   }
 
   // ======================================================================
@@ -631,7 +612,7 @@ export class Game {
     if (!tgt || tgt.dead || (tgt.invul > 0 && !o.force)) return 0;
     const s = this.statsOf(src);
     let raw = s.atk * mul;
-    const crit = Math.random() < s.crit / 100;
+    const crit = o.crit || (!o.dot && Math.random() < s.crit / 100);
     if (crit) raw *= s.cdmg / 100;
     raw *= rnd(0.92, 1.08);
     // đối thủ trực tuyến: gửi sát thương thô, bên kia tự tính phòng ngự
@@ -643,9 +624,10 @@ export class Game {
       if (o.kb) tgt.kb.add(o.kb);
       return est;
     }
-    const d = this.applyDamage(tgt, raw, s.lv, crit, o.kb);
-    if (s.ls && src.kind === 'hero' && d > 0) src.hp = Math.min(src.mhp, src.hp + d * s.ls / 100);
+    const d = this.applyDamage(tgt, raw, s.lv, crit, o.kb, o.dot);
+    if (s.ls && src.kind === 'hero' && d > 0 && !o.dot) src.hp = Math.min(src.mhp, src.hp + d * s.ls / 100);
     if (tgt.dead) this.onKill(tgt, src);
+    else if (o.el) SK.hitElem(this, src, tgt, o.el, o);
     if (src.isPlayer || (src.kind === 'pet' && src.owner.isPlayer)) { if (crit) this.shake = Math.max(this.shake, 0.12); }
     return d;
   }
@@ -656,16 +638,16 @@ export class Game {
     if (tgt.shieldT > 0) d *= 0.5;
     return d;
   }
-  applyDamage(tgt, raw, lv, crit, kb) {
+  applyDamage(tgt, raw, lv, crit, kb, dot = false) {
     let d = this.mitigate(raw, lv, tgt);
     if (tgt.boss && tgt.invul > 0) d = 0;
     tgt.hp -= d; tgt.flash = 1;
     if (kb) tgt.kb.add(kb.clone().multiplyScalar(tgt.boss ? 0.15 : tgt.elite ? 0.5 : 1));
-    const cls = tgt.isPlayer ? 'hurt' : crit ? 'crit' : 'hit';
+    const cls = tgt.isPlayer ? 'hurt' : dot ? 'dot' : crit ? 'crit' : 'hit';
     this.text(tgt.root.position, Math.round(d) + (crit ? '!' : ''), cls, tgt.h);
     const c = tgt.isPlayer ? 0xff5a5a : 0xffe0a0;
-    this.parts.emit(tgt.pos.x, tgt.pos.y + tgt.h * 0.55, tgt.pos.z, { n: crit ? 14 : 7, col: c, col2: 0xffffff, spd: crit ? 7 : 4, life: 0.4, size: 0.22 });
-    if (!tgt.isPlayer && d > 0) this.slashMark(tgt, crit);
+    if (!dot) this.parts.emit(tgt.pos.x, tgt.pos.y + tgt.h * 0.55, tgt.pos.z, { n: crit ? 14 : 7, col: c, col2: 0xffffff, spd: crit ? 7 : 4, life: 0.4, size: 0.22 });
+    if (!tgt.isPlayer && d > 0 && !dot) this.slashMark(tgt, crit);
     if (tgt.isPlayer) { this.shake = Math.max(this.shake, 0.18); emit('hurt'); if (tgt.state.mode !== 'atk' && tgt.castT <= 0) tgt.hurtT = 0.18; }
     if (tgt.hp <= 0) { tgt.hp = 0; tgt.dead = true; tgt.deadT = 0; }
     return d;
@@ -705,6 +687,7 @@ export class Game {
     this.text(u.root.position, `+${Math.round(exp)} tu vi`, 'exp', u.h + 0.6);
     const loot = [];
     const give = (it, kind) => { const r = addItem(it); loot.push({ it, salv: r.salvaged }); this.lootFx(u.pos, GRADES[it.g].c); };
+    const pages = n => { const id = pick(BOOK_DROPS[zi] || BOOK_DROPS[0]); addPages(id, n); loot.push({ txt: `Tàn trang ${SKILL_BY[id].n} ×${n}`, c: '#e6c068' }); this.lootFx(u.pos, 0xe6c068); };
     if (u.boss) {
       track('boss');
       const first = !S.bossKilled[zi];
@@ -712,6 +695,7 @@ export class Game {
       const ls = first ? 300 : 40; S.stones += ls; loot.push({ txt: `${ls} Linh thạch`, c: '#9fe8ff' });
       if (first || Math.random() < 0.6) { S.pills[zi]++; loot.push({ txt: PILLS[zi], c: '#ffd76a' }); }
       S.iron += 10 + zi * 5; loot.push({ txt: `${10 + zi * 5} Tinh thiết`, c: '#c9d4dc' });
+      pages(ri(3, 5)); pages(ri(2, 3));
       S.bossKilled[zi] = true;
       if (S.unlocked < Math.min(ZONES.length, zi + 2)) { S.unlocked = Math.min(ZONES.length, zi + 2); if (zi + 1 < ZONES.length) emit('banner', { t: ZONES[zi + 1].n, s: 'Vùng đất mới đã mở' }); }
       this.boss = null;
@@ -723,6 +707,7 @@ export class Game {
       if (Math.random() < (u.elite ? 0.5 : 0.06)) { const n = ri(1, 2) * (1 + Math.floor(zi / 2)) * (u.elite ? 3 : 1); S.iron += n; loot.push({ txt: `${n} Tinh thiết`, c: '#c9d4dc' }); }
       if (Math.random() < (u.elite ? 0.15 : 0.015)) { S.potions++; loot.push({ txt: 'Hồi Huyết Đan', c: '#ff8a8a' }); }
       if (u.elite && Math.random() < 0.04) { S.pills[zi]++; loot.push({ txt: PILLS[zi], c: '#ffd76a' }); }
+      if (Math.random() < (u.elite ? 0.35 : 0.012)) pages(u.elite ? ri(1, 2) : 1);
       if (!this.boss) this.zoneKills = Math.min(BOSS_KILLS, this.zoneKills + (u.elite ? 3 : 1));
     }
     if (loot.length) emit('loot', loot);
@@ -807,7 +792,8 @@ export class Game {
   netFx(k, d = {}) { if (this.duel?.online) this.net?.sendFx({ k, ...d }); }
   netFxRecv(m) {
     const e = this.enemyHero; if (!e || !e.remote) return;
-    if (m.k === 's1') this.wave(e, 0, 1, true);
+    if (m.k === 'sk') SK.castFx(this, e, m);
+    else if (m.k === 's1') this.wave(e, 0, 1, true);
     else if (m.k === 's2') this.swordRain(e, new V3(+m.x || e.pos.x, 0, +m.z || e.pos.z), 0, true);
     else if (m.k === 's3') { this.goldShield(e); this.ring(e.pos, 0xffd76a, 4.5, 0.5); }
     else if (m.k === 'dodge') this.parts.emit(e.pos.x, e.pos.y + 0.8, e.pos.z, { n: 14, col: 0xdff6ff, spd: 2, life: 0.5, size: 0.3, grav: 0 });
@@ -851,7 +837,7 @@ export class Game {
   updateHero(u, dt) {
     const st = u.state;
     st.t += dt;
-    for (let i = 0; i < 3; i++) u.cds[i] = Math.max(0, u.cds[i] - dt);
+    SK.tickHero(u, dt); u.slowT -= dt;
     u.dodgeCd -= dt; u.invul -= dt; u.shieldT -= dt; u.potCd -= dt; u.comboT -= dt; u.castT -= dt; u.queued -= dt;
     u.hurtT = (u.hurtT || 0) - dt;
     u.flash = Math.max(0, u.flash - dt * 6);
@@ -867,7 +853,9 @@ export class Game {
     if (u.remote) return this.updateRemote(u, dt);
     let move = null;
     const duelWait = this.duel && (this.duel.start > 0 || this.duel.over);
-    if (!duelWait) {
+    const held = !u.isPlayer && SK.tickStatus(this, u, dt);
+    if (held) u.atkT = -1;
+    if (!duelWait && !held) {
       if (u.isPlayer) {
         move = this.moveInput();
         if (this.auto && !move) move = this.heroAI(u, dt);
@@ -885,11 +873,12 @@ export class Game {
     let spd = 0;
     if (u.dodgeT > 0) {
       u.dodgeT -= dt;
-      u.pos.addScaledVector(u.dodgeDir, 22 * dt);
+      u.pos.addScaledVector(u.dodgeDir, (u.dashSpd || 22) * dt);
+      if (u.dodgeT <= 0) u.dashSpd = 0;
       spd = 10;
       if (Math.random() < 0.6) this.parts.emit(u.pos.x, u.pos.y + 0.9, u.pos.z, { n: 2, col: u.isPlayer ? this.weaponGlow() : 0xffb0b0, spd: 0.5, life: 0.35, size: 0.35, grav: 0, up: 0 });
-    } else if (move && u.castT <= 0) {
-      const sp = 6.2 * (u.atkT >= 0 ? 0.25 : 1) * (u.slowT > 0 ? 0.6 : 1);
+    } else if (move && u.castT <= 0 && !held) {
+      const sp = 6.2 * (u.atkT >= 0 ? 0.25 : 1) * (u.slowT > 0 ? 0.6 : 1) * (u.spinT > 0 ? 0.75 : 1);
       u.pos.addScaledVector(move, sp * dt);
       spd = sp;
       if (u.atkT < 0) { const ty = Math.atan2(move.x, move.z); u.yaw += angDiff(u.yaw, ty) * Math.min(1, dt * 14); }
@@ -905,8 +894,8 @@ export class Game {
     else if (u.hurtT > 0) st.mode = 'hit';
     else st.mode = u.spd > 0.5 ? 'run' : 'idle';
     st.spd = u.spd;
-    u.model.pose(st, dt);
-    u.root.position.copy(u.pos);
+    u.model.pose(st, u.frozenT > 0 ? 0 : dt);
+    u.root.position.copy(u.pos); u.root.position.y += u.airY || 0;
     u.root.rotation.y = u.yaw;
   }
   updateRemote(u, dt) {
@@ -941,6 +930,7 @@ export class Game {
     const cosLim = Math.cos(u.combo === 3 ? 1.05 : 1.2);
     const f = dirOf(u.yaw).clone();
     const mul = [1, 1.1, 1.65][u.combo - 1];
+    const el = u.combo === 3 ? (u.isPlayer ? (WPN_EL[S.eq.wpn?.dv] || 'kiem') : u.wel) : null;
     let n = 0;
     for (const o of this.foes(u)) {
       const d = d2(o.pos, u.pos);
@@ -948,12 +938,13 @@ export class Game {
       _v2.set(o.pos.x - u.pos.x, 0, o.pos.z - u.pos.z).normalize();
       if (f.dot(_v2) < cosLim && d > o.r + 0.7) continue;
       const kb = _v2.clone().multiplyScalar(u.combo === 3 ? 8 : 2.5);
-      this.damage(u, o, mul, { kb });
+      this.damage(u, o, mul, { kb, el });
       n++;
       if (u.st.fx.thunder && Math.random() < u.st.fx.thunder / 100) { this.lightning(o.pos); this.damage(u, o, 1.2); }
     }
     if (n) { u.mp = Math.min(u.mmp, u.mp + 3 * n); if (u.isPlayer) this.hitstop = 0.045; }
     if (u.combo === 3) {
+      if (n) SK.onEvent(u, 'combo3');
       if (u.isPlayer) this.shake = Math.max(this.shake, 0.22);
       const fp = u.pos.clone().addScaledVector(f, 1.6);
       this.parts.emit(fp.x, fp.y + 0.2, fp.z, { n: 18, col: 0xd8cdb8, spd: 4, life: 0.5, size: 0.3, flat: true });
@@ -987,9 +978,8 @@ export class Game {
     // kỹ năng
     if (u.aiT <= 0 && this.canAct(u)) {
       u.aiT = 0.3;
-      if (u.lv >= 12 && u.cds[2] <= 0 && u.mp >= 30 && (u.hp < u.mhp * 0.55 || near >= 3)) { this.useSkill(2, u); return null; }
-      if (u.lv >= 5 && u.cds[1] <= 0 && u.mp >= 35 && d < 12 && (near >= 2 || tgt.boss || tgt.elite || tgt.kind === 'hero')) { this.useSkill(1, u); return null; }
-      if (u.cds[0] <= 0 && u.mp >= 20 && d < 11 && d > 2) { u.yaw = Math.atan2(tgt.pos.x - u.pos.x, tgt.pos.z - u.pos.z); this.useSkill(0, u); return null; }
+      const act = SK.aiPick(this, u, tgt, d, near);
+      if (act !== null) { u.yaw = Math.atan2(tgt.pos.x - u.pos.x, tgt.pos.z - u.pos.z); if (this.useSkill(act, u)) return null; }
       // né đòn đối thủ
       if (tgt.kind === 'hero' && tgt.atkT >= 0 && d < 3.5 && u.dodgeCd <= 0 && Math.random() < 0.25) {
         u.aiDodgeDir = new V3(u.pos.x - tgt.pos.x, 0, u.pos.z - tgt.pos.z).normalize().applyAxisAngle(new V3(0, 1, 0), rnd(-1, 1));
@@ -1017,7 +1007,17 @@ export class Game {
       if (u.deadT > 1.1) this.removeUnit(u);
       return;
     }
-    u.slowT -= dt; u.cd -= dt; u.chargeCd -= dt; u.special -= dt;
+    u.slowT -= dt; u.cd -= dt * (u.marks?.loi ? 0.5 : 1); u.chargeCd -= dt; u.special -= dt;
+    if (SK.tickStatus(this, u, dt)) {
+      // bị đóng băng / hất tung: đứng yên, không ra đòn
+      u.atkT = -1; st.mode = 'idle';
+      if (u.kb.lengthSq() > 0.01) { u.pos.addScaledVector(u.kb, dt); u.kb.multiplyScalar(Math.pow(0.02, dt)); }
+      this.bound(u);
+      u.model.anim(st, this.t + u.lv, u.frozenT > 0 ? 0 : dt, 0);
+      u.root.position.copy(u.pos); u.root.position.y += u.airY;
+      u.root.rotation.y = u.yaw + (u.airT > 0 ? (1 - u.airT / u.air0) * 6.28 : 0);
+      return;
+    }
     const p = this.player;
     const tgt = p && !p.dead ? p : null;
     const dist = tgt ? d2(u.pos, tgt.pos) : 999;
@@ -1124,7 +1124,7 @@ export class Game {
       if (pt.cd <= 0 && dd < want + 1.2) {
         pt.cd = role === 'melee' ? 1.0 : 1.3;
         pt.state.mode = 'atk'; pt.atkT = 0;
-        if (role === 'melee') { if (!o.remote) this.damage(pt, tgt, 1, { kb: new V3(tgt.pos.x - pt.pos.x, 0, tgt.pos.z - pt.pos.z).normalize().multiplyScalar(1.5) }); }
+        if (role === 'melee') { if (!o.remote) this.damage(pt, tgt, 1, { kb: new V3(tgt.pos.x - pt.pos.x, 0, tgt.pos.z - pt.pos.z).normalize().multiplyScalar(1.5), el: pt.b.el }); }
         else if (!o.remote) this.petShot(pt, tgt, { slow: role === 'slow' });
       }
       if (role === 'burst' && pt.bcd <= 0 && !o.remote) {
@@ -1132,7 +1132,7 @@ export class Game {
         const c = tgt.pos.clone(), col = pt.b.look.glow || pt.b.look.acc;
         this.ring(c, col, 3.5, 0.5);
         this.parts.emit(c.x, c.y + 0.5, c.z, { n: 30, col, col2: 0xffffff, spd: 7, life: 0.6, size: 0.35 });
-        for (const f of this.foes(o)) if (d2(f.pos, c) < 3.5 + f.r) this.damage(pt, f, 2.5);
+        for (const f of this.foes(o)) if (d2(f.pos, c) < 3.5 + f.r) this.damage(pt, f, 2.5, { el: pt.b.el });
       }
     } else {
       // theo chủ
@@ -1197,9 +1197,9 @@ export class Game {
           const dy = Math.abs(p.mesh.position.y - (u.pos.y + u.h * 0.5));
           if (d2(p.mesh.position, u.pos) < p.r + u.r && dy < u.h * 0.7 + 0.8) {
             p.hit.add(u);
-            if (p.kind === 'wave') this.damage(p.src, u, p.mul, { kb: p.vel.clone().normalize().multiplyScalar(3) });
+            if (p.kind === 'wave') this.damage(p.src, u, p.mul, { kb: p.vel.clone().normalize().multiplyScalar(3), el: p.el });
             else if (u.invul > 0 && u.kind === 'hero') { this.text(u.root.position, 'Né', 'miss', u.h); done = true; }
-            else { this.damage(p.src, u, p.mul); if (p.slow) u.slowT = 2; }
+            else { this.damage(p.src, u, p.mul, { el: p.el }); if (p.slow) u.slowT = 2; }
             if (!p.pierce) { done = true; this.parts.emit(p.mesh.position.x, p.mesh.position.y, p.mesh.position.z, { n: 8, col: p.col, spd: 3, life: 0.3 }); break; }
           }
         }
@@ -1211,7 +1211,8 @@ export class Game {
     for (const f of this.fx.slice()) {
       f.t += dt;
       let done = false;
-      if (f.kind === 'ring') {
+      if (f.upd) done = f.upd(f, dt);
+      else if (f.kind === 'ring') {
         const k = f.t / f.dur; f.mesh.scale.setScalar(0.3 + k * f.r); f.mesh.material.opacity = 0.9 * (1 - k); done = k >= 1;
       } else if (f.kind === 'pillar') {
         const k = f.t / f.dur; f.mesh.material.opacity = 0.22 * Math.sin(k * Math.PI); f.mesh.scale.set(f.r * (1 - k * 0.5), 1, f.r * (1 - k * 0.5)); done = k >= 1;
@@ -1232,7 +1233,7 @@ export class Game {
             f.landed = true;
             this.parts.emit(f.x, f.gy + 0.2, f.z, { n: 14, col: f.col, col2: 0xffffff, spd: 5, life: 0.45, size: 0.3, flat: true });
             this.ring({ x: f.x, z: f.z }, f.col, 1.6, 0.35);
-            if (!f.cosmetic) for (const o of this.foes(f.src)) if (Math.hypot(o.pos.x - f.x, o.pos.z - f.z) < 1.9 + o.r) this.damage(f.src, o, f.mul);
+            if (!f.cosmetic) for (const o of this.foes(f.src)) if (Math.hypot(o.pos.x - f.x, o.pos.z - f.z) < 1.9 + o.r) this.damage(f.src, o, f.mul, { el: f.el });
             if (f.src.isPlayer) this.shake = Math.max(this.shake, 0.08);
           }
           if (f.landed) setOpacity(f.mesh, Math.max(0, 1 - (f.t - 0.22) * 2.6));
