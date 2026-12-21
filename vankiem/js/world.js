@@ -4,6 +4,8 @@ import { ZONES } from './data.js';
 import { gradMap } from './models.js';
 import { patch } from './look.js';
 import { decorate, PONDS, pondLevel } from './decor.js';
+import { buildVillage, villageDist, inVillage } from './village.js';
+export { inVillage };
 
 export const BOUND = 60; // bán kính vùng chơi
 
@@ -24,7 +26,7 @@ export function heightAt(x, z) {
   const r = Math.hypot(x, z);
   const n = fbm(x * 0.035 + zoneSeed, z * 0.035 - zoneSeed);
   let h = (n - 0.5) * 3.2;
-  h *= smooth(6, 18, r);                  // khu trung tâm bằng phẳng
+  h *= smooth(6, 18, r) * smooth(0, 10, villageDist(x, z)); // khu trung tâm & làng bằng phẳng
   h += smooth(54, 88, r) * (18 + n * 22); // vách núi bao quanh
   for (const pond of pools) {             // lòng hồ: san phẳng bờ rồi khoét lõm
     const d = Math.hypot(x - pond.x, z - pond.z);
@@ -61,7 +63,7 @@ export class World {
     this.group = null;
     this.arena = null;
     this.colliders = [];
-    this.anim = []; this.fades = [];
+    this.anim = []; this.fades = []; this.houses = [];
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x556655, 1.25);
     scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight(0xffffff, 2.3);
@@ -118,7 +120,7 @@ export class World {
       this.scene.remove(g);
       g.traverse(o => { if (o.isMesh || o.isInstancedMesh) { o.geometry.dispose(); (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); } });
     }
-    this.group = this.arena = null; this.colliders = []; this.anim = []; this.fades = []; this.pathB = null;
+    this.group = this.arena = null; this.colliders = []; this.anim = []; this.fades = []; this.houses = []; this.pathB = null;
   }
 
   palette(pal) {
@@ -140,7 +142,7 @@ export class World {
       const lr = mulberry(77 + zi);
       for (let t = 0; t < 80 && this.lava.length < 7; t++) {
         const a = lr() * Math.PI * 2, d = 17 + lr() * 34, x = Math.cos(a) * d, z = Math.sin(a) * d, r = 2.6 + lr() * 2.6;
-        if (this.lava.some(L => Math.hypot(L.x - x, L.z - z) < L.r + r + 9)) continue;
+        if (this.lava.some(L => Math.hypot(L.x - x, L.z - z) < L.r + r + 9) || villageDist(x, z) < r + 4) continue;
         this.lava.push({ x, z, r });
       }
       pools = this.lava;
@@ -218,6 +220,7 @@ export class World {
     }
 
     // --- cây cỏ ---
+    buildVillage(this, G, Z.flora, heightAt, tmat); // làng dựng trước để cây cỏ tránh nền nhà
     this.flora(G, zi, pal, rand);
     // --- đá ---
     const rockG = new THREE.DodecahedronGeometry(1, 0);
@@ -252,6 +255,15 @@ export class World {
     const B = new Map(); this.pathB = B;
     for (const p of pts) { const k = Math.floor(p[0] / 4) + ',' + Math.floor(p[1] / 4); (B.get(k) || B.set(k, []).get(k)).push(p); }
   }
+  // điểm có nằm trong nền nhà/công trình của làng không
+  inHouse(x, z, pad = 0) {
+    for (const h of this.houses) {
+      const c = Math.cos(h.yaw), s = Math.sin(h.yaw), dx = x - h.x, dz = z - h.z;
+      const lx = dx * c - dz * s, lz = dx * s + dz * c;
+      if (Math.abs(lx) < h.w / 2 + pad && Math.abs(lz) < h.d / 2 + pad) return true;
+    }
+    return Math.hypot(x, z + 4) < 4.6 + pad || (Math.abs(x) < 1.8 + pad && z > -13 && z < 21);
+  }
   inPool(x, z, pad = 0) { return pools.some(p => Math.hypot(x - p.x, z - p.z) < p.r + 1.5 + pad); }
   pathDist(x, z) {
     const B = this.pathB; if (!B) return 99;
@@ -268,7 +280,7 @@ export class World {
     for (let i = 0; i < n; i++) {
       let x, z, tries = 0;
       do { const a = rand() * Math.PI * 2, d = rmin + Math.sqrt(rand()) * (rmax - rmin); x = Math.cos(a) * d; z = Math.sin(a) * d; tries++; }
-      while (tries < 14 && ((Math.abs(x) < 7 && z > -2 && z < 14) || this.inPool(x, z, 1)));
+      while (tries < 14 && (inVillage(x, z, 2) || this.inPool(x, z, 1)));
       f(i, x, z, m4);
       im.setMatrixAt(i, m4);
     }
@@ -286,7 +298,7 @@ export class World {
       for (let i = 0; i < n; i++) {
         let x, z, tries = 0;
         do { const a = rand() * Math.PI * 2, d = 10 + Math.sqrt(rand()) * 50; x = Math.cos(a) * d; z = Math.sin(a) * d; tries++; }
-        while (tries < 14 && ((Math.abs(x) < 8 && z > -3 && z < 15) || this.inPool(x, z, 1.5)));
+        while (tries < 14 && (inVillage(x, z, 3) || this.inPool(x, z, 1.5)));
         const y = heightAt(x, z), s = 0.8 + rand() * 0.6;
         trunks.setMatrixAt(i, m4.compose(V(x, y, z), Q.setFromEuler(E.set((rand() - 0.5) * 0.1, rand() * 6, (rand() - 0.5) * 0.1)), V(s, s, s)));
         crowns.forEach((c, k) => cms[k].setMatrixAt(i, m4.compose(V(x + (c.dx || 0) * s, y + c.y * s, z), Q.setFromEuler(E.set(0, rand() * 6, 0)), V(c.s * s * (0.85 + rand() * 0.3), c.sy * s, c.s * s * (0.85 + rand() * 0.3)))));
@@ -360,7 +372,7 @@ export class World {
       }
     }
     // thảm cỏ, hoa, bụi cây, hồ, bướm, lá rơi
-    const clearOf = (x, z, pad = 0) => Math.hypot(x, z - 10) > 5.2 + pad && Math.hypot(x, z - 6) > 2.3 + pad && this.pathDist(x, z) > 1.15 + pad * 0.6;
+    const clearOf = (x, z, pad = 0) => Math.hypot(x, z - 10) > 5.2 + pad && Math.hypot(x, z - 6) > 2.3 + pad && this.pathDist(x, z) > 1.15 + pad * 0.6 && !this.inHouse(x, z, pad + 0.6);
     decorate(this, G, kind, pal, rand, heightAt, clearOf);
     if (kind === 'pine') { this.embers(G, 0xffffff, 1, 1, 420); this.embers(G, 0xbfe8ff, 3, 1.4, 90); }
     if (kind === 'bamboo') this.embers(G, 0xeaffb0, 3, 1.6, 120);

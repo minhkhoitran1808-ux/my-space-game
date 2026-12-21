@@ -6,7 +6,7 @@ import {
 } from './state.js';
 import * as SK from './skills.js';
 import { buildHero, buildCreature } from './models.js';
-import { World, heightAt, BOUND } from './world.js';
+import { World, heightAt, BOUND, inVillage } from './world.js';
 import { Post, U as LOOK } from './look.js';
 import { crescentGeo, crescentMat, sigilMesh, shieldMat, flyingSword, setOpacity, FXK } from './fxlib.js';
 
@@ -431,8 +431,8 @@ export class Game {
     do {
       const a = rnd(0, 6.28), d = initial ? rnd(14, 45) : rnd(20, 36);
       x = (initial ? 0 : p.pos.x) + Math.cos(a) * d; z = (initial ? 0 : p.pos.z) + Math.sin(a) * d; tries++;
-    } while (tries < 12 && (Math.hypot(x, z) > BOUND - 4 || Math.hypot(x, z - 10) < 13));
-    if (Math.hypot(x, z) > BOUND - 4) return;
+    } while (tries < 12 && (Math.hypot(x, z) > BOUND - 4 || inVillage(x, z, 8)));
+    if (Math.hypot(x, z) > BOUND - 4 || inVillage(x, z, 8)) return;
     const lv = clamp(S.lv + ri(-2, 1), Z.lv[0], Z.lv[1]);
     const elite = Math.random() < 0.06;
     this.addMob(pick(Z.mobs), lv + (elite ? 1 : 0), x, z, { elite });
@@ -549,15 +549,16 @@ export class Game {
   // HÀNH ĐỘNG NGƯỜI CHƠI
   // ======================================================================
   canAct(u) { return u && !u.dead && u.dodgeT <= 0 && u.castT <= 0 && !(this.duel && this.duel.start > 0); }
-  queueAttack() { const p = this.player; if (p) p.queued = 0.35; }
+  queueAttack() { const p = this.player; if (p) p.queued = 0.5; }
   startAttack(u) {
     if (!this.canAct(u) || u.atkT >= 0) return;
     u.combo = u.comboT > 0 ? (u.combo % 3) + 1 : 1;
-    u.atkDur = (u.combo === 3 ? 0.55 : 0.42) / (1 + (u.st.aspd || 0) / 100);
-    u.atkT = 0; u.hitDone = false; u.queued = 0;
-    // khóa mục tiêu mềm
-    const t = this.softTarget(u, 7);
+    u.atkDur = (u.combo === 3 ? 0.5 : 0.36) / (1 + (u.st.aspd || 0) / 100);
+    u.atkT = 0; u.hitDone = false; u.queued = 0; u.lunge = 0;
+    // khóa mục tiêu mềm (nhát đâm khóa xa hơn để lao tới)
+    const t = this.softTarget(u, u.combo === 3 ? 8 : 7);
     if (t) u.yaw = Math.atan2(t.pos.x - u.pos.x, t.pos.z - u.pos.z);
+    if (u.combo === 3) u.lunge = t ? clamp(d2(t.pos, u.pos) - t.r - 1.2, 0, 3.2) : 1.4;
   }
   softTarget(u, range) {
     let best = null, bs = 1e9;
@@ -595,6 +596,45 @@ export class Game {
   // ======================================================================
   // KỸ NĂNG & HIỆU ỨNG
   // ======================================================================
+  // vệt kiếm của đòn đánh thường: 2 nhát quét ngang (trái->phải, phải->trái) và 1 nhát đâm thẳng
+  swingFx(u, f) {
+    const col = u.isPlayer ? this.weaponGlow() : (u.glowCol || 0xff8a8a);
+    const y = u.pos.y + 1.05;
+    if (u.combo !== 3) {
+      const d = u.combo === 1 ? 1 : -1; // 1: trái -> phải
+      const mesh = new THREE.Mesh(crescentGeo(), crescentMat(col));
+      mesh.position.set(u.pos.x, y, u.pos.z);
+      mesh.rotation.set(0, u.yaw + d * 0.9, d * 0.14); mesh.scale.set(1.15, 1, 0.55); mesh.renderOrder = 6;
+      this.scene.add(mesh);
+      this.fx.push({ kind: 'swing', mesh, t: 0, upd: (fx, dt) => {
+        const k = fx.t / 0.22, m = Math.min(1, k * 1.5);
+        mesh.rotation.y = u.yaw + d * (0.9 - 1.8 * m);
+        mesh.scale.set(1.15 + k * 0.25, 1, 0.55 + m * 0.75);
+        mesh.material.uniforms.uOp.value = Math.max(0, 1 - k * k);
+        return k >= 1;
+      } });
+      const sp = u.pos.clone().addScaledVector(f, 1.8);
+      this.parts.emit(sp.x, y, sp.z, { n: 8, col, col2: 0xffffff, spd: 4, life: 0.25, size: 0.2, flat: true });
+    } else {
+      // mũi đâm: cột sáng mảnh phóng dọc hướng nhìn + vòng xung kích ở mũi
+      const geo = fxg('thrust', () => { const g = new THREE.ConeGeometry(0.22, 4.6, 10, 1, true); g.rotateX(Math.PI / 2); g.translate(0, 0, 2.3); return g; });
+      const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(2.2), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(u.pos.x, y, u.pos.z); mesh.rotation.y = u.yaw; mesh.renderOrder = 6;
+      this.scene.add(mesh);
+      this.fx.push({ kind: 'thrust', mesh, t: 0, upd: (fx) => {
+        const k = fx.t / 0.24;
+        mesh.scale.set(1 - k * 0.6, 1 - k * 0.6, 0.5 + Math.min(1, k * 3) * 0.7);
+        mat.opacity = 0.9 * (1 - k);
+        return k >= 1;
+      } });
+      const tp = u.pos.clone().addScaledVector(f, 4.2);
+      const rg = new THREE.Mesh(fxg('ring', () => new THREE.RingGeometry(0.6, 0.95, 32)), addMat(col, 0.9));
+      rg.position.set(tp.x, y, tp.z); rg.rotation.y = u.yaw; this.scene.add(rg);
+      this.fx.push({ kind: 'thrustRing', mesh: rg, t: 0, upd: (fx) => { const k = fx.t / 0.3; rg.scale.setScalar(0.4 + k * 1.6); rg.material.opacity = 0.9 * (1 - k); return k >= 1; } });
+      this.parts.emit(tp.x, y, tp.z, { n: 14, col, col2: 0xffffff, spd: 6, life: 0.3, size: 0.24 });
+    }
+  }
   wave(u, mul, scale = 1, cosmetic = false, el = null) {
     const col = u.isPlayer ? this.weaponGlow() : (u.glowCol || 0xff8a8a);
     const mesh = new THREE.Mesh(crescentGeo(), crescentMat(col));
@@ -985,15 +1025,16 @@ export class Game {
       if (u.isPlayer) {
         move = this.moveInput();
         if (this.auto && !move) move = this.heroAI(u, dt);
-        else if (u.isPlayer && (this.input.atk || u.queued > 0)) this.startAttack(u);
+        else if (u.isPlayer && u.queued > 0) this.startAttack(u);
       } else if (u.ai) move = this.heroAI(u, dt);
     }
     // tấn công
     if (u.atkT >= 0) {
       u.atkT += dt;
       const p = u.atkT / u.atkDur;
-      if (!u.hitDone && p >= 0.36) { u.hitDone = true; this.swingHit(u); }
-      if (p >= 1) { u.atkT = -1; u.comboT = 0.45; if (u.combo === 3) u.comboT = 0; }
+      if (u.combo === 3 && u.lunge > 0 && p > 0.22 && p < 0.5) u.pos.addScaledVector(dirOf(u.yaw), u.lunge / (0.28 * u.atkDur) * dt);
+      if (!u.hitDone && p >= (u.combo === 3 ? 0.42 : 0.34)) { u.hitDone = true; this.swingHit(u); }
+      if (p >= 1) { u.atkT = -1; u.comboT = u.combo === 3 ? 0 : 0.8; }
     }
     // lướt né
     let spd = 0;
@@ -1052,10 +1093,12 @@ export class Game {
     }
   }
   swingHit(u) {
-    const range = u.combo === 3 ? 3.5 : 3.0;
-    const cosLim = Math.cos(u.combo === 3 ? 1.05 : 1.2);
+    const thrust = u.combo === 3;
+    const range = thrust ? 4.6 : 3.2;
+    const cosLim = Math.cos(thrust ? 0.42 : 1.25);
     const f = dirOf(u.yaw).clone();
-    const mul = [1, 1.1, 1.65][u.combo - 1];
+    const mul = [1.05, 1.15, 1.9][u.combo - 1];
+    if (u.isPlayer || u.ai) this.swingFx(u, f);
     const el = u.combo === 3 ? (u.isPlayer ? (WPN_EL[S.eq.wpn?.dv] || 'kiem') : u.wel) : null;
     let n = 0;
     for (const o of this.foes(u)) {
@@ -1063,13 +1106,20 @@ export class Game {
       if (d > range + o.r) continue;
       _v2.set(o.pos.x - u.pos.x, 0, o.pos.z - u.pos.z).normalize();
       if (f.dot(_v2) < cosLim && d > o.r + 0.7) continue;
-      const kb = _v2.clone().multiplyScalar(u.combo === 3 ? 8 : 2.5);
+      if (thrust) { // đâm: vùng hẹp dọc theo mũi kiếm
+        const along = f.dot(_v2.clone().multiplyScalar(d)), side = Math.sqrt(Math.max(0, d * d - along * along));
+        if (along < -0.3 || side > o.r + 0.9) continue;
+      }
+      const kb = (thrust ? f.clone() : _v2.clone()).multiplyScalar(thrust ? 9 : 3);
       this.damage(u, o, mul, { kb, el });
       n++;
       if (u.st.fx.thunder && Math.random() < u.st.fx.thunder / 100) { this.lightning(o.pos); this.damage(u, o, 1.2); }
     }
-    if (n) { u.mp = Math.min(u.mmp, u.mp + 3 * n); if (u.isPlayer) this.hitstop = 0.045; }
-    if (u.combo === 3) {
+    if (n) {
+      u.mp = Math.min(u.mmp, u.mp + 3 * n);
+      if (u.isPlayer) { this.hitstop = thrust ? 0.085 : 0.06; this.shake = Math.max(this.shake, thrust ? 0.3 : 0.12); }
+    }
+    if (thrust) {
       if (n) SK.onEvent(u, 'combo3');
       if (u.isPlayer) this.shake = Math.max(this.shake, 0.22);
       const fp = u.pos.clone().addScaledVector(f, 1.6);

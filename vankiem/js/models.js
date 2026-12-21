@@ -199,13 +199,20 @@ export function buildHero(o = {}) {
           T.chestY = lerp(lerp(0, 0.95 * d, k), -0.95 * d, kk);
           T.rsx = -1.45; T.rsz = lerp(-0.2, d > 0 ? -1.1 : 0.4, k); T.rsz = lerp(T.rsz, d > 0 ? 0.3 : -1.0, kk);
           T.rsy = lerp(0, 0.6 * d, k); T.rsy = lerp(T.rsy, -0.7 * d, kk);
-          T.rex = -0.1; T.swx = Math.PI / 2; T.swz = 0;
+          T.rex = -0.1; T.swx = 0.3; T.swz = 0;
           T.lsx = -0.6; T.lsz = 0.5; T.lex = -1.2;
           T.llx = -0.35; T.rlx = 0.35; T.hipsY = 0.86; T.chestX = 0.2;
         } else {
-          T.rsx = lerp(lerp(-0.4, -3.0, k), -0.75, kk); T.rex = lerp(-0.3, -0.05, k);
-          T.swx = Math.PI / 2; T.chestX = lerp(lerp(0, -0.25, k), 0.5, kk); T.hipsY = lerp(0.92, 0.8, kk);
-          T.lsx = lerp(-0.4, 0.4, kk); T.lsz = 0.5; T.llx = -0.6 * kk; T.rlx = 0.5 * kk;
+          // đâm tới: rút kiếm về sau hông -> duỗi thẳng tay, trụ chân trước, ngả người về trước
+          const ks = p < w ? 0 : Math.min(1, (p - w) / 0.16), back = p > 0.75 ? ease((p - 0.75) / 0.25) : 0;
+          T.chestY = lerp(lerp(0, -0.6, k), 0.4, ks) * (1 - back * 0.6);
+          T.rsx = lerp(lerp(-0.4, -0.75, k), -1.62, ks); T.rsz = lerp(lerp(-0.2, -0.45, k), -0.05, ks); T.rsy = 0;
+          T.rex = lerp(lerp(-0.3, -1.5, k), -0.02, ks);
+          T.swx = lerp(lerp(Math.PI / 2 - 0.25, 0.9, k), 0.06, ks); T.swz = 0;
+          T.chestX = lerp(lerp(0.05, -0.1, k), 0.42, ks) * (1 - back * 0.5);
+          T.hipsY = lerp(lerp(0.92, 0.86, k), 0.76, ks);
+          T.lsx = lerp(-0.5, 0.7, ks); T.lsz = lerp(0.5, 0.25, ks); T.lex = -0.5;
+          T.llx = lerp(lerp(0, 0.15, k), -0.85, ks); T.rlx = lerp(0, 0.7, ks); T.skirtX = 0.3 * ks;
         }
       }
       if (s.mode === 'cast') {

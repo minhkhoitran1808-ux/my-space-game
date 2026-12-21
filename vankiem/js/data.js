@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — dữ liệu game (cảnh giới, vùng đất, yêu thú, trang bị, linh thú, thần binh)
 
-export const VERSION = '0.5.0';
+export const VERSION = '0.6.0';
 
 // ---------- Cảnh giới tu luyện: mỗi cảnh giới 10 tầng (10 cấp) ----------
 export const REALMS = [
@@ -117,6 +117,40 @@ export const BEASTS = [
   { id: 'banggiao', el: 'bang', n: 'Băng Giao', r: 2, st: 'def', ro: 'slow', arch: 'serpent', look: { body: 0x9fd8ff, acc: 0xffffff, size: 0.7, horns: 1, glow: 0xc8f0ff } },
   { id: 'thanhlong', el: 'loi', n: 'Thanh Long', r: 3, st: 'mix', ro: 'burst', arch: 'serpent', look: { body: 0x2fa37a, acc: 0xf2d16b, size: 0.95, horns: 1, whisker: 1, glow: 0x7affd0 } },
   { id: 'kylan', el: 'hoa', n: 'Kỳ Lân', r: 3, st: 'all', ro: 'burst', arch: 'quad', look: { body: 0xe8c25a, acc: 0x3fb7a0, ear: 'horse', horn: 1, tails: 1, size: 1.0, glow: 0xffe08a, flame: 1 } },
+  // ---- 0.6: thêm 30 linh thú ----
+  { id: 'hoangkhuyen', n: 'Hoàng Khuyển', r: 0, st: 'def', ro: 'melee', arch: 'quad', look: { body: 0xd9a35a, acc: 0xfff0d6, ear: 'round', tails: 1, size: 0.55 } },
+  { id: 'linhmieu', n: 'Linh Miêu', r: 0, st: 'crit', ro: 'melee', arch: 'quad', look: { body: 0x8a8f99, acc: 0xf2f2f2, ear: 'cat', tails: 1, size: 0.5, stripes: 1 } },
+  { id: 'huynhtrung', el: 'loi', n: 'Huỳnh Trùng', r: 0, st: 'crit', ro: 'ranged', arch: 'flyer', look: { body: 0x3a3f2a, acc: 0xf6ff7a, size: 0.35, glow: 0xeaff6a } },
+  { id: 'ngocthiem', el: 'bang', n: 'Ngọc Thiềm', r: 0, st: 'hp', ro: 'heal', arch: 'blob', look: { body: 0x8fe0c0, acc: 0xffffff, size: 0.5, toad: 1 } },
+  { id: 'thachquy', n: 'Thạch Quy', r: 0, st: 'def', ro: 'melee', arch: 'quad', look: { body: 0x8a8578, acc: 0x5f8a4a, ear: 'round', size: 0.6, legs: 0.5, rocky: 1 } },
+  { id: 'hongtri', el: 'hoa', n: 'Hồng Trĩ', r: 0, st: 'atk', ro: 'ranged', arch: 'flyer', look: { body: 0xd8452f, acc: 0xffd06a, size: 0.45, tailLong: 1 } },
+  { id: 'luctrichu', n: 'Lục Tri Chu', r: 0, st: 'atk', ro: 'slow', arch: 'spider', look: { body: 0x3f7a3a, acc: 0xc9ff8a, size: 0.45 } },
+  { id: 'tuyetdiem', el: 'bang', n: 'Tuyết Điêm', r: 0, st: 'hp', ro: 'melee', arch: 'quad', look: { body: 0xffffff, acc: 0x9fc8e8, ear: 'cat', tails: 1, size: 0.45, furry: 1 } },
+  { id: 'phongdiep', el: 'phong', n: 'Phong Điệp', r: 0, st: 'crit', ro: 'heal', arch: 'flyer', look: { body: 0x6fd6c8, acc: 0xffb3e6, size: 0.35, glow: 0xb8fff0 } },
+
+  { id: 'xichlang', el: 'hoa', n: 'Xích Lang', r: 1, st: 'atk', ro: 'melee', arch: 'quad', look: { body: 0xb8402a, acc: 0xffb36a, ear: 'wolf', tails: 1, size: 0.75, flame: 1 } },
+  { id: 'hanbangho', el: 'bang', n: 'Hàn Băng Hồ', r: 1, st: 'def', ro: 'slow', arch: 'quad', look: { body: 0xcfeeff, acc: 0x6ab8e8, ear: 'fox', tails: 3, size: 0.65, crystal: 1, glow: 0xa8e4ff } },
+  { id: 'loivien', n: 'Lôi Viên', el: 'loi', r: 1, st: 'atk', ro: 'burst', arch: 'biped', look: { body: 0x5a4a7a, acc: 0xf0e06a, size: 0.7, furry: 1, glow: 0xd8c8ff } },
+  { id: 'mochu', n: 'Mộc Hùng', r: 1, st: 'hp', ro: 'melee', arch: 'quad', look: { body: 0x6b4a2e, acc: 0x8fd06a, ear: 'round', size: 0.8, legs: 0.7, bulky: 1, leafy: 1 } },
+  { id: 'uhonphach', n: 'U Hồn Phách', r: 1, st: 'crit', ro: 'ranged', arch: 'blob', look: { body: 0x7a6ad8, acc: 0xe8e0ff, size: 0.55, ghost: 1, glow: 0xb8a8ff } },
+  { id: 'kimtri', n: 'Kim Trĩ', r: 1, st: 'gold', ro: 'ranged', arch: 'flyer', look: { body: 0xf0c040, acc: 0xc0392b, size: 0.55, tailLong: 1, glow: 0xffe48a } },
+  { id: 'thanhxa', el: 'phong', n: 'Thanh Xà', r: 1, st: 'crit', ro: 'slow', arch: 'serpent', look: { body: 0x3fb07a, acc: 0xe8ffcf, size: 0.55 } },
+  { id: 'nhamtri', n: 'Nham Tri Chu', r: 1, st: 'def', ro: 'melee', arch: 'spider', look: { body: 0x5a4a3e, acc: 0xff8a3a, size: 0.6, rocky: 1, eye: 0xffb03a } },
+  { id: 'nguyetlu', n: 'Nguyệt Lộc', r: 1, st: 'hp', ro: 'heal', arch: 'quad', look: { body: 0xe8dcc8, acc: 0xb8d8ff, ear: 'horse', horns: 1, tails: 1, size: 0.75, legs: 0.9, glow: 0xd8e8ff } },
+  { id: 'hoatinh', el: 'hoa', n: 'Hỏa Tinh Linh', r: 1, st: 'atk', ro: 'ranged', arch: 'blob', look: { body: 0xff7a2a, acc: 0xffe06a, size: 0.5, flame: 1, glow: 0xffa84a } },
+
+  { id: 'lietdiem', el: 'loi', n: 'Liệt Điện Báo', r: 2, st: 'crit', ro: 'melee', arch: 'quad', look: { body: 0x2a2a3a, acc: 0x8ad8ff, ear: 'cat', tails: 1, size: 0.85, stripes: 1, glow: 0x9ae0ff } },
+  { id: 'huyenquy', el: 'bang', n: 'Huyền Quy', r: 2, st: 'def', ro: 'slow', arch: 'quad', look: { body: 0x2a4a5a, acc: 0x9ae8d8, ear: 'round', size: 0.95, legs: 0.5, bulky: 1, crystal: 1, glow: 0x7ae8e0 } },
+  { id: 'bangphuong', el: 'bang', n: 'Băng Phượng', r: 2, st: 'mix', ro: 'burst', arch: 'flyer', look: { body: 0xa8e0ff, acc: 0xffffff, size: 0.8, tailLong: 1, crystal: 1, glow: 0xc8f0ff } },
+  { id: 'tuanhho', n: 'Tử Ảnh Hồ', r: 2, st: 'crit', ro: 'burst', arch: 'quad', look: { body: 0x5a3a7a, acc: 0xff9ae0, ear: 'fox', tails: 5, size: 0.8, ghost: 1, glow: 0xd08aff } },
+  { id: 'kimsi', n: 'Kim Sư', r: 2, st: 'all', ro: 'melee', arch: 'quad', look: { body: 0xe8b84a, acc: 0xb8602a, ear: 'round', tails: 1, size: 1.0, furry: 1, bulky: 1 } },
+  { id: 'phongdieu', el: 'phong', n: 'Phong Thần Điêu', r: 2, st: 'atk', ro: 'burst', arch: 'flyer', look: { body: 0x4a8ab8, acc: 0xf0f8ff, size: 0.85, tailLong: 1, glow: 0x9ae8ff } },
+  { id: 'cotlong', n: 'Cốt Long Hồn', r: 2, st: 'mix', ro: 'ranged', arch: 'serpent', look: { body: 0xe8e0d0, acc: 0x6affc8, size: 0.75, bony: 1, horns: 1, glow: 0x6affc8 } },
+
+  { id: 'chutuoc', el: 'hoa', n: 'Chu Tước', r: 3, st: 'mix', ro: 'burst', arch: 'flyer', look: { body: 0xe8302a, acc: 0xffd84a, size: 1.0, tailLong: 1, flame: 1, glow: 0xff7a3a } },
+  { id: 'huyenvu', el: 'bang', n: 'Huyền Vũ', r: 3, st: 'all', ro: 'slow', arch: 'quad', look: { body: 0x2a3a4a, acc: 0x5ad8a8, ear: 'round', size: 1.05, legs: 0.5, bulky: 1, rocky: 1, glow: 0x7affd8 } },
+  { id: 'loibang', el: 'loi', n: 'Lôi Bằng', r: 3, st: 'crit', ro: 'burst', arch: 'flyer', look: { body: 0x3a2a6a, acc: 0xffe84a, size: 1.0, tailLong: 1, glow: 0xb89aff } },
+  { id: 'bachtrach', el: 'phong', n: 'Bạch Trạch', r: 3, st: 'all', ro: 'heal', arch: 'quad', look: { body: 0xfafaff, acc: 0x8ac8ff, ear: 'horse', horn: 1, tails: 3, size: 0.95, furry: 1, glow: 0xd8f0ff } },
 ];
 export const BEAST_BY = Object.fromEntries(BEASTS.map(b => [b.id, b]));
 export const ROLE_NAMES = { melee: 'Cận chiến', ranged: 'Đánh xa', heal: 'Trị thương', burst: 'Bộc phá diện rộng', slow: 'Băng hàn làm chậm' };
