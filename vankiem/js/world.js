@@ -460,18 +460,21 @@ export class World {
   }
 
   // ---------- Luận Kiếm Đài (PvP) ----------
-  buildArena() {
+  buildArena(style = 'duel') {
     this.clear();
     this.mode = 'arena';
     zoneSeed = 999; pools = []; this.lava = [];
-    this.palette({ sky: 0x6f8fd8, fog: 0xe9d9e8, ground: 0x8a8070 });
-    this.sun.intensity = 2.4; this.sun.color.set(0xffe8d0); this.hemi.intensity = 1.3;
+    const tw = style === 'tower';
+    // tháp trấn yêu: trời tím đêm, sương tím, đài đá xám xanh
+    this.palette(tw ? { sky: 0x2a2450, fog: 0x4a3f72, ground: 0x6a6478 } : { sky: 0x6f8fd8, fog: 0xe9d9e8, ground: 0x8a8070 });
+    this.sun.intensity = tw ? 1.7 : 2.4; this.sun.color.set(tw ? 0xc8b0ff : 0xffe8d0); this.hemi.intensity = tw ? 1.05 : 1.3;
+    this.skyMat.uniforms.sunC.value.copy(this.sun.color); this.skyMat.uniforms.cloudK.value = tw ? 0.5 : 1;
     this.scene.fog.near = 60; this.scene.fog.far = 260;
     const G = new THREE.Group(); this.arena = G; this.scene.add(G);
-    const stone = tmat(0xd8d0bf), stone2 = tmat(0xa89c86), red = tmat(0xb8352c), gold = tmat(0xe6c068);
+    const stone = tmat(tw ? 0x8a86a0 : 0xd8d0bf), stone2 = tmat(tw ? 0x4a4660 : 0xa89c86), red = tmat(tw ? 0x5a3a8a : 0xb8352c), gold = tmat(tw ? 0xc8a8ff : 0xe6c068);
     const plat = new THREE.Mesh(new THREE.CylinderGeometry(18, 18, 1.2, 48), stone); plat.position.y = -0.6; plat.receiveShadow = true; G.add(plat);
     const under = new THREE.Mesh(new THREE.ConeGeometry(18, 22, 12), stone2); under.position.y = -12.2; under.rotation.x = Math.PI; G.add(under);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(7.5, 8, 64), new THREE.MeshBasicMaterial({ color: 0xd9463b, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; G.add(ring);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(7.5, 8, 64), new THREE.MeshBasicMaterial({ color: tw ? 0x9a6aff : 0xd9463b, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; G.add(ring);
     const yy = new THREE.Mesh(new THREE.RingGeometry(2.6, 2.8, 64), new THREE.MeshBasicMaterial({ color: 0x2a2a2a, side: THREE.DoubleSide })); yy.rotation.x = -Math.PI / 2; yy.position.y = 0.02; G.add(yy);
     for (let i = 0; i < 12; i++) {
       const a = i / 12 * Math.PI * 2;
@@ -493,6 +496,7 @@ export class World {
       const m = new THREE.Mesh(mg, tmat(new THREE.Color(0x8a90b0).lerp(new THREE.Color(0xe9d9e8), 0.4)));
       m.scale.set(20 + Math.random() * 20, 60 + Math.random() * 80, 20); m.position.set(Math.cos(a) * d, 10, Math.sin(a) * d); G.add(m);
     }
+    if (tw) { this.embers(G, 0xb48aff, 3, 1.8, 140); this.embers(G, 0x7a5aff, 0, 0.9, 160); }
     return G;
   }
   arenaHeight() { return 0; }

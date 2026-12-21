@@ -750,7 +750,7 @@ export function aiPick(g, u, tgt, d, near) {
     let s = 1 + (link ? 5 : 0);
     const el = link ? LINKS[sk.link.to].el : sk.el;
     if (wouldReact(el, tgt.marks)) s += 4;
-    if (g.mode === 'zone' && tgt.kind === 'mob') { const Z = ZONES[S.zone]; if (el === Z.weak) s += tgt.esh ? 3 : 1; else if (el === Z.res) s -= 0.6; }
+    if ((g.mode === 'zone' || g.mode === 'tower') && tgt.kind === 'mob') { const Z = g.curAff(); if (el === Z.weak) s += tgt.esh ? 3 : 1; else if (el === Z.res) s -= 0.6; }
     if (sk.aoe && near >= 2) s += 2;
     if (sk.kind === 'dash' && d < 2.5) s -= 2;
     if (sk.id === 'kiemkhi' && d < 2) s -= 0.5;

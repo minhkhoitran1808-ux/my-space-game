@@ -20,7 +20,7 @@ export function dayKey(t = new Date()) {
 
 export function newSave() {
   return {
-    v: 2, name: '', lv: 1, exp: 0,
+    v: 2, name: '', lv: 1, exp: 0, tower: { best: 0 },
     silver: 300, stones: 1600, iron: 10, potions: 5,
     tickets: { beast: 0, weapon: 10 },
     pills: PILLS.map(() => 0),

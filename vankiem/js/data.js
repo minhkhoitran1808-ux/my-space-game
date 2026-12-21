@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — dữ liệu game (cảnh giới, vùng đất, yêu thú, trang bị, linh thú, thần binh)
 
-export const VERSION = '0.4.0';
+export const VERSION = '0.5.0';
 
 // ---------- Cảnh giới tu luyện: mỗi cảnh giới 10 tầng (10 cấp) ----------
 export const REALMS = [
@@ -241,6 +241,19 @@ export const ULTS = {
 export const BREAK = { boss: 20, elite: 34, link: 8, stunBoss: 3, stunElite: 3.5, dmg: 1.35 };
 export const QI_MAX = 100;
 // Khắc hệ theo vùng: quái kháng hệ res (-35%), yếu hệ weak (+40%)
+// ---------- Trấn Yêu Tháp ----------
+// Mỗi tầng: vài đợt yêu thú của một vùng, khắc hệ xoay vòng; cứ 5 tầng có một yêu vương.
+export const TOWER_UNLOCK = 2; // mở khi đã mở vùng thứ 2 (hạ Hắc Hùng Vương)
+export function towerFloor(f) {
+  const zi = Math.min(5, Math.floor((f - 1) / 5)), Z = ZONES[zi];
+  const E = ['loi', 'bang', 'hoa', 'phong', 'kiem'];
+  const boss = f % 5 === 0;
+  return {
+    f, zi, lv: Math.min(70, 6 + f * 2), mobs: Z.mobs, boss: boss ? Z.boss : null,
+    waves: boss ? 2 : 3, n: 4 + Math.min(4, (f - 1) % 5 + Math.floor(f / 10)),
+    res: E[f % 5], weak: E[(f + 2) % 5], elite: Math.min(0.35, 0.08 + f * 0.01), time: boss ? 150 : 120,
+  };
+}
 export const AFFINITY = { res: 0.65, weak: 1.4 };
 // Giáp nguyên tố của yêu vương: dựng khi còn 50% sinh lực, giảm 60% sát thương.
 // Vỡ khi điểm giáp về 0: đòn hệ khắc -1, phản ứng -2; tự vỡ sau 12 giây.

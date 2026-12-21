@@ -1,7 +1,7 @@
 // Vân Kiếm Lục — giao diện: HUD, bảng chức năng, gacha, luận kiếm
 import {
   ZONES, MOBS, SKILLS, SKILL_BY, ELEM, LINKS, LINK_WHEN, GUARDS, ULTS, REACTIONS, QI_MAX, BOOK_DROPS, PAGES_LEARN, TIER_MAX, tierCost, SLOTS, SLOT_BY, GRADES, STAT_NAMES, PCT_STATS, DIVINE, DIVINE_BY, BEASTS, BEAST_BY, CRAR,
-  ROLE_NAMES, BSTAT_NAMES, SHIELD, GACHA, PILLS, REALMS, realmOf, ACH, DAILY, RANKS, rankOf, DAO_NAMES, LEVEL_CAP, VERSION,
+  ROLE_NAMES, BSTAT_NAMES, SHIELD, TOWER_UNLOCK, towerFloor, GACHA, PILLS, REALMS, realmOf, ACH, DAILY, RANKS, rankOf, DAO_NAMES, LEVEL_CAP, VERSION,
 } from './data.js';
 import {
   S, on, emit, calcStats, power, powerSplit, powerWith, itemMain, itemName, equip, unequip, bestEquip, enhance, enhCost,
@@ -93,6 +93,8 @@ export function initUI(game, net) {
   on('bottleneck', () => { if (!bottleT || performance.now() - bottleT > 30000) { bottleT = performance.now(); toast(S.lv >= LEVEL_CAP ? 'Đã đạt giới hạn cấp của bản này' : `Bình cảnh! Cần ${PILLS[pillFor()]} để đột phá (Nhân vật → Tu luyện)`); } });
   on('auto', v => { $('autoBtn').classList.toggle('on', v); $('autoBtn').setAttribute('aria-pressed', v); });
   on('zone', () => { closePanel(); renderZoneHud(); });
+  on('towerStart', () => { closePanel(); renderZoneHud(); });
+  on('towerEnd', d => setTimeout(() => towerResult(d), d.win ? 1300 : 900));
   on('skills', () => { actIcons(); schedule(); });
   on('learn', sk => { banner(sk.n, 'Lĩnh ngộ chiêu thức mới'); feed(`Lĩnh ngộ: ${sk.n}`, ELEM[sk.el].css); actIcons(); });
   on('discover', rid => { const R = REACTIONS[rid]; toast(`Khám phá tổ hợp: ${R.n} (+50 Linh thạch)`); });
@@ -198,18 +200,25 @@ function slowHud() {
   $('cLS').textContent = fmt(S.stones); $('cSV').textContent = fmt(S.silver); $('cIR').textContent = fmt(S.iron);
   $('potN').textContent = S.potions;
   const av = $('av'); const img = heroImg(); if (img && av.dataset.img !== img.length + '') { av.style.backgroundImage = `url(${img})`; av.dataset.img = img.length + ''; }
-  if (G.mode === 'zone') {
-    const b = G.boss;
+  if (G.mode === 'zone' || G.mode === 'tower') {
+    const b = G.boss, tw = G.mode === 'tower';
     $('bossG').hidden = !!b;
-    $('bossBtn').hidden = !!b || G.zoneKills < 40;
+    $('bossBtn').hidden = tw || !!b || G.zoneKills < 40;
     $('bossBar').hidden = !b;
     if (b) { $('bossBar').firstChild.textContent = `${b.name} · Cấp ${b.lv}${b.stunT > 0 ? ' · PHÁ THẾ' : ''}`; setBar($('bossBar').lastChild, b.hp, b.mhp, b.ghp); const sg = $('bossStg'); sg.firstChild.style.width = (b.stunT > 0 ? 100 : (b.stag || 0)) + '%'; sg.classList.toggle('on', b.stunT > 0);
       const es = $('bossEsh'); es.hidden = !b.esh;
-      if (b.esh) { const Z = ZONES[S.zone], E = ELEM[b.esh.el]; es.firstChild.style.width = (100 * b.esh.pts / SHIELD.pts) + '%'; es.firstChild.style.background = E.css; es.lastChild.textContent = `Giáp ${E.n} · ${Z.weak ? 'đánh hệ ' + ELEM[Z.weak].n + ' hoặc' : 'đánh khác hệ hoặc'} kích phản ứng để phá · ${Math.ceil(b.esh.t)}s`; } }
+      if (b.esh) { const Z = G.curAff(), E = ELEM[b.esh.el]; es.firstChild.style.width = (100 * b.esh.pts / SHIELD.pts) + '%'; es.firstChild.style.background = E.css; es.lastChild.textContent = `Giáp ${E.n} · ${Z.weak ? 'đánh hệ ' + ELEM[Z.weak].n + ' hoặc' : 'đánh khác hệ hoặc'} kích phản ứng để phá · ${Math.ceil(b.esh.t)}s`; } }
+    else if (tw) { const T = G.tower, n = G.units.filter(u => u.kind === 'mob' && !u.dead).length;
+      setBar($('bossG').firstChild, T.wave, T.F.waves, T.wave, T.start > 0 ? 'Chuẩn bị…' : `Đợt ${T.wave}/${T.F.waves} · còn ${n} yêu thú · ${Math.max(0, Math.ceil(T.t))}s`); }
     else { const k = G.zoneKills; setBar($('bossG').firstChild, k, 40, k, k >= 40 ? 'Yêu vương đã cảm nhận sát khí' : `Sát khí ${k}/40`); }
   }
 }
 function renderZoneHud() {
+  if (G.mode === 'tower' && G.tower) {
+    const F = G.tower.F;
+    $('zn').innerHTML = `Trấn Yêu Tháp · Tầng ${F.f}<small>Kháng <b style="color:${ELEM[F.res].css}">${ELEM[F.res].n}</b> · sợ <b style="color:${ELEM[F.weak].css}">${ELEM[F.weak].n}</b> · Cấp ${F.lv}</small>`;
+    return;
+  }
   const Z = ZONES[S.zone];
   $('zn').innerHTML = `${esc(Z.n)}<small>Cấp ${Z.lv[0]}–${Z.lv[1]}</small>`;
 }
@@ -586,9 +595,31 @@ function showPull(cards) {
   };
 }
 
+// ---------- Trấn Yêu Tháp ----------
+function towerCard() {
+  const best = S.tower?.best || 0, open = S.unlocked >= TOWER_UNLOCK;
+  if (!open) return `<div class="card zone lock" style="margin-bottom:10px"><div><b class="serif" style="font-size:17px">Trấn Yêu Tháp</b><div class="muted">Hạ ${esc(MOBS[ZONES[0].boss].n)} để mở tháp.</div></div></div>`;
+  const F = towerFloor(best + 1);
+  return `<div class="card tower" style="margin-bottom:10px"><div class="row"><b class="grow serif" style="font-size:17px">Trấn Yêu Tháp</b><span class="muted">Đã thông tầng ${best}</span></div>
+    <div class="muted">Mỗi tầng ${F.waves} đợt yêu thú trong ${F.time} giây, khắc hệ đổi theo tầng, cứ 5 tầng có một yêu vương. Lần đầu thông tầng nhận Linh thạch, tàn trang bí kíp và Tinh thiết.</div>
+    <div style="font-size:13px;margin-top:4px">Tầng ${F.f}: cấp ${F.lv} · kháng <b style="color:${ELEM[F.res].css}">${ELEM[F.res].n}</b> · sợ <b style="color:${ELEM[F.weak].css}">${ELEM[F.weak].n}</b>${F.boss ? ` · Yêu vương <b>${MOBS[F.boss].n}</b>` : ''}</div>
+    <div class="row" style="margin-top:8px"><span class="grow"></span>${best > 0 ? `<button class="btn sm ghost" data-tw="${best}">Đánh lại tầng ${best}</button>` : ''}<button class="btn sm" data-tw="${best + 1}">Leo tầng ${best + 1}</button></div></div>`;
+}
+function towerResult({ win, f, loot }) {
+  const L = loot.map(l => `<div style="color:${l.it ? GRADES[l.it.g].c : l.c}">${l.it ? `${l.salv ? 'Phân giải ' : ''}${esc(itemName(l.it))}` : esc(l.txt)}</div>`).join('');
+  modal(`<h2 style="color:${win ? '#e6c3ff' : '#ff8a7a'}">${win ? `Thông quan tầng ${f}` : `Thất bại ở tầng ${f}`}</h2>
+    ${win ? `<div class="card">${L}</div>` : `<p class="muted">Hết giờ hoặc trọng thương. Thử đổi bộ chiêu cho hợp khắc hệ của tầng (xem ở Bản đồ) rồi leo lại.</p>`}
+    <div class="acts">${win ? `<button class="btn" data-a="next">Leo tầng ${f + 1}</button>` : `<button class="btn" data-a="retry">Thử lại</button>`}<button class="btn ghost" data-a="back">Về ${esc(ZONES[S.zone].n)}</button></div>`, false);
+  $('mb').onclick = e => {
+    const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
+    closeModal();
+    if (a === 'next') G.startTower(f + 1); else if (a === 'retry') G.startTower(f); else G.leaveTower();
+  };
+}
+
 // ---------- Bản đồ ----------
 function pMap(pb) {
-  pb.innerHTML = ZONES.map((Z, i) => {
+  pb.innerHTML = towerCard() + ZONES.map((Z, i) => {
     const open = i < S.unlocked, cleared = S.bossKilled[i];
     const hex = n => '#' + n.toString(16).padStart(6, '0');
     return `<div class="card zone ${open ? '' : 'lock'}" style="margin-bottom:10px">
@@ -597,9 +628,9 @@ function pMap(pb) {
       <div class="muted">${Z.d}</div>
       <div style="font-size:13px;margin-top:4px">${Z.weak ? `Yêu thú <b style="color:${ELEM[Z.res].css}">kháng ${ELEM[Z.res].n}</b>, <b style="color:${ELEM[Z.weak].css}">sợ ${ELEM[Z.weak].n}</b> · Yêu vương dựng <b>giáp ${ELEM[Z.res].n}</b> khi còn nửa máu` : 'Vùng nhập môn: không khắc hệ · Yêu vương dựng <b>giáp Kiếm</b> khi còn nửa máu, đánh hệ khác để phá'}</div>
       <div style="font-size:13px;margin-top:4px">Yêu thú: ${Z.mobs.map(k => MOBS[k].n).join(', ')} · Yêu vương: <b>${MOBS[Z.boss].n}</b>${cleared ? ' <span class="up">Đã hạ</span>' : ''}</div>
-      <div class="row" style="margin-top:8px">${S.zone === i ? '<span class="muted grow">Bạn đang ở đây</span>' : open ? `<span class="grow"></span><button class="btn sm" data-z="${i}">Truyền tống</button>` : `<span class="muted grow">Hạ yêu vương ${esc(MOBS[ZONES[i - 1].boss].n)} để mở</span>`}</div></div></div>`;
+      <div class="row" style="margin-top:8px">${S.zone === i && G.mode === 'zone' ? '<span class="muted grow">Bạn đang ở đây</span>' : open ? `<span class="grow"></span><button class="btn sm" data-z="${i}">Truyền tống</button>` : `<span class="muted grow">Hạ yêu vương ${esc(MOBS[ZONES[i - 1].boss].n)} để mở</span>`}</div></div></div>`;
   }).join('') + '<p class="tip">Cứ hạ đủ 40 yêu thú (tinh anh tính 3) thì có thể khiêu chiến yêu vương. Yêu thú thấp hơn bạn trên 5 cấp chỉ cho 30% tu vi.</p>';
-  pb.onclick = e => { const b = e.target.closest('[data-z]'); if (b) { G.startZone(+b.dataset.z); saveLocal(); } };
+  pb.onclick = e => { const t = e.target.closest('[data-tw]'); if (t) { closePanel(); G.startTower(+t.dataset.tw); return; } const b = e.target.closest('[data-z]'); if (b) { G.startZone(+b.dataset.z); saveLocal(); } };
 }
 
 // ---------- Luận kiếm ----------

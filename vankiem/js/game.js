@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — lõi trò chơi: camera góc nhìn thứ ba, điều khiển, chiến đấu, AI, hiệu ứng
 import * as THREE from 'three';
-import { ZONES, MOBS, SKILL_BY, BEAST_BY, CRAR, GRADES, PILLS, LEVEL_CAP, WPN_EL, BOOK_DROPS, AFFINITY, SHIELD, BOSS_SIG, ELEM } from './data.js';
+import { ZONES, MOBS, SKILL_BY, BEAST_BY, CRAR, GRADES, PILLS, LEVEL_CAP, WPN_EL, BOOK_DROPS, AFFINITY, SHIELD, BOSS_SIG, ELEM, towerFloor } from './data.js';
 import {
   S, emit, on, rnd, ri, pick, calcStats, gainExp, rollDrop, addItem, track, itemName, beastMult, saveLocal, addPages,
 } from './state.js';
@@ -417,10 +417,10 @@ export class Game {
     this.world.build(zi);
     this.zoneKills = 0;
     const st = calcStats();
-    this.player = this.addHero({ isPlayer: true, team: 0, st, lv: S.lv, name: S.name, x: 0, z: 3, yaw: 0, look: this.heroLook(S), beasts: S.team.map(id => [id, S.beasts[id].s]) });
+    this.player = this.addHero({ isPlayer: true, team: 0, st, lv: S.lv, name: S.name, x: 0, z: -6, yaw: Math.PI, look: this.heroLook(S), beasts: S.team.map(id => [id, S.beasts[id].s]) });
     this.player.model.setGlow(this.weaponGlow());
     this.trail.mat.uniforms.col.value.set(this.weaponGlow());
-    this.cam.yaw = 0; this.cam.init = false;
+    this.cam.yaw = Math.PI; this.cam.init = false; // nhìn ra cánh đồng, đình nằm sau lưng
     this.spawnT = 0;
     for (let i = 0; i < 10; i++) this.spawnMob(true);
     emit('zone', zi);
@@ -474,6 +474,76 @@ export class Game {
     emit('duelEnd', { res, duel: this.duel });
   }
   leaveDuel() { this.duel = null; this.startZone(S.zone); }
+
+  // ======================================================================
+  // TRẤN YÊU THÁP
+  // ======================================================================
+  // khắc hệ đang áp dụng: theo tầng tháp hoặc theo vùng đất
+  curAff() { return this.mode === 'tower' && this.tower ? this.tower.F : ZONES[S.zone]; }
+  startTower(f) {
+    this.clearAll();
+    this.mode = 'tower'; this.duel = null;
+    const F = towerFloor(f);
+    this.tower = { f, F, t: F.time, wave: 0, over: false, start: 2.2, kills: 0 };
+    this.world.buildArena('tower');
+    const st = calcStats();
+    this.player = this.addHero({ isPlayer: true, team: 0, st, lv: S.lv, name: S.name, x: 0, z: -6, yaw: 0, look: this.heroLook(S), beasts: S.team.map(id => [id, S.beasts[id].s]) });
+    this.player.model.setGlow(this.weaponGlow());
+    this.trail.mat.uniforms.col.value.set(this.weaponGlow());
+    this.cam.yaw = 0; this.cam.init = false;
+    emit('towerStart', this.tower);
+  }
+  towerWave() {
+    const T = this.tower, F = T.F;
+    T.wave++;
+    const last = T.wave === F.waves;
+    const n = F.n + (last && !F.boss ? 2 : 0);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + rnd(-0.2, 0.2), r = rnd(9, 12.5);
+      const m = this.addMob(pick(F.mobs), F.lv, Math.sin(a) * r, Math.cos(a) * r + 2, { elite: Math.random() < F.elite });
+      m.aggro = true;
+      this.ring(m.pos, 0x9a6aff, 1.8, 0.5);
+    }
+    if (last && F.boss) {
+      this.boss = this.addMob(F.boss, F.lv + 2, 0, 9);
+      this.boss.aggro = true;
+      const sg = sigilMesh(ELEM[F.res].c, this.boss.r * 2.6 + 1.5); sg.position.y = 0.06; this.boss.root.add(sg); this.boss.sigil = sg;
+      emit('banner', { t: this.boss.name, s: 'Trấn tháp yêu vương' });
+    } else emit('toast', `Đợt ${T.wave}/${F.waves}`);
+    this.parts.emit(0, 1, 2, { n: 60, col: 0x9a6aff, col2: 0xffffff, spd: 10, life: 0.8, size: 0.4 });
+  }
+  updateTower(dt) {
+    const T = this.tower; if (!T || T.over) return;
+    if (T.start > 0) { T.start -= dt; if (T.start <= 0) this.towerWave(); return; }
+    T.t -= dt;
+    const alive = this.units.some(u => u.kind === 'mob' && !u.dead);
+    if (!alive) { if (T.wave < T.F.waves) this.towerWave(); else this.endTower(true); }
+    else if (T.t <= 0) this.endTower(false);
+  }
+  endTower(win) {
+    const T = this.tower; if (!T || T.over) return;
+    T.over = true; T.win = win;
+    const loot = [];
+    if (win) {
+      const F = T.F, first = T.f > (S.tower.best || 0);
+      const exp = Math.round((8 + 3 * F.lv) * (F.n * F.waves) * 0.6 * (F.boss ? 2 : 1));
+      gainExp(exp); loot.push({ txt: `${exp} tu vi`, c: '#bfe6a0' });
+      const sv = Math.round((3 + 1.5 * F.lv) * 12); S.silver += sv; loot.push({ txt: `${sv} Bạc`, c: '#e8e8e8' });
+      if (first) {
+        S.tower.best = T.f;
+        const ls = 30 + T.f * 8 * (F.boss ? 2 : 1); S.stones += ls; loot.push({ txt: `${ls} Linh thạch`, c: '#9fe8ff' });
+        const id = pick(BOOK_DROPS[F.zi]); const n = F.boss ? ri(4, 6) : ri(2, 3); addPages(id, n); loot.push({ txt: `Tàn trang ${SKILL_BY[id].n} ×${n}`, c: '#e6c068' });
+        S.iron += 5 + T.f; loot.push({ txt: `${5 + T.f} Tinh thiết`, c: '#c9d4dc' });
+        if (F.boss) { const it = rollDrop(F.lv, 'boss'); const r = addItem(it); loot.push({ it, salv: r.salvaged }); }
+      }
+      track('tower');
+      this.slowmo = 0.8; this.shockAt(this.player.pos, 1);
+      this.text(this.player.root.position, `Tầng ${T.f} thông quan!`, 'ult', this.player.h + 1.6, '#e6c3ff');
+      saveLocal();
+    }
+    emit('towerEnd', { win, f: T.f, loot, first: win && loot.length > 2 });
+  }
+  leaveTower() { this.tower = null; this.startZone(S.zone); }
 
   // ======================================================================
   // HÀNH ĐỘNG NGƯỜI CHƠI
@@ -636,7 +706,7 @@ export class Game {
     const crit = o.crit || (!o.dot && Math.random() < s.crit / 100);
     if (crit) raw *= s.cdmg / 100;
     raw *= rnd(0.92, 1.08);
-    if (tgt.kind === 'mob' && this.mode === 'zone') raw *= this.affinity(tgt, o);
+    if (tgt.kind === 'mob' && (this.mode === 'zone' || this.mode === 'tower')) raw *= this.affinity(tgt, o);
     // đối thủ trực tuyến: gửi sát thương thô, bên kia tự tính phòng ngự
     if (tgt.remote) {
       this.net?.sendHit({ d: Math.round(raw), c: crit, lv: s.lv, kx: o.kb ? +o.kb.x.toFixed(2) : 0, kz: o.kb ? +o.kb.z.toFixed(2) : 0 });
@@ -700,6 +770,7 @@ export class Game {
   onKill(u, killer) {
     if (u.kind === 'hero') {
       if (this.mode === 'duel') this.endDuel(u.isPlayer ? 'lose' : 'win');
+      else if (u.isPlayer && this.mode === 'tower') this.endTower(false);
       else if (u.isPlayer) { emit('toast', 'Trọng thương! Hồi phục tại truyền tống trận…'); this.reviveT = 4; if (this.boss) { this.despawnBoss(); } }
       return;
     }
@@ -733,6 +804,14 @@ export class Game {
       if (S.unlocked < Math.min(ZONES.length, zi + 2)) { S.unlocked = Math.min(ZONES.length, zi + 2); if (zi + 1 < ZONES.length) emit('banner', { t: ZONES[zi + 1].n, s: 'Vùng đất mới đã mở' }); }
       this.boss = null;
       this.shake = 1;
+      // kết liễu yêu vương: chậm thời gian, sóng xung kích, cột sáng
+      this.slowmo = 1.1; this.hitstop = Math.max(this.hitstop, 0.18);
+      this.shockAt(u.pos, u.h * 0.5);
+      const col = ELEM[ZONES[zi].res || 'kiem'].c;
+      this.pillar(u.pos, 0xfff0c0, 2.2, u.r * 1.2 + 0.6);
+      this.ring(u.pos, col, u.r * 4 + 8, 0.9); this.ring(u.pos, 0xffffff, u.r * 2 + 4, 0.6);
+      this.parts.emit(u.pos.x, u.pos.y + u.h * 0.6, u.pos.z, { n: 160, col, col2: 0xfff4c0, spd: 16, up: 6, life: 1.3, size: 0.55 });
+      this.text(u.root.position, 'Trảm Yêu Vương!', 'ult', u.h + 1.8, '#ffe08a');
       saveLocal();
     } else {
       if (Math.random() < (u.elite ? 0.65 : 0.09)) give(rollDrop(u.lv, u.elite ? 'elite' : 'normal'));
@@ -797,6 +876,7 @@ export class Game {
       this.updateTeles(sdt);
       this.parts.update(sdt);
       if (this.mode === 'zone') this.updateZone(sdt);
+      else if (this.mode === 'tower') this.updateTower(sdt);
       if (this.tribT !== undefined) this.updateTrib(sdt);
     }
     if (p) {
@@ -861,7 +941,7 @@ export class Game {
     if (this.reviveT > 0) {
       this.reviveT -= dt;
       if (this.reviveT <= 0) {
-        p.dead = false; p.hp = p.mhp; p.mp = p.mmp; p.pos.set(0, 0, 3); p.pos.y = heightAt(0, 3); p.invul = 2;
+        p.dead = false; p.hp = p.mhp; p.mp = p.mmp; p.pos.set(0, 0, -6); p.pos.y = heightAt(0, -6); p.invul = 2; p.yaw = Math.PI; this.cam.yaw = Math.PI;
         this.pillar(p.pos, 0x9fe8ff, 1.2, 1);
       }
     }
@@ -1060,7 +1140,7 @@ export class Game {
     }
     u.slowT -= dt; u.cd -= dt * (u.marks?.loi ? 0.5 : 1); u.chargeCd -= dt; u.special -= dt;
     if (u.esh) this.tickShield(u, dt);
-    else if (u.boss && !u.eshDone && this.mode === 'zone' && u.hp < u.mhp * SHIELD.at) this.raiseShield(u);
+    else if (u.boss && !u.eshDone && (this.mode === 'zone' || this.mode === 'tower') && u.hp < u.mhp * SHIELD.at) this.raiseShield(u);
     if (SK.tickStatus(this, u, dt)) {
       // bị đóng băng / hất tung: đứng yên, không ra đòn
       u.atkT = -1; st.mode = 'idle';
@@ -1154,7 +1234,7 @@ export class Game {
   shockAt(p, h = 1) { this.shock = { x: p.x, y: p.y + h, z: p.z, t: 0 }; }
   // ---------- khắc hệ & giáp nguyên tố ----------
   affinity(tgt, o) {
-    const Z = ZONES[S.zone]; let k = 1;
+    const Z = this.curAff(); let k = 1;
     if (o.el && !o.dot) {
       if (o.el === Z.weak) {
         k = AFFINITY.weak;
@@ -1169,7 +1249,7 @@ export class Game {
     return k;
   }
   raiseShield(u) {
-    const Z = ZONES[S.zone], el = Z.res || 'kiem';
+    const Z = this.curAff(), el = Z.res || 'kiem';
     u.eshDone = true;
     u.esh = { el, pts: SHIELD.pts, t: SHIELD.maxT };
     const s = Math.max(u.r * 1.6, u.h * 0.75);
