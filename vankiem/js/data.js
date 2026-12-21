@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — dữ liệu game (cảnh giới, vùng đất, yêu thú, trang bị, linh thú, thần binh)
 
-export const VERSION = '0.6.0';
+export const VERSION = '0.6.1';
 
 // ---------- Cảnh giới tu luyện: mỗi cảnh giới 10 tầng (10 cấp) ----------
 export const REALMS = [
@@ -304,7 +304,7 @@ export const REACTIONS = {
   loibao: { n: 'Lôi Bạo Không Trung', a: 'loi', b: 'phong', c: '#d8b8ff', d: 'Lôi + Phong: 3 tia sét giáng xuống địch (mỗi tia 130% Công, gần gấp đôi nếu địch đang bị hất tung).' },
 };
 // tàn trang bí kíp rơi theo vùng
-export const BOOK_DROPS = [['loidon', 'tuloi', 'kiemkhi'], ['lietdiem', 'hoalong', 'toanphong'], ['suongtoa', 'hoalong', 'lietdiem'], ['suongtoa', 'phongdon', 'hanbang'], ['loidon', 'suongtoa', 'hoalong'], ['phongdon', 'suongtoa', 'loidon', 'hoalong']];
+export const BOOK_DROPS = [['loidon', 'tuloi', 'kiemkhi'], ['lietdiem', 'hoalong', 'toanphong'], ['suongtoa', 'hoalong', 'lietdiem', 'vankiem'], ['suongtoa', 'phongdon', 'hanbang'], ['loidon', 'suongtoa', 'hoalong'], ['phongdon', 'suongtoa', 'loidon', 'hoalong', 'vankiem']];
 export const PAGES_LEARN = 10;
 export const tierCost = t => 5 * t; // số trang để lên bậc t+1
 export const TIER_MAX = 5;

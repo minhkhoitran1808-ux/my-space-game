@@ -28,14 +28,15 @@ function offline(game) {
   $('mb').onclick = e => { if (e.target.dataset.a) { gainExp(exp); S.silver += silver; S.iron += iron; saveLocal(); closeModal(); game.refreshPlayer(); } };
 }
 
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function tutorial() {
   if (S.tutorial) return;
   S.tutorial = 1; saveLocal();
   modal(`<h2>Nhập môn</h2>
-    <p>Chào ${S.name ? S.name : 'đạo hữu'}. Thanh Vân Cốc đầy yêu thú, hãy luyện kiếm tại đây.</p>
+    <p>Chào ${S.name ? esc(S.name) : 'đạo hữu'}. Thanh Vân Cốc đầy yêu thú, hãy luyện kiếm tại đây.</p>
     <div class="card" style="font-size:14px">
       <div><b>Di chuyển:</b> WASD, hoặc chạm nửa trái màn hình trên điện thoại.</div>
-      <div><b>Chém:</b> chuột trái hoặc nút đỏ lớn. Chém liên tiếp ra đủ 3 đòn, đòn thứ ba đánh bật.</div>
+      <div><b>Chém:</b> chuột trái hoặc nút đỏ lớn, mỗi lần bấm một nhát: quét trái sang phải, quét phải sang trái, rồi đâm tới lao người đánh bật địch.</div>
       <div><b>Xoay camera:</b> kéo chuột hoặc vuốt nửa phải màn hình.</div>
       <div><b>Lướt né:</b> Space. Lúc lướt bạn không bị trúng đòn: dùng nó để tránh vòng đỏ cảnh báo của yêu vương.</div>
       <div><b>Chiêu thức:</b> 1–4, tốn linh lực (thanh xanh). Mỗi chiêu mang một hệ và để lại dấu trên quái. Chiêu khác hệ đánh vào dấu sẽ <b>kích nổ phản ứng</b>, tích Khí tổ hợp (thanh vàng) cho <b>Tuyệt kỹ</b> (R).</div>
@@ -76,13 +77,11 @@ function boot(data) {
   const begin = () => { offline(game); if (!$('modal').classList.contains('open')) tutorial(); };
   if (!S.name) {
     $('start').hidden = false;
-    game.toggleAuto(true);
     const go = () => {
       const v = $('nameIn').value.trim().slice(0, 16);
       if (!v) { $('nameIn').focus(); toast('Hãy đặt một đạo hiệu'); return; }
       S.name = v; saveLocal();
       $('start').hidden = true;
-      game.toggleAuto(false);
       game.canvas.focus();
       tutorial();
       net.pushRank();

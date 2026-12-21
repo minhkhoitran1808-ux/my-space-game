@@ -192,8 +192,8 @@ export function buildVillage(world, G, kind, heightAt, tmat) {
   house(0, 21.5, Math.PI, 9, 5.6, 3.1, true);
   gate(-12);
   well(-5.5, 1.5);
-  stall(5.6, -6.5, -Math.PI / 2 + 0.2);
-  stall(-5.8, -8.2, Math.PI / 2 - 0.2);
+  stall(7.0, -7.2, -Math.PI / 2 + 0.2);
+  stall(-7.0, -8.6, Math.PI / 2 - 0.2);
   for (const [x, z] of [[-2.4, -10], [2.4, -10], [-2.4, 0], [2.4, 0], [-2.6, 15], [2.6, 15]]) lampPost(x, z);
   crates(7.8, 1.5); crates(-7.6, 10.5);
   return V;

@@ -255,6 +255,9 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--jade)}
   .bag{grid-template-columns:repeat(3,minmax(0,1fr))}
   .res{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
+@media (max-width:760px) and (orientation:portrait){
+  #nav{display:grid;grid-template-columns:repeat(2,50px);bottom:auto;top:calc(max(12px,env(safe-area-inset-top)) + 118px);max-width:none}
+}
 @media (max-height:520px) and (min-width:600px){
   .me{width:min(250px,32vw)}.me .av{width:44px;height:44px}.me .nm{font-size:14px}.me .rl{font-size:12px;margin-bottom:2px}
   .top{width:min(300px,32vw)}.zn{font-size:15px}

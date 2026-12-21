@@ -118,7 +118,7 @@ export class World {
   clear() {
     for (const g of [this.group, this.arena]) if (g) {
       this.scene.remove(g);
-      g.traverse(o => { if (o.isMesh || o.isInstancedMesh) { o.geometry.dispose(); (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); } });
+      g.traverse(o => { if (o.isMesh || o.isInstancedMesh || o.isPoints || o.isLine) { o.geometry.dispose(); (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { for (const k of ['map', 'alphaMap', 'emissiveMap']) if (m[k] && !m[k].userData?.keep) m[k].dispose(); m.dispose(); }); } });
     }
     this.group = this.arena = null; this.colliders = []; this.anim = []; this.fades = []; this.houses = []; this.pathB = null;
   }

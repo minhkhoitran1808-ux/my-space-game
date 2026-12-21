@@ -289,10 +289,11 @@ export function openPanel(k, t) {
   panel = k; if (t) tab[k] = t;
   for (const b of $('nav').children) b.classList.toggle('on', b.dataset.p === k);
   $('panel').classList.add('open');
+  G.paused = !G.auto && !G.duel;
   render(true);
 }
 export function closePanel() {
-  panel = null; $('panel').classList.remove('open');
+  panel = null; $('panel').classList.remove('open'); G.paused = false;
   for (const b of $('nav').children) b.classList.remove('on');
 }
 const PANELS = {

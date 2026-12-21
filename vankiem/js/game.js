@@ -205,7 +205,7 @@ export class Game {
       cv.setPointerCapture?.(e.pointerId);
       const touch = e.pointerType === 'touch';
       const p = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: 0, btn: e.button, joy: false };
-      if (touch && e.clientX < this.W * 0.45 && !this.joyId) { p.joy = true; this.joyId = e.pointerId; this.joyShow(e.clientX, e.clientY); }
+      if (touch && e.clientX < this.W * 0.45 && this.joyId == null) { p.joy = true; this.joyId = e.pointerId; this.joyShow(e.clientX, e.clientY); }
       ptrs.set(e.pointerId, p);
       if (!touch && e.button === 0) { this.clickT = performance.now(); }
     });
