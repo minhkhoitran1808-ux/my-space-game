@@ -32,7 +32,7 @@ export function newSave() {
     ach: {},
     daily: { date: '', prog: {}, claimed: {}, login: false },
     pvp: { rating: 1000, w: 0, l: 0, honor: 0 },
-    set: { autoSalvage: 0, autoPotion: true, quality: 'auto', qv: 1, camShake: true, style: 'vivid' },
+    set: { autoSalvage: 0, autoPotion: true, quality: 'auto', qv: 1, camShake: true, style: 'vivid', sfx: 0.8, mus: 0.5, vib: true },
     tutorial: 0,
     // kỹ năng: own = { id: bậc }, pages = tàn trang bí kíp, slots = 4 ô chủ động, codex = phản ứng đã khám phá
     skills: { own: { kiemkhi: 1 }, pages: {}, slots: ['kiemkhi', null, null, null], guard: 'kimquang', codex: {} },

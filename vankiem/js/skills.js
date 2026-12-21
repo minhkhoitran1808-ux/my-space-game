@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { ELEM, SKILLS, SKILL_BY, LINKS, GUARDS, ULTS, REACTIONS, QI_MAX, BREAK, SHIELD, ZONES } from './data.js';
 import { S, emit, rnd, track, discover } from './state.js';
+import { sfx, vib } from './audio.js';
 import { crescentGeo, crescentMat, sigilMesh, flyingSword, setOpacity, FXK } from './fxlib.js';
 
 const V3 = THREE.Vector3;
@@ -53,6 +54,7 @@ export function castSlot(g, u, slot) {
     aim(g, u, 16);
     const ctx = mkCtx(g, u, U.mul * (1 + spell / 100), el, 16);
     ULT[el](g, u, ctx);
+    if (u.isPlayer) { sfx('ult', el); vib('ult'); }
     g.text(u.root.position, U.n, 'ult', u.h + 1.1, ELEM[el].css);
     if (u.isPlayer) g.netFx('sk', { id: 'ult:' + el, ...pos(ctx) });
     return true;
@@ -65,6 +67,7 @@ export function castSlot(g, u, slot) {
     u.mp -= G.mp; u.cds[id] = G.cd * (1 - (u.st.cdr || 0) / 100); u.atkT = -1;
     if (u.isPlayer) track('skills');
     GUARD[id](g, u, mkCtx(g, u, G.mul * (1 + spell / 100), null, 4));
+    if (u.isPlayer) sfx('guard');
     if (u.isPlayer) g.netFx('sk', { id: 'guard:' + id });
     return true;
   }
@@ -79,6 +82,7 @@ export function castSlot(g, u, slot) {
     aim(g, u, 14);
     const ctx = mkCtx(g, u, L.mul * (1 + spell / 100) * tierMul(kit, id), L.el, 14);
     LINK[sk.link.to](g, u, ctx);
+    if (u.isPlayer) sfx('link', L.el);
     u.qi = Math.min(QI_MAX, (u.qi || 0) + 5);
     if (ctx.t) addBreak(g, ctx.t, BREAK.link);
     g.text(u.root.position, L.n, 'link', u.h + 0.9, ELEM[L.el].css);
@@ -95,6 +99,7 @@ export function castSlot(g, u, slot) {
   aim(g, u, sk.rng + 2);
   const ctx = mkCtx(g, u, sk.mul * (1 + spell / 100) * tierMul(kit, id), sk.el, sk.rng);
   CAST[id](g, u, ctx);
+  if (u.isPlayer) sfx('cast', sk.el);
   if (u.isPlayer) g.netFx('sk', { id, ...pos(ctx) });
   return true;
 }
@@ -622,6 +627,7 @@ function react(g, src, tgt, rid, el) {
   addBreak(g, tgt, tgt.boss ? BREAK.boss : BREAK.elite);
   if (tgt.esh) g.shieldHit(tgt, SHIELD.react);
   if (src.isPlayer) {
+    if (shown) { sfx('react', el); vib('react'); }
     if (discover(rid)) emit('discover', rid);
     emit('react', rid);
   }

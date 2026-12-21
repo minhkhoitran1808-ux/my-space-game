@@ -8,6 +8,7 @@ import * as SK from './skills.js';
 import { buildHero, buildCreature } from './models.js';
 import { World, heightAt, BOUND, inVillage } from './world.js';
 import { Post, U as LOOK } from './look.js';
+import { sfx, vib } from './audio.js';
 import { crescentGeo, crescentMat, sigilMesh, shieldMat, flyingSword, setOpacity, FXK } from './fxlib.js';
 
 const V3 = THREE.Vector3;
@@ -578,6 +579,7 @@ export class Game {
     u.dodgeDir.copy(mv || u.aiDodgeDir || dirOf(u.yaw)).normalize();
     u.yaw = Math.atan2(u.dodgeDir.x, u.dodgeDir.z);
     u.dodgeT = 0.3; u.dodgeCd = 0.85; u.invul = 0.34; u.atkT = -1; u.dashSpd = 0; u.pdDone = false;
+    if (u.isPlayer) { sfx('dodge'); vib('dodge'); }
     SK.onEvent(u, 'dodge');
     this.parts.emit(u.pos.x, u.pos.y + 0.8, u.pos.z, { n: 14, col: 0xdff6ff, spd: 2, life: 0.5, size: 0.3, grav: 0 });
     if (u.isPlayer) this.netFx('dodge');
@@ -585,7 +587,7 @@ export class Game {
   potion(u = this.player) {
     if (!u || u.dead || u.potCd > 0 || S.potions <= 0 || !u.isPlayer) return;
     if (this.duel) return emit('toast', 'Không dùng đan dược trong luận kiếm');
-    S.potions--; u.potCd = 8;
+    S.potions--; u.potCd = 8; sfx('potion');
     this.heal(u, u.mhp * 0.4);
     this.parts.emit(u.pos.x, u.pos.y + 1, u.pos.z, { n: 30, col: 0x7aff9a, col2: 0xffffff, spd: 2, up: 3, life: 0.9, size: 0.3, grav: -1 });
   }
@@ -600,6 +602,7 @@ export class Game {
   swingFx(u, f) {
     const col = u.isPlayer ? this.weaponGlow() : (u.glowCol || 0xff8a8a);
     const y = u.pos.y + 1.05;
+    if (u.isPlayer) sfx('swing', u.combo);
     if (u.combo !== 3) {
       const d = u.combo === 1 ? 1 : -1; // 1: trái -> phải
       const mesh = new THREE.Mesh(crescentGeo(), crescentMat(col));
@@ -757,6 +760,7 @@ export class Game {
       return est;
     }
     const d = this.applyDamage(tgt, raw, s.lv, crit, o.kb, o.dot);
+    if (src?.isPlayer && d > 0 && !o.dot) vib(crit ? 'crit' : 'hit');
     if (s.ls && src.kind === 'hero' && d > 0 && !o.dot) src.hp = Math.min(src.mhp, src.hp + d * s.ls / 100);
     if (tgt.dead) this.onKill(tgt, src);
     else if (o.el) SK.hitElem(this, src, tgt, o.el, o);
@@ -790,7 +794,7 @@ export class Game {
     this.text(tgt.root.position, Math.round(d) + (crit ? '!' : ''), cls, tgt.h);
     const c = tgt.isPlayer ? 0xff5a5a : 0xffe0a0;
     if (!dot) this.parts.emit(tgt.pos.x, tgt.pos.y + tgt.h * 0.55, tgt.pos.z, { n: crit ? 14 : 7, col: c, col2: 0xffffff, spd: crit ? 7 : 4, life: 0.4, size: 0.22 });
-    if (!tgt.isPlayer && d > 0 && !dot) this.slashMark(tgt, crit);
+    if (!tgt.isPlayer && d > 0 && !dot) { this.slashMark(tgt, crit); if (this.player && d2(tgt.pos, this.player.pos) < 22) sfx('hit', crit); }
     if (tgt.isPlayer) { this.shake = Math.max(this.shake, 0.18); emit('hurt'); if (tgt.state.mode !== 'atk' && tgt.castT <= 0) tgt.hurtT = 0.18; }
     if (tgt.hp <= 0) { tgt.hp = 0; tgt.dead = true; tgt.deadT = 0; }
     return d;

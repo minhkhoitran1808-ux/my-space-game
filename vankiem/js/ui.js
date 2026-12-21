@@ -11,6 +11,7 @@ import {
 } from './state.js';
 import { defaultKit, ultOf } from './skills.js';
 import { portrait } from './models.js';
+import { sfx, vib, applyVol } from './audio.js';
 import { DUEL_HP } from './game.js';
 
 const $ = id => document.getElementById(id);
@@ -288,7 +289,7 @@ export function openPanel(k, t) {
   if (G.duel) return;
   panel = k; if (t) tab[k] = t;
   for (const b of $('nav').children) b.classList.toggle('on', b.dataset.p === k);
-  $('panel').classList.add('open');
+  $('panel').classList.add('open'); sfx('open');
   G.paused = !G.auto && !G.duel;
   render(true);
 }
@@ -588,6 +589,7 @@ function showPull(cards) {
   let i = 0;
   const step = () => { if (i < els.length && $('modal').classList.contains('open')) { els[i++].classList.add('flip'); setTimeout(step, cards[i - 1].hi ? 420 : 160); } };
   setTimeout(step, 350);
+  const top = Math.max(...cards.map(c => c.r)); setTimeout(() => { sfx('gacha', top); if (top >= 2) vib('gacha'); }, 300);
   $('mb').onclick = e => {
     const a = e.target.closest('[data-a]')?.dataset.a;
     if (a === 'all') { els.forEach(x => x.classList.add('flip')); i = els.length; }
@@ -761,6 +763,9 @@ function pSet(pb) {
     <div class="set"><label for="sPot">Tự dùng Hồi Huyết Đan khi dưới 35% sinh lực</label><input type="checkbox" id="sPot" ${s.autoPotion ? 'checked' : ''}></div>
     <div class="set"><label for="sSalv">Tự phân giải đồ rơi yếu hơn đồ đang mặc</label><select id="sSalv"><option value="-1">Tắt</option>${GRADES.slice(0, 3).map((g, i) => `<option value="${i}">${g.n} trở xuống</option>`).join('')}</select></div>
     <div class="set"><label for="sShake">Rung màn hình</label><input type="checkbox" id="sShake" ${s.camShake ? 'checked' : ''}></div>
+    <div class="set"><label for="sSfx">Âm thanh hiệu ứng</label><input type="range" id="sSfx" min="0" max="100" step="5" value="${Math.round((s.sfx ?? 0.8) * 100)}" style="width:150px"></div>
+    <div class="set"><label for="sMus">Nhạc nền</label><input type="range" id="sMus" min="0" max="100" step="5" value="${Math.round((s.mus ?? 0.5) * 100)}" style="width:150px"></div>
+    <div class="set"><label for="sVib">Rung máy khi đánh trúng, bị thương, kích nổ (điện thoại)</label><input type="checkbox" id="sVib" ${s.vib !== false ? 'checked' : ''}></div>
     <h3>Điều khiển</h3><div class="card" style="font-size:14px">
       <div><b>Máy tính:</b> WASD di chuyển · Chuột trái chém (giữ để chém liên hoàn) · Kéo chuột xoay camera, lăn chuột thu phóng · Space/Shift lướt né · 1 2 3 kỹ năng · H uống đan · T tự động · Q/E xoay camera · C B G M P N mở các bảng.</div>
       <div style="margin-top:6px"><b>Điện thoại:</b> chạm nửa trái màn hình để hiện cần điều khiển, vuốt nửa phải để xoay camera, các nút bên phải để chém, né và dùng kỹ năng.</div></div>
@@ -774,6 +779,11 @@ function pSet(pb) {
   pb.querySelector('#sPot').onchange = e => { s.autoPotion = e.target.checked; saveLocal(); };
   pb.querySelector('#sSalv').onchange = e => { s.autoSalvage = +e.target.value; saveLocal(); };
   pb.querySelector('#sShake').onchange = e => { s.camShake = e.target.checked; saveLocal(); };
+  pb.querySelector('#sSfx').oninput = e => { s.sfx = +e.target.value / 100; applyVol(); };
+  pb.querySelector('#sSfx').onchange = () => { saveLocal(); sfx('hit', true); };
+  pb.querySelector('#sMus').oninput = e => { s.mus = +e.target.value / 100; applyVol(); };
+  pb.querySelector('#sMus').onchange = () => saveLocal();
+  pb.querySelector('#sVib').onchange = e => { s.vib = e.target.checked; saveLocal(); if (s.vib) vib('react'); };
   pb.querySelector('#exp').onclick = async () => {
     const code = btoa(unescape(encodeURIComponent(JSON.stringify(S))));
     try { await navigator.clipboard.writeText(code); toast('Đã sao chép mã lưu'); }

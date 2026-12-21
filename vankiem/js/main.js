@@ -4,6 +4,7 @@ import { Net } from './net.js';
 import { initUI, hudTick, toast, modal, closeModal, fmt } from './ui.js';
 import { S, loadLocal, setState, saveLocal, gainExp, ensureDaily } from './state.js';
 import { ZONES } from './data.js';
+import { initAudio, tick as audioTick } from './audio.js';
 
 const $ = id => document.getElementById(id);
 
@@ -60,7 +61,7 @@ function boot(data) {
   catch (e) { fail('Trình duyệt này chưa bật WebGL nên không vẽ được thế giới 3D. Hãy thử Chrome, Edge, Firefox hoặc Safari bản mới.'); return; }
   const net = new Net(game);
   window.__vk = { game, net, S: () => S };
-  initUI(game, net);
+  initUI(game, net); initAudio();
   game.setQuality(S.set.quality); game.post.setStyle(S.set.style || 'vivid');
   game.startZone(Math.max(0, Math.min(S.zone, S.unlocked - 1)));
 
@@ -68,7 +69,7 @@ function boot(data) {
   const loop = now => {
     const real = (now - last) / 1000, dt = Math.min(0.05, real); last = now;
     if (real < 1) game.perfTick(real);
-    try { game.update(dt); hudTick(dt); } catch (e) { console.error(e); }
+    try { game.update(dt); hudTick(dt); audioTick(game, dt); } catch (e) { console.error(e); }
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
