@@ -1,0 +1,25 @@
+rules_version = '2';
+// Luật bảo mật Firestore cho Vân Kiếm Lục: dán vào Firebase Console → Firestore Database → Rules
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // tiến trình: mỗi người chỉ đọc/ghi bản lưu của chính mình
+    match /data/users/{uid}/save {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['json', 't'])
+        && request.resource.data.json is string && request.resource.data.json.size() < 900000
+        && request.resource.data.t is number;
+    }
+    // bảng xếp hạng: ai cũng xem được, chỉ chủ ghi dòng của mình, dữ liệu phải hợp lệ
+    match /rank/{uid} {
+      allow read: if true;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+      allow write: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['n', 'lv', 'cp', 'r', 'w', 'l', 't'])
+        && request.resource.data.n is string && request.resource.data.n.size() <= 16
+        && request.resource.data.lv is int && request.resource.data.lv >= 1 && request.resource.data.lv <= 100
+        && request.resource.data.cp is number && request.resource.data.r is number && request.resource.data.r <= 5000
+        && request.resource.data.w is int && request.resource.data.l is int && request.resource.data.t is number;
+    }
+  }
+}

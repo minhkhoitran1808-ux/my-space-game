@@ -202,7 +202,7 @@ select,input[type=text]{font:inherit;font-size:16px;color:var(--ink);background:
 input[type=checkbox]{width:22px;height:22px;accent-color:var(--jade)}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 /* modal */
-#modal{position:absolute;inset:0;background:rgba(5,12,11,.72);display:none;place-items:center;z-index:40;padding:16px}
+#modal{position:absolute;inset:0;background:rgba(5,12,11,.72);display:none;place-items:center;z-index:60;padding:16px}
 #modal.open{display:grid}
 .mb{width:min(560px,100%);max-height:92vh;overflow:auto;background:var(--panel);border:1px solid var(--gold);border-radius:16px;padding:18px;-webkit-user-select:text;user-select:text;touch-action:pan-y}
 .mb h2{margin:0 0 6px;font-size:26px;line-height:1.1}
@@ -339,6 +339,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--jade)}
       <div class="sub">Một kiếm phá vân, vạn yêu quy phục</div>
       <input type="text" id="nameIn" maxlength="16" placeholder="Đạo hiệu của bạn" autocomplete="off" aria-label="Đạo hiệu">
       <button class="btn gold" id="startBtn">Nhập thế</button>
+      <button class="btn ghost" id="startLogin" hidden style="margin-top:10px">Đã có tài khoản? Đăng nhập</button>
       <div class="note">Tiến trình được lưu trên trình duyệt này. Bản thử nghiệm 0.7.</div>
     </div>
   </div>

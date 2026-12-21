@@ -2,7 +2,7 @@
 import { Game } from './game.js';
 import { Net } from './net.js';
 import { initUI, hudTick, toast, modal, closeModal, fmt } from './ui.js';
-import { S, loadLocal, setState, saveLocal, gainExp, ensureDaily } from './state.js';
+import { S, on, loadLocal, setState, saveLocal, gainExp, ensureDaily } from './state.js';
 import { ZONES } from './data.js';
 import { initAudio, tick as audioTick } from './audio.js';
 
@@ -91,6 +91,8 @@ function boot(data) {
     $('nameIn').onkeydown = e => { if (e.key === 'Enter') go(); };
   } else begin();
 
+  // tải tiến trình từ tài khoản: dựng lại nhân vật & khu, bỏ màn đặt tên nếu tài khoản đã có tên
+  on('cloudLoaded', () => { if (S.name && !$('start').hidden) { $('start').hidden = true; } game.startZone(Math.max(0, Math.min(S.zone, S.unlocked - 1))); });
   net.init();
   setInterval(() => { saveLocal(); net.cloudSave(); }, 20000);
   addEventListener('visibilitychange', () => { if (document.hidden) { saveLocal(); net.cloudSave(true); } });

@@ -17,7 +17,12 @@ export class Net {
   }
 
   async init() {
-    if (!window.claude?.use) { this.status = 'offline'; emit('net'); return; }
+    if (!window.claude?.use) {
+      this.status = 'offline'; emit('net');
+      // APK / web độc lập: tài khoản & lưu online qua Firebase nếu đã có cấu hình
+      try { const A = await import('./account.js'); this.acct = A; await A.startFirebase(this); } catch (e) { console.error(e); }
+      return;
+    }
     this.status = 'connecting'; emit('net');
     try {
       const [room, user, db] = await Promise.all([
@@ -154,20 +159,39 @@ export class Net {
   }
 
   // ---------- lưu đám mây & bảng xếp hạng ----------
-  async cloudLoad() {
+  async cloudLoad(tries = 0) {
+    const uid = this.uid;
     try {
-      const snap = await this.db.doc(`data/users/${this.uid}/save`).get();
-      if (snap.exists) {
-        const d = snap.data();
-        const remote = typeof d.json === 'string' ? JSON.parse(d.json) : null;
-        if (remote && (remote.savedAt || 0) > (S.savedAt || 0) + 5000) {
-          setState(remote); saveLocal();
-          emit('toast', 'Đã tải tiến trình từ đám mây');
-          emit('cloudLoaded');
-        }
-      }
+      const snap = await this.db.doc(`data/users/${uid}/save`).get();
+      if (uid !== this.uid) return;
+      const remote = snap.exists && typeof snap.data().json === 'string' ? JSON.parse(snap.data().json) : null;
+      const fresh = !S.name || (S.lv <= 1 && !S.acctUid);
+      if (!remote) S.acctUid = uid;
+      else if (S.acctUid && S.acctUid !== uid && !fresh) {
+        // máy này đang giữ tiến trình của tài khoản khác: để người chơi chọn
+        this.conflict = { uid, remote };
+        emit('acctConflict', { lv: remote.lv || 1, name: remote.name || '', mine: { lv: S.lv, name: S.name } });
+        return;
+      } else if (fresh || (remote.savedAt || 0) > (S.savedAt || 0) + 5000) {
+        setState({ ...remote, acctUid: uid }); saveLocal();
+        emit('toast', 'Đã tải tiến trình từ đám mây');
+        emit('cloudLoaded');
+      } else S.acctUid = uid;
       this.cloudReady = true;
-    } catch (e) { this.cloudReady = false; }
+      if (!remote) this.cloudSave(true);
+    } catch (e) {
+      this.cloudReady = false; console.warn('cloudLoad', tries, e?.code || e?.message || e);
+      // vừa đổi tài khoản: phiên đăng nhập của kho dữ liệu có thể chưa kịp cập nhật, thử lại
+      if (uid === this.uid && tries < 5) setTimeout(() => { if (uid === this.uid) this.cloudLoad(tries + 1); }, 700 * (tries + 1));
+    }
+  }
+  resolveConflict(useRemote) {
+    const c = this.conflict; if (!c || c.uid !== this.uid) return;
+    this.conflict = null;
+    if (useRemote) { setState({ ...c.remote, acctUid: c.uid }); saveLocal(); emit('cloudLoaded'); emit('toast', 'Đã tải tiến trình của tài khoản'); }
+    else { S.acctUid = c.uid; saveLocal(); }
+    this.cloudReady = true;
+    if (!useRemote) this.cloudSave(true);
   }
   async cloudSave(force) {
     if (!this.db || !this.uid || !this.cloudReady || this.saving) return;

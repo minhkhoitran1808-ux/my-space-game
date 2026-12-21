@@ -111,6 +111,13 @@ export function initUI(game, net) {
   on('peers', () => { if (panel === 'duel') schedule(); });
   on('net', () => { if (panel === 'duel') schedule(); });
   on('reset', () => { renderZoneHud(); schedule(); actIcons(); });
+  on('acct', () => { if (panel === 'set') schedule(); const sl = $('startLogin'); if (sl) { sl.hidden = !(N.acct?.acct.on && N.acct.acct.state === 'online' && N.acct.acct.kind === 'guest'); sl.onclick = () => acctForm(false); const nt = sl.parentNode.querySelector('.note'); if (nt && N.acct?.acct.state === 'online') nt.textContent = `Tiến trình tự lưu online. Bản thử nghiệm ${VERSION}.`; } });
+  on('acctConflict', c => modal(`<h2>Chọn tiến trình</h2>
+    <p>Tài khoản này đã có tiến trình trên mạng: <b>${esc(c.name || 'Đạo hữu')}</b>, cấp <b>${c.lv}</b>.</p>
+    <p>Máy này đang có: <b>${esc(c.mine.name || 'Đạo hữu')}</b>, cấp <b>${c.mine.lv}</b>.</p>
+    <p class="muted">Bên không được chọn sẽ bị thay thế.</p>
+    <div class="acts"><button class="btn ghost" data-a="mine">Giữ tiến trình máy này</button><button class="btn gold" data-a="remote">Dùng tiến trình tài khoản</button></div>`, false));
+  $('mb').addEventListener('click', e => { const a = e.target.closest('[data-a]')?.dataset.a; if ((a === 'mine' || a === 'remote') && N.conflict) { N.resolveConflict(a === 'remote'); closeModal(); if (a === 'remote') G.startZone(Math.max(0, Math.min(S.zone, S.unlocked - 1))); } });
   dots(); actIcons();
 }
 let bottleT = 0;
@@ -755,6 +762,56 @@ function pQuest(pb) {
 }
 
 // ---------- Cài đặt ----------
+// ---------- tài khoản (APK / web độc lập, qua Firebase) ----------
+function acctCard() {
+  const A = N.acct?.acct;
+  if (!A?.on) return '';
+  const st = A.state === 'error' ? '<span style="color:var(--red)">Lỗi kết nối</span>' : A.state === 'connecting' ? 'Đang kết nối…' : '';
+  const who = A.kind === 'guest' ? 'Khách (tiến trình gắn với máy này)' : A.kind === 'google' ? `Google · ${esc(A.email)}` : `Email · ${esc(A.email)}`;
+  return `<h3>Tài khoản</h3><div class="card">
+    <div class="row"><b class="grow">${who}</b>${st}</div>
+    <p class="muted" style="margin:6px 0">${A.kind === 'guest' ? 'Tiến trình đã tự lưu online. Gắn email để đăng nhập lại khi đổi máy hoặc cài lại game, không mất gì.' : 'Tiến trình tự lưu online mỗi phút và khi thoát game. Đăng nhập email này trên máy khác để chơi tiếp.'}</p>
+    <div class="row" style="flex-wrap:wrap">${A.kind === 'guest'
+      ? `<button class="btn sm gold" id="acReg">Gắn email</button><button class="btn sm ghost" id="acLog">Đăng nhập tài khoản có sẵn</button>${N.acct.googleReady() ? '<button class="btn sm" id="acGg">Đăng nhập Google</button>' : ''}`
+      : `<button class="btn sm" id="acSave">Lưu ngay</button><button class="btn sm ghost" id="acOut">Đăng xuất</button>`}</div></div>`;
+}
+export function acctForm(reg) {
+  modal(`<h2>${reg ? 'Gắn email cho tài khoản' : 'Đăng nhập'}</h2>
+    <p class="muted">${reg ? 'Tiến trình hiện tại được giữ nguyên và gắn vào email này.' : 'Đăng nhập tài khoản đã gắn email trước đó.'}</p>
+    <div class="set"><label for="acE">Email</label><input type="email" id="acE" autocomplete="email" style="width:210px"></div>
+    <div class="set"><label for="acP">Mật khẩu${reg ? ' (ít nhất 6 ký tự)' : ''}</label><input type="password" id="acP" autocomplete="${reg ? 'new-password' : 'current-password'}" style="width:210px"></div>
+    <p id="acM" class="muted" style="min-height:1.2em"></p>
+    <div class="acts">${reg ? '' : '<button class="btn ghost" data-a="fg">Quên mật khẩu</button>'}<button class="btn ghost" data-a="c">Hủy</button><button class="btn gold" data-a="go">${reg ? 'Gắn email' : 'Đăng nhập'}</button></div>`, true);
+  const msg = t => { $('acM').textContent = t; };
+  $('mb').onclick = async e => {
+    const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
+    if (a === 'c') return closeModal();
+    const em = $('acE').value, pw = $('acP').value;
+    try {
+      if (a === 'fg') { await N.acct.resetPw(em); msg('Đã gửi thư đặt lại mật khẩu'); return; }
+      msg('Đang xử lý…');
+      if (reg) await N.acct.register(em, pw); else await N.acct.login(em, pw);
+      if (!N.conflict) closeModal();
+      toast(reg ? 'Đã gắn email: tiến trình được lưu vào tài khoản' : 'Đã đăng nhập');
+    } catch (er) { msg(N.acct.errText(er)); }
+  };
+}
+function bindAcct(pb) {
+  const on = (id, f) => { const b = pb.querySelector(id); if (b) b.onclick = f; };
+  on('#acReg', () => acctForm(true));
+  on('#acLog', () => acctForm(false));
+  on('#acGg', async () => { try { await N.acct.google(); toast('Đã đăng nhập Google'); } catch (er) { toast(N.acct.errText(er)); } });
+  on('#acSave', async () => { await N.acct.saveNow(); toast('Đã lưu online'); });
+  on('#acOut', () => {
+    modal(`<h2>Đăng xuất</h2><p>Tiến trình đã được lưu vào tài khoản. Sau khi đăng xuất, máy này sẽ bắt đầu lại từ đầu với tư cách khách. Đăng nhập lại bất cứ lúc nào để chơi tiếp.</p>
+      <div class="acts"><button class="btn ghost" data-a="c">Hủy</button><button class="btn red" data-a="ok">Đăng xuất</button></div>`, true);
+    $('mb').onclick = async e => {
+      const a = e.target.closest('[data-a]')?.dataset.a;
+      if (a === 'c') closeModal();
+      if (a === 'ok') { try { await N.acct.logout(); wipe(); closeModal(); closePanel(); location.reload(); } catch (er) { toast(N.acct.errText(er)); } }
+    };
+  });
+}
 function pSet(pb) {
   const s = S.set;
   pb.innerHTML = `<div class="set"><label for="sName">Đạo hiệu</label><input type="text" id="sName" maxlength="16" value="${esc(S.name)}" style="width:180px"></div>
@@ -769,7 +826,8 @@ function pSet(pb) {
     <h3>Điều khiển</h3><div class="card" style="font-size:14px">
       <div><b>Máy tính:</b> WASD di chuyển · Chuột trái chém (giữ để chém liên hoàn) · Kéo chuột xoay camera, lăn chuột thu phóng · Space/Shift lướt né · 1 2 3 kỹ năng · H uống đan · T tự động · Q/E xoay camera · C B G M P N mở các bảng.</div>
       <div style="margin-top:6px"><b>Điện thoại:</b> chạm nửa trái màn hình để hiện cần điều khiển, vuốt nửa phải để xoay camera, các nút bên phải để chém, né và dùng kỹ năng.</div></div>
-    <h3>Dữ liệu</h3><div class="card"><p class="muted" style="margin-top:0">Tiến trình lưu trong trình duyệt này${N.uid ? ' và trên đám mây của artifact' : ''}. Sao chép mã lưu để chuyển sang máy khác.</p>
+    ${acctCard()}
+    <h3>Dữ liệu</h3><div class="card"><p class="muted" style="margin-top:0">Tiến trình lưu trong trình duyệt này${N.acct?.acct.on ? ' và online theo tài khoản' : N.uid ? ' và trên đám mây của artifact' : ''}. Sao chép mã lưu để chuyển sang máy khác.</p>
       <div class="row" style="flex-wrap:wrap"><button class="btn sm" id="exp">Sao chép mã lưu</button><button class="btn sm ghost" id="imp">Nhập mã lưu</button><button class="btn sm red" id="rst">Chơi lại từ đầu</button></div></div>
     <p class="tip">Vân Kiếm Lục bản ${VERSION}</p>`;
   pb.querySelector('#sQ').value = s.quality; pb.querySelector('#sSalv').value = s.autoSalvage; pb.querySelector('#sSty').value = s.style || 'vivid';
@@ -784,6 +842,7 @@ function pSet(pb) {
   pb.querySelector('#sMus').oninput = e => { s.mus = +e.target.value / 100; applyVol(); };
   pb.querySelector('#sMus').onchange = () => saveLocal();
   pb.querySelector('#sVib').onchange = e => { s.vib = e.target.checked; saveLocal(); if (s.vib) vib('react'); };
+  bindAcct(pb);
   pb.querySelector('#exp').onclick = async () => {
     const code = btoa(unescape(encodeURIComponent(JSON.stringify(S))));
     try { await navigator.clipboard.writeText(code); toast('Đã sao chép mã lưu'); }
@@ -793,7 +852,7 @@ function pSet(pb) {
     modal(`<h2>Nhập mã lưu</h2><p class="muted">Dán mã lưu vào đây. Tiến trình hiện tại sẽ bị thay thế.</p><textarea id="impT" style="width:100%;height:140px;font-size:12px;background:#0a1614;color:var(--ink);border:1px solid var(--line);border-radius:8px"></textarea><div class="acts"><button class="btn ghost" data-a="c">Hủy</button><button class="btn red" data-a="ok">Nhập</button></div>`, true);
     $('mb').onclick = e => {
       const a = e.target.dataset.a; if (a === 'c') closeModal();
-      if (a === 'ok') { try { const o = JSON.parse(decodeURIComponent(escape(atob($('impT').value.trim())))); if (!o || typeof o.lv !== 'number') throw 0; setState(o); saveLocal(); closeModal(); closePanel(); G.startZone(Math.min(S.zone, S.unlocked - 1)); toast('Đã nhập tiến trình'); } catch (er) { toast('Mã lưu không hợp lệ'); } }
+      if (a === 'ok') { try { const o = JSON.parse(decodeURIComponent(escape(atob($('impT').value.trim())))); if (!o || typeof o.lv !== 'number') throw 0; setState(o); if (N.uid) S.acctUid = N.uid; saveLocal(); closeModal(); closePanel(); G.startZone(Math.min(S.zone, S.unlocked - 1)); toast('Đã nhập tiến trình'); } catch (er) { toast('Mã lưu không hợp lệ'); } }
     };
   };
   pb.querySelector('#rst').onclick = () => {
