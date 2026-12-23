@@ -116,6 +116,8 @@ for (const k in YSK) YSK[k].sk.forEach((s, i) => { s.id ||= s.a; });
 
 function begin(g, u, s, tgt) { u.act = { s, ev: 0 }; u.atkT = 0; u.atkDur = s.dur; u.atkKind = 'yeu'; u.hitDone = true; (u.scd ||= {})[s.id] = s.cd * (u.elite ? 0.75 : u.rage ? 0.75 : 1) * rnd(0.85, 1.2); if (s.n) mix(g, u, s.n); s.start?.(g, u, tgt, u.act); }
 
+export { begin as yeuCast }; // để phòng thử gọi thẳng một chiêu
+
 // một nhịp của yêu thú đang giao chiến; trả về tốc độ di chuyển để nhân vật bước chân cho khớp
 export function yeuStep(g, u, tgt, dist, spd, dt) {
   const K = YSK[u.key], st = u.state, face = Math.atan2(tgt.pos.x - u.pos.x, tgt.pos.z - u.pos.z); u.scd ||= {}; for (const k in u.scd) u.scd[k] -= dt; if (u.howlT > 0) { u.howlT -= dt; spd *= 1.25; } if (u.rage) spd *= 1.15; st.alert = 1; st.glow = (u.rage ? 1.1 : 0) + (u.howlT > 0 ? 0.8 : 0) + (u.elite ? 0.35 : 0);
