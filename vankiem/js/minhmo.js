@@ -39,7 +39,7 @@ export class Souls {
   update(dt) {
     const Q = this.Q, g = Q.g, p = g.player, P = p.pos; this.t += dt; const q = this.path[this.path.length - 1]; if (!q || Math.hypot(q.x - P.x, q.z - P.z) > 0.35) { if (q && Math.hypot(q.x - P.x, q.z - P.z) > 8) this.path = []; this.path.push({ x: P.x, z: P.z }); if (this.path.length > 90) this.path.shift(); }
     if (p.dead) { while (this.tail.length) this.drop(this.tail[0], 'Lạc mất rồi'); }
-    if ((this.cool = (this.cool || 0) - dt) <= 0 && this.tail.length && this.hp !== undefined && p.hp < this.hp - p.mhp * 0.07) { this.cool = 4; this.drop(this.tail[this.tail.length - 1], 'Sợ quá, chạy mất!'); } this.hp = p.hp;
+    if ((this.cool = (this.cool || 0) - dt) <= 0 && this.tail.length && this.hp !== undefined && p.hp < this.hp - p.mhp * 0.13) { this.cool = 6; this.drop(this.tail[this.tail.length - 1], 'Sợ quá, chạy mất!'); } this.hp = p.hp;
     for (const o of this.L) { const m = o.m.position; let x = m.x, z = m.z, k = 5; if (o.st === 'home') { if (!o.m.visible) continue; m.y += dt * 4.5; o.m.scale.multiplyScalar(1 - dt * 0.9); o.m.rotation.y += dt * 7; if ((o.h -= dt) <= 0) o.m.visible = false; continue; }
       if (o.st === 'wait') { x = o.x + Math.cos(this.t * 0.6 + o.i * 2) * 0.7; z = o.z + Math.sin(this.t * 0.6 + o.i * 2) * 0.7; if (!p.dead && Math.hypot(P.x - m.x, P.z - m.z) < 2.4) { o.st = 'tail'; this.tail.push(o); g.text(m, ['Đợi ta với!', 'Có đèn kìa!', 'Ta đi cùng!'][o.i % 3], 'exp', 0.9); sfx('an', this.tail.length); g.parts.emit(m.x, m.y, m.z, { n: 14, col: 0x9affe4, col2: 0xffffff, spd: 2, up: 2.5, life: 0.7, size: 0.2 }); Q.idle = 0; Q.goal = null; Q.T = 0; } }
       else if (o.st === 'tail') { [x, z] = this.back(1.5 * (this.tail.indexOf(o) + 1) + 0.3); k = 9; }
