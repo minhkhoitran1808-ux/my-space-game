@@ -62,59 +62,6 @@ const ease = p => p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
 // ======================================================================
 // NHÂN VẬT KIẾM TU
 // ======================================================================
-// bộ "Học Sinh": thay toàn bộ phần thân bằng đồng phục & tóc ngắn, giữ nguyên khung xương nên mọi động tác dùng chung
-function dressStudent(h) {
-  const M = h.M, strip = g => { for (const c of g.children.slice()) if (c.isMesh) g.remove(c); };
-  h.tail[0].removeFromParent(); h.rib[0].removeFromParent();
-  for (const g of [h.skirt, h.chest, h.head, ...h.legs, ...h.arms.flatMap(a => [a.sh, a.el, a.hand])]) strip(g);
-  const skin = M.get(0xf0c49e), hair = M.get(0x1d1a1e), fade = M.get(0x4a3c38), white = M.get(0xf7f6fb), blue = M.get(0x2f3fc8),
-    pants = M.get(0x1c1e2a), shoe = M.get(0xe4e6ea), dark = M.get(0x17141a), teeth = M.get(0xffffff, { emissive: 0x555555 }), lip = M.get(0xc8705f), red = M.get(0xe0483a);
-  // quần đen sọc trắng & giày thể thao
-  h.legs.forEach((g, i) => {
-    const s = i ? 1 : -1;
-    part(g, CAP(), pants, [0, -0.4, 0], [0.17, 0.4, 0.18]);
-    part(g, BOX(), white, [0.086 * s, -0.42, 0], [0.008, 0.6, 0.03]);
-    part(g, CAP(), shoe, [0, -0.85, 0.05], [0.13, 0.09, 0.13], [Math.PI / 2, 0, 0]);
-    part(g, BOX(), M.get(0xb98a5a), [0, -0.905, 0.05], [0.13, 0.03, 0.3]);
-    for (let k = 0; k < 3; k++) part(g, BOX(), dark, [0, -0.795 + k * -0.008, 0.06 + k * 0.045], [0.135, 0.012, 0.018], [0.35, 0, 0]);
-  });
-  part(h.skirt, SPH(), pants, [0, -0.02, 0], [0.205, 0.13, 0.165]);
-  // áo polo trắng, cổ & tay xanh
-  const c = h.chest;
-  part(c, TORSO(), white, [0, 0.26, 0], [0.98, 1.12, 0.82]);
-  part(c, SPH(), white, [0, 0.53, 0], [0.235, 0.09, 0.175]);
-  part(c, CYL(), skin, [0, 0.6, 0.005], [0.066, 0.14, 0.066]);
-  part(c, CONE(), skin, [0, 0.53, 0.155], [0.05, 0.13, 0.03], [Math.PI - 0.25, 0, 0]);
-  part(c, TOR(), blue, [0, 0.605, -0.015], [0.092, 0.085, 0.13], [Math.PI / 2 - 0.15, 0, 0]);
-  for (const s of [-1, 1]) part(c, BOX(), blue, [0.075 * s, 0.56, 0.135], [0.1, 0.085, 0.025], [-0.55, 0.25 * s, -0.5 * s]);
-  part(c, BOX(), M.get(0xdfe0ec), [0, 0.4, 0.185], [0.035, 0.14, 0.012]); part(c, SPH(), M.get(0xa8aabc), [0, 0.41, 0.195], 0.011);
-  part(c, BOX(), white, [0.115, 0.42, 0.172], [0.09, 0.09, 0.012], [0, 0.3, Math.PI / 4]); part(c, BOX(), M.get(0x3aa0dc), [0.116, 0.42, 0.177], [0.074, 0.074, 0.012], [0, 0.3, Math.PI / 4]);
-  part(c, BOX(), red, [0.117, 0.42, 0.184], [0.03, 0.03, 0.01], [0, 0.3, 0]);
-  h.arms.forEach(a => {
-    part(a.sh, SPH(), blue, [0, 0, 0], [0.1, 0.095, 0.1]);
-    part(a.sh, CYL(), blue, [0, -0.12, 0], [0.093, 0.22, 0.093]);
-    part(a.sh, CAP(), skin, [0, -0.22, 0], [0.085, 0.1, 0.085]);
-    part(a.el, SPH(), skin, [0, 0, 0], 0.046); part(a.el, CAP(), skin, [0, -0.15, 0], [0.08, 0.15, 0.08]);
-    part(a.hand, SPH(), skin, [0, 0, 0], [0.05, 0.058, 0.05]);
-  });
-  // đầu: mặt, tai, mày đậm, cười tươi
-  const e = h.head;
-  part(e, SPH(), skin, [0, 0.03, 0], [0.16, 0.175, 0.165]); part(e, SPH(), skin, [0, -0.07, 0.03], [0.115, 0.1, 0.125]);
-  for (const s of [-1, 1]) {
-    part(e, SPH(), skin, [0.162 * s, 0.01, 0], [0.028, 0.046, 0.035]);
-    part(e, SPH(), dark, [0.06 * s, 0.025, 0.149], [0.021, 0.026, 0.014]); part(e, SPH(), teeth, [0.066 * s, 0.034, 0.161], 0.006);
-    part(e, BOX(), hair, [0.062 * s, 0.079, 0.15], [0.068, 0.017, 0.02], [0, 0.3 * s, -0.12 * s]);
-    part(e, SPH(), fade, [0.075 * s, 0.05, -0.045], [0.092, 0.115, 0.125]);
-  }
-  part(e, SPH(), skin, [0, -0.015, 0.166], [0.02, 0.018, 0.018]);
-  part(e, SPH(), lip, [0, -0.072, 0.139], [0.054, 0.024, 0.016]); part(e, BOX(), teeth, [0, -0.066, 0.153], [0.076, 0.016, 0.008]);
-  // tóc ngắn rẽ ngôi, mái hất sang bên, chỏm dựng trên đỉnh
-  part(e, SPH_TOP(), hair, [0, 0.07, -0.015], [0.172, 0.165, 0.178], [-0.3, 0, 0]);
-  part(e, SPH(), hair, [0, 0.04, -0.09], [0.145, 0.145, 0.1]);
-  for (const [x, y, z, sx, sy, r] of [[-0.105, 0.135, 0.105, 0.075, 0.13, 0.75], [-0.05, 0.158, 0.13, 0.08, 0.13, 1.05], [0.045, 0.17, 0.128, 0.08, 0.12, -1.15], [0.11, 0.145, 0.095, 0.07, 0.12, -0.75]])
-    part(e, CAP(), hair, [x, y, z], [sx, sy * 0.62, 0.07], [0.15, 0, -r]);
-  for (const [x, l, r] of [[0.03, 0.17, -0.12], [0.055, 0.14, -0.4], [0.01, 0.13, 0.2], [0.075, 0.1, -0.75]]) part(e, CONE(), hair, [x + Math.sin(-r) * l * 0.4, 0.225 + l * 0.35, -0.05], [0.018, l, 0.018], [-0.15, 0, r]);
-}
 export function buildHero(o = {}) {
   const M = new Mats();
   const root = new THREE.Group();
@@ -297,7 +244,6 @@ export function buildHero(o = {}) {
       }
     },
   };
-  if (o.kit === 'student') dressStudent(h);
   return h;
 }
 

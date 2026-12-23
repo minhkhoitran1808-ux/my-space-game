@@ -88,7 +88,7 @@ export function saveLocal() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { }
   emit('saved');
 }
-export function wipe() { try { localStorage.removeItem(KEY); } catch (e) { } S = newSave(); emit('reset'); }
+export function wipe() { try { localStorage.removeItem(KEY); localStorage.removeItem('vankiem_avatar'); } catch (e) { } S = newSave(); emit('reset'); }
 
 // ---------- trang bị ----------
 export function itemMain(it) {

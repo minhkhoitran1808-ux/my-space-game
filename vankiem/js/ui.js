@@ -59,7 +59,41 @@ function port(key, arch, look, size = 160, ang) {
   return PORT[key];
 }
 const beastImg = b => port('b_' + b.id, b.arch, b.look, 160, b.arch === 'serpent' ? 0.9 : 0.6);
-const LOOKS = [['Kiếm Tu', null], ['Học Sinh', { kit: 'student' }]];
+// ảnh đại diện tự chọn: chỉ nằm trong bộ nhớ máy này, không vào bản lưu nên không gửi lên mạng
+const AVA = 'vankiem_avatar';
+let ava = null; try { ava = localStorage.getItem(AVA); } catch (e) { }
+if (ava && !ava.startsWith('data:image/jpeg;base64,')) ava = null;
+function setAva(v) {
+  ava = v; let ok = true;
+  try { v ? localStorage.setItem(AVA, v) : localStorage.removeItem(AVA); } catch (e) { ok = false; }
+  toast(!v ? 'Đã bỏ ảnh đại diện' : ok ? 'Đã đổi ảnh đại diện' : 'Đã đổi ảnh, nhưng máy không cho lưu lại');
+}
+const faceImg = () => ava || heroImg();
+async function pickAva(file) {
+  if (!file) return;
+  const img = new Image(), url = URL.createObjectURL(file);
+  try { img.src = url; await img.decode(); } catch (e) { URL.revokeObjectURL(url); toast('Không đọc được ảnh này'); return; }
+  modal(`<h2>Căn ảnh đại diện</h2><p class="muted">Kéo để dời, dùng thanh trượt để phóng to.</p><canvas id="avaC" width="320" height="320"></canvas>
+    <input type="range" id="avaZ" min="1" max="6" step="0.01" value="1" aria-label="Phóng to"><div class="row"><button class="btn gold grow" data-v="ok">Dùng ảnh này</button><button class="btn" data-v="x">Hủy</button></div>
+    <p class="tip">Ảnh chỉ lưu trên máy này, không gửi lên mạng.</p>`, false);
+  const c = $('avaC'), x = c.getContext('2d'), N = 320, w = img.naturalWidth, h = img.naturalHeight, base = N / Math.min(w, h);
+  let z = 1, cx = w / 2, cy = h / 2, last = null;
+  const draw = () => {
+    const s = base * z, half = N / 2 / s;
+    cx = Math.min(w - half, Math.max(half, cx)); cy = Math.min(h - half, Math.max(half, cy));
+    x.clearRect(0, 0, N, N); x.drawImage(img, N / 2 - cx * s, N / 2 - cy * s, w * s, h * s);
+  };
+  draw();
+  c.onpointerdown = e => { e.preventDefault(); last = [e.clientX, e.clientY]; try { c.setPointerCapture(e.pointerId); } catch (_) { } };
+  c.onpointermove = e => { if (!last) return; const k = N / c.getBoundingClientRect().width / (base * z); cx -= (e.clientX - last[0]) * k; cy -= (e.clientY - last[1]) * k; last = [e.clientX, e.clientY]; draw(); };
+  c.onpointerup = c.onpointercancel = () => { last = null; };
+  $('avaZ').oninput = e => { z = +e.target.value; draw(); };
+  $('mb').onclick = e => {
+    const b = e.target.closest('[data-v]'); if (!b) return;
+    if (b.dataset.v === 'ok') setAva(c.toDataURL('image/jpeg', 0.88));
+    $('mb').onclick = null; URL.revokeObjectURL(url); closeModal(); if (panel) render();
+  };
+}
 const heroImg = () => port('hero_' + JSON.stringify(S.look || {}), 'hero', S.look || {}, 200, 0.4);
 
 // ======================================================================
@@ -213,7 +247,7 @@ function slowHud() {
   $('expBar').firstChild.style.background = maxedRealm() ? '#c9a8ff' : '';
   $('cLS').textContent = fmt(S.stones); $('cSV').textContent = fmt(S.silver); $('cIR').textContent = fmt(S.iron);
   $('potN').textContent = S.potions;
-  const av = $('av'); const img = heroImg(); if (img && av._img !== img) { av.style.backgroundImage = `url(${img})`; av._img = img; }
+  const av = $('av'); const img = faceImg(); if (img && av._img !== img) { av.style.backgroundImage = `url(${img})`; av._img = img; av.classList.toggle('photo', !!ava); }
   if (G.mode === 'zone' || G.mode === 'tower') {
     const b = G.boss, tw = G.mode === 'tower';
     $('bossG').hidden = !!b;
@@ -388,7 +422,7 @@ function statRows(st) {
 }
 function splitCard() {
   const ps = powerSplit(), pct = Math.round(ps.share * 100);
-  return `<div class="card"><div class="row"><img src="${heroImg()}" alt="" width="84" height="84" style="flex:none">
+  return `<div class="card"><div class="row"><img src="${faceImg()}" alt="" width="84" height="84" style="flex:none${ava ? ';border-radius:50%' : ''}">
     <div class="grow"><div class="muted">${esc(realmOf(S.lv).name)}</div><div class="big">${fmt(ps.full)}</div><div class="muted">Lực chiến</div></div></div>
     <div class="split"><i style="width:${100 - pct}%;background:#3fb79e"></i><i style="width:${pct}%;background:#d9463b"></i></div>
     <div class="legend"><span>Cày cuốc (cấp, đồ rơi, cường hóa) ${100 - pct}%</span><span>Gacha ${pct}%</span></div></div>`;
@@ -403,11 +437,12 @@ function pChar(pb, t) {
   if (t === 'eq') {
     pb.innerHTML = splitCard() + `<h3>Trang bị</h3><div class="eqg">${SLOTS.map(s => slotBtn(S.eq[s.k], s.k, s.n)).join('')}</div>
       <div class="row" style="margin-top:10px"><button class="btn sm" id="bestBtn">Mặc đồ tốt nhất</button><span class="muted grow">Túi: ${S.bag.length}/${BAG_CAP}</span></div>
-      <h3>Nhân vật</h3><div class="looks">${LOOKS.map(([n, l], i) => `<button data-look="${i}" class="${(S.look?.kit || '') === (l?.kit || '') ? 'on' : ''}"><img src="${port('hero_' + JSON.stringify(l || {}), 'hero', l || {}, 200, 0.4)}" alt="">${n}</button>`).join('')}</div>
+      <h3>Ảnh đại diện</h3><div class="row"><label class="btn sm" for="avaF">Chọn ảnh từ máy</label><input type="file" id="avaF" accept="image/*" hidden>${ava ? '<button class="btn sm" id="avaX">Bỏ ảnh</button>' : ''}</div>
       <h3>Chỉ số</h3>${statRows(calcStats())}
       <p class="tip">Linh thú xuất chiến và bộ sưu tập linh thú cộng % chỉ số; thần binh từ Thần Binh Các có hiệu ứng riêng.</p>`;
     pb.querySelector('#bestBtn').onclick = () => { const n = bestEquip(); toast(n ? `Đã thay ${n} món` : 'Đang mặc đồ tốt nhất rồi'); };
-    pb.querySelector('.looks').onclick = e => { const b = e.target.closest('button'); if (!b) return; const [n, l] = LOOKS[+b.dataset.look]; G.setLook(l && { ...l }); saveLocal(); toast(`Đã đổi sang ${n}`); render(); };
+    pb.querySelector('#avaF').onchange = e => pickAva(e.target.files[0]);
+    if (ava) pb.querySelector('#avaX').onclick = () => { setAva(null); render(); };
     pb.querySelector('.eqg').onclick = e => { const b = e.target.closest('.slot'); if (b?.dataset.id) itemModal(S.eq[Object.keys(S.eq).find(k => S.eq[k].id === +b.dataset.id)]); else if (b) { bagFilter = b.dataset.k; tab.char = 'bag'; render(true); } };
   } else if (t === 'bag') {
     const cur = power(calcStats());

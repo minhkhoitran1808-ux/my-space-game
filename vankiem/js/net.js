@@ -145,7 +145,6 @@ export class Net {
     const beasts = Array.isArray(f.b) ? f.b.slice(0, 3).filter(x => Array.isArray(x) && BEAST_BY[x[0]]).map(x => [String(x[0]), num(x[1], 1, 6, 1)]) : [];
     const look = {};
     if (f.look && typeof f.look === 'object') for (const k of ['robe', 'robe2', 'hair', 'ribbon']) if (Number.isInteger(f.look[k])) look[k] = num(f.look[k], 0, 0xffffff);
-    if (f.look?.kit === 'student') look.kit = 'student';
     return { ...p, name: p.n, st, beasts, look, glow: Number.isInteger(f.glow) ? num(f.glow, 0, 0xffffff) : 0x9fdcff };
   }
   sendState(g) { this.duelRoom?.presence({ g }).catch(() => {}); }

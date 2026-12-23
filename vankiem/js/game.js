@@ -324,15 +324,6 @@ export class Game {
   // ĐƠN VỊ
   // ======================================================================
   heroLook(s) { return s.look || { robe: 0xf1f4f2, robe2: 0x2f8a7e, hair: 0x1b1820, ribbon: 0x9fe3d8 }; }
-  // đổi ngoại hình ngay trong vùng đất (dựng lại mô hình, giữ nguyên trạng thái)
-  setLook(look) {
-    if (look) S.look = look; else delete S.look;
-    const u = this.player; if (!u || this.mode !== 'zone') return;
-    const m = buildHero(this.heroLook(S)), old = u.model;
-    m.root.position.copy(old.root.position); m.root.rotation.copy(old.root.rotation); m.root.scale.copy(old.root.scale);
-    old.root.parent?.add(m.root); old.root.removeFromParent(); old.M.dispose();
-    u.model = m; u.root = m.root; m.setGlow(this.weaponGlow()); m.pose({ mode: 'idle', t: this.t, spd: 0 }, 1);
-  }
   ground(x, z) { return this.mode === 'zone' ? heightAt(x, z) : 0; }
 
   addHero(o) {
