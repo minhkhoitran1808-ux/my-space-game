@@ -142,6 +142,7 @@ export function buildNpcs(world, G, heightAt) {
       if (D.prop === 'pet') A[0].rotation.x += Math.max(0, w) * 0.2;
     };
     world.anim.push({ o: g, f: (o, t, dt, c) => {
+      if (world.map && !(o.visible = Math.hypot(c.x - D.x, c.z - D.z) < 62)) return;
       const dx = c.x - D.x, dz = c.z - D.z, d = Math.hypot(dx, dz);
       const want = d < 6 ? Math.atan2(dx, dz) : D.yaw, df = Math.atan2(Math.sin(want - o.rotation.y), Math.cos(want - o.rotation.y));
       o.rotation.y += df * Math.min(1, dt * 4);

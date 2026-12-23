@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { ZONES } from './data.js';
 import { gradMap } from './models.js';
 import { patch } from './look.js';
-import { decorate, PONDS, pondLevel } from './decor.js';
+import { decorate, PONDS, pondLevel, fallers, butterflies, groundMist, ZCFG } from './decor.js';
+import { buildMap1, field as field1, M1 } from './map1.js';
 import { buildVillage, villageDist, inVillage } from './village.js';
 export { inVillage };
 
@@ -21,8 +22,9 @@ function vnoise(x, y) {
 function fbm(x, y) { let s = 0, a = 0.5, f = 1; for (let i = 0; i < 4; i++) { s += a * vnoise(x * f, y * f); f *= 2; a *= 0.5; } return s; }
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-let zoneSeed = 0, pools = [];
+let zoneSeed = 0, pools = [], field = null; // field: map dựng riêng tự lo độ cao
 export function heightAt(x, z) {
+  if (field) return field(x, z);
   const r = Math.hypot(x, z);
   const n = fbm(x * 0.035 + zoneSeed, z * 0.035 - zoneSeed);
   let h = (n - 0.5) * 3.2;
@@ -63,12 +65,13 @@ const ARENAS = {
   minh: { sky: 0x4a1420, fog: 0xa84a2c, ground: 0x7a5040, sun: 0xffc890, sunK: 2.0, st: 0xa88272, st2: 0x4a2a26, col: 0x8a2418, cap: 0xffc04a, ring: 0xff7a2a, em: 0xffa04a, prop: 0xffa050, flag: 0xc0392b },
   kim: { sky: 0xb88a4a, fog: 0xf0d8a0, ground: 0xb89a62, sun: 0xfff0c8, sunK: 2.3, st: 0xe0c890, st2: 0x9a7a44, col: 0xb8862a, cap: 0xfff0b0, ring: 0xd99a20, em: 0xffe8a0, prop: 0xf0d080, flag: 0x9a3a1a },
 };
+const NONE = [];
 export class World {
   constructor(scene) {
     this.scene = scene;
     this.group = null;
     this.arena = null;
-    this.colliders = [];
+    this.colliders = []; this.own = []; this.map = null; this.mini = null; this.uSh = { value: 22 };
     this.anim = []; this.fades = []; this.houses = []; this.npcs = []; this.camBlocks = []; this.altar = null;
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x556655, 1.25);
     scene.add(this.hemi);
@@ -110,11 +113,14 @@ export class World {
   }
 
   setShadowQuality(q) {
-    this.sun.castShadow = q !== 'low';
+    this.q = q; this.sun.castShadow = q !== 'low';
+    const R = q === 'high' ? 27 : 22, sc = this.sun.shadow.camera; if (sc.right !== R) { sc.left = sc.bottom = -R; sc.right = sc.top = R; sc.updateProjectionMatrix(); } this.uSh.value = q === 'low' ? 0 : R; this.lit();
     const s = q === 'high' ? 2048 : 1024;
     if (this.sun.shadow.mapSize.x !== s) { this.sun.shadow.mapSize.set(s, s); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; }
   }
 
+  // mức thấp không có hậu kỳ chỉnh màu: bớt sáng nền để màu vẫn đậm
+  lit() { if (this.map) { const l = this.q === 'low'; this.sun.intensity = l ? 2.7 : 3.15; this.hemi.intensity = l ? 0.95 : 1.3; } }
   follow(p) {
     this.sun.position.set(p.x + this.sunDir.x * 40, p.y + this.sunDir.y * 40, p.z + this.sunDir.z * 40);
     this.sun.target.position.copy(p);
@@ -126,6 +132,7 @@ export class World {
       this.scene.remove(g);
       g.traverse(o => { if (o.isMesh || o.isInstancedMesh || o.isPoints || o.isLine || o.isSprite) { o.geometry.dispose(); (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { for (const k of ['map', 'alphaMap', 'emissiveMap']) if (m[k] && !m[k].userData?.keep) m[k].dispose(); m.dispose(); }); } });
     }
+    for (const t of this.own) t.dispose(); this.own = []; field = null; this.map = null; this.mini = null; this.grid = null;
     this.group = this.arena = null; this.colliders = []; this.anim = []; this.fades = []; this.houses = []; this.npcs = []; this.camBlocks = []; this.altar = null; this.pathB = null;
   }
 
@@ -137,8 +144,22 @@ export class World {
     this.hemi.groundColor.set(pal.ground).multiplyScalar(0.6);
   }
 
+  // ô lưới 4 m để tra vật cản quanh một điểm thay vì duyệt cả nghìn vật
+  near(x, z) {
+    if (!this.grid) { const g = this.grid = new Map(); for (const c of this.colliders) { const R = c.r + 1.6; for (let i = Math.floor((c.x - R) / 4); i <= Math.floor((c.x + R) / 4); i++) for (let j = Math.floor((c.z - R) / 4); j <= Math.floor((c.z + R) / 4); j++) { const k = i * 4096 + j; (g.get(k) || g.set(k, []).get(k)).push(c); } } }
+    return this.grid.get(Math.floor(x / 4) * 4096 + Math.floor(z / 4)) || NONE;
+  }
+  clampPos(p) { if (this.map) return this.map.clamp(p); const r = Math.hypot(p.x, p.z); if (r > BOUND) { p.x *= BOUND / r; p.z *= BOUND / r; } }
+  // chỗ yêu thú được phép xuất hiện
+  spawnOk(x, z) { return this.map ? this.map.ok(x, z) : Math.hypot(x, z) <= BOUND - 4 && !inVillage(x, z, 8); }
+  buildFirst(pal, rand) {
+    const G = this.group; field = field1; this.map = M1; this.pathB = null; this.lava = []; pools = [];
+    this.scene.fog.near = 24; this.scene.fog.far = 215; this.lit();
+    buildMap1(this, G, pal, { decor: () => { fallers(this, G, ZCFG.bamboo); butterflies(this, G, rand, false); groundMist(this, G, 0xffffff, 0.12); this.embers(G, 0xeaffb0, 3, 1.5, 110); } });
+    this.pavilion(G, pal); this.portal = this.circle(G, 0, 6, 0x9fe8ff); return G;
+  }
   build(zi) {
-    this.clear();
+    this.clear(); this.scene.userData.ray = zi === 4 ? 0 : zi === 3 ? 0.5 : 1;
     this.mode = 'zone';
     const Z = ZONES[zi], pal = Z.pal;
     zoneSeed = zi * 17.3 + 3.1;
@@ -164,6 +185,7 @@ export class World {
     this.scene.fog.near = night ? 18 : 24; this.scene.fog.far = night ? 150 : 200;
 
     const G = new THREE.Group(); this.group = G; this.scene.add(G);
+    if (zi === 0) { this.farHills(G, pal, rand, 6, -84, 1.25); this.clouds(G, zi, night, rand); return this.buildFirst(pal, rand); }
     this.makePaths(Z, rand);
     const PATHC = { bamboo: 0xc2a878, maple: 0x9a7650, pine: 0xaebcc6, dead: 0x251a16, grave: 0x4a4438, cloud: 0xe4d8bc };
     const cp = new THREE.Color(PATHC[Z.flora] || 0xc2a878);
@@ -195,36 +217,7 @@ export class World {
     terrain.receiveShadow = true;
     G.add(terrain);
 
-    // --- dãy núi xa (lớp lớp trong sương) ---
-    const mg = new THREE.ConeGeometry(1, 1, 7, 1);
-    for (let layer = 0; layer < 3; layer++) {
-      const n = 26, col = new THREE.Color(pal.rock).lerp(new THREE.Color(pal.fog), 0.25 + layer * 0.22);
-      const im = new THREE.InstancedMesh(mg, tmat(col), n);
-      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
-      for (let i = 0; i < n; i++) {
-        const a = i / n * Math.PI * 2 + rand() * 0.2 + layer * 0.4, d = 120 + layer * 45 + rand() * 20;
-        const hh = 45 + rand() * 60 + layer * 25, w = 18 + rand() * 22;
-        p.set(Math.cos(a) * d, hh / 2 - 8, Math.sin(a) * d); q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rand() * 3);
-        s.set(w, hh, w * (0.7 + rand() * 0.5));
-        im.setMatrixAt(i, m4.compose(p, q, s));
-      }
-      G.add(im);
-    }
-    // mây trôi
-    const cm = tmat(0xffffff, { transparent: true, opacity: zi === 3 ? 0.35 : 0.92, emissive: new THREE.Color(night ? 0x1a2030 : 0x9aa6b4) });
-    if (zi === 3) { cm.color.set(0x6a4a44); cm.emissive.set(0x2a1410); }
-    for (let i = 0; i < 18; i++) {
-      const cg = new THREE.Group();
-      const k = 4 + Math.floor(rand() * 4);
-      for (let j = 0; j < k; j++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), cm); const big = 1 - Math.abs(j - (k - 1) / 2) / k; m.position.set((j - (k - 1) / 2) * 3.2, big * 1.6 + rand() * 0.6, (rand() - 0.5) * 2.5); m.scale.set(3 + big * 3 + rand() * 1.5, 2 + big * 2.2 + rand(), 2.6 + rand()); cg.add(m); }
-      // đáy mây phẳng
-      cg.scale.y = 0.85;
-      const a = rand() * Math.PI * 2, d = 90 + rand() * 80;
-      cg.position.set(Math.cos(a) * d, 25 + rand() * 30, Math.sin(a) * d);
-      G.add(cg);
-      this.anim.push({ o: cg, f: (o, t) => { o.position.x += Math.sin(t * 0.05 + i) * 0.01; } });
-    }
-
+    this.farHills(G, pal, rand); this.clouds(G, zi, night, rand);
     // --- cây cỏ ---
     buildVillage(this, G, Z.flora, heightAt, tmat); // làng dựng trước để cây cỏ tránh nền nhà
     this.flora(G, zi, pal, rand);
@@ -245,6 +238,40 @@ export class World {
     return G;
   }
 
+  // dãy núi xa (lớp lớp trong sương)
+  farHills(G, pal, rand, cx = 0, cz = 0, kz = 1, kx = 1) {
+    const mg = new THREE.ConeGeometry(1, 1, 7, 1);
+    for (let layer = 0; layer < 3; layer++) {
+      const n = 26, col = new THREE.Color(pal.rock).lerp(new THREE.Color(pal.fog), 0.25 + layer * 0.22);
+      const im = new THREE.InstancedMesh(mg, tmat(col), n);
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
+      for (let i = 0; i < n; i++) {
+        const a = i / n * Math.PI * 2 + rand() * 0.2 + layer * 0.4, d = (kz > 1 ? 178 : 120) + layer * 45 + rand() * 20;
+        const hh = 45 + rand() * 60 + layer * 25, w = 18 + rand() * 22;
+        p.set(cx + Math.cos(a) * d * kx, hh / 2 - 8, cz + Math.sin(a) * d * kz); q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rand() * 3);
+        s.set(w, hh, w * (0.7 + rand() * 0.5));
+        im.setMatrixAt(i, m4.compose(p, q, s));
+      }
+      G.add(im);
+    }
+  }
+  clouds(G, zi, night, rand) {
+    // mây trôi
+    const cm = tmat(0xffffff, { transparent: true, opacity: zi === 3 ? 0.35 : 0.92, emissive: new THREE.Color(night ? 0x1a2030 : 0x9aa6b4) });
+    if (zi === 3) { cm.color.set(0x6a4a44); cm.emissive.set(0x2a1410); }
+    for (let i = 0; i < 18; i++) {
+      const cg = new THREE.Group();
+      const k = 4 + Math.floor(rand() * 4);
+      for (let j = 0; j < k; j++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), cm); const big = 1 - Math.abs(j - (k - 1) / 2) / k; m.position.set((j - (k - 1) / 2) * 3.2, big * 1.6 + rand() * 0.6, (rand() - 0.5) * 2.5); m.scale.set(3 + big * 3 + rand() * 1.5, 2 + big * 2.2 + rand(), 2.6 + rand()); cg.add(m); }
+      // đáy mây phẳng
+      cg.scale.y = 0.85;
+      const a = rand() * Math.PI * 2, d = 90 + rand() * 80;
+      cg.position.set(Math.cos(a) * d, 25 + rand() * 30, Math.sin(a) * d);
+      G.add(cg);
+      this.anim.push({ o: cg, f: (o, t) => { o.position.x += Math.sin(t * 0.05 + i) * 0.01; } });
+    }
+
+  }
   // đường mòn từ trung tâm toả ra: tới hồ và hai hướng ngẫu nhiên
   makePaths(Z, rand) {
     const pts = [], P = PONDS[Z.flora];
@@ -408,7 +435,7 @@ export class World {
           float vy = uM < 0.5 ? 0.6 : uM < 1.5 ? -1.3 : uM < 2.5 ? -0.9 : 0.12;
           float y = mod(b.y + vy * sp * uT, 14.0);
           float sw = uM > 1.5 && uM < 2.5 ? 1.4 : 0.5;
-          vec3 w = vec3(b.x + sin(uT * 0.7 * sp + ph) * sw + (uM > 1.5 && uM < 2.5 ? uT * 0.6 : 0.0), y, b.z + cos(uT * 0.5 * sp + ph * 1.3) * sw);
+          vec3 w = vec3(b.x + sin(uT * 0.7 * sp + ph) * sw + (uM > 1.5 && uM < 2.5 ? uT * 0.6 : 0.0), y + uCen.y, b.z + cos(uT * 0.5 * sp + ph * 1.3) * sw);
           w.xz = mod(w.xz - uCen.xz + 40.0, 80.0) - 40.0 + uCen.xz;
           vec4 mv = modelViewMatrix * vec4(w, 1.0);
           gl_Position = projectionMatrix * mv;
@@ -436,7 +463,7 @@ export class World {
         }`,
     });
     const pts = new THREE.Points(g, m); pts.frustumCulled = false; G.add(pts);
-    this.anim.push({ o: pts, f: (o, t, dt, c) => { m.uniforms.uT.value = t; m.uniforms.uCen.value.set(c.x, 0, c.z); } });
+    this.anim.push({ o: pts, f: (o, t, dt, c) => { m.uniforms.uT.value = t; m.uniforms.uCen.value.set(c.x, Math.max(0, c.y - 0.5), c.z); } });
   }
 
   pavilion(G, pal) {
@@ -479,7 +506,7 @@ export class World {
 
   // ---------- Luận Kiếm Đài (PvP) ----------
   buildArena(style = 'duel') {
-    this.clear();
+    this.clear(); this.scene.userData.ray = 0.4;
     this.mode = 'arena';
     zoneSeed = 999; pools = []; this.lava = [];
     const T = ARENAS[style], tw = !!T;

@@ -352,12 +352,16 @@ function minimap() {
   x.clearRect(0, 0, W, W);
   x.save(); x.beginPath(); x.arc(R, R, R - 2, 0, 7); x.clip();
   x.fillStyle = 'rgba(10,22,20,.55)'; x.fillRect(0, 0, W, W);
+  const mm = G.mode === 'zone' && G.world.mini;
   const yaw = G.cam.yaw;
   const cy = Math.cos(yaw), sy = Math.sin(yaw);
   const tr = (wx, wz) => { const dx = wx - p.pos.x, dz = wz - p.pos.z; return [R - (dx * cy - dz * sy) * sc, R - (dx * sy + dz * cy) * sc]; };
   // ranh giới
   x.strokeStyle = 'rgba(230,192,104,.35)'; x.lineWidth = 2;
-  const [bx, by] = tr(0, 0); x.beginPath(); x.arc(bx, by, 60 * sc, 0, 7); x.stroke();
+  if (mm) { // ảnh địa hình xoay theo hướng nhìn
+    const [ox, oy] = tr(mm.x, mm.z); x.save(); x.transform(-cy * sc * mm.s, -sy * sc * mm.s, sy * sc * mm.s, -cy * sc * mm.s, ox, oy); x.globalAlpha = 0.92; x.drawImage(mm.c, 0, 0); x.restore();
+    for (const L of G.world.map.places) { const [lx, ly] = tr(L.x, L.z); x.strokeStyle = S.seen[L.id] ? 'rgba(255,236,170,.9)' : 'rgba(255,255,255,.55)'; x.lineWidth = 2; x.beginPath(); x.arc(lx, ly, 5, 0, 7); x.stroke(); }
+  } else { const [bx, by] = tr(0, 0); x.beginPath(); x.arc(bx, by, 60 * sc, 0, 7); x.stroke(); }
   // đình & truyền tống
   const [px, py] = tr(0, 10); x.fillStyle = '#e6c068'; x.fillRect(px - 4, py - 4, 8, 8);
   if (G.mode === 'zone') for (const n of G.world.npcs) { const [nx, ny] = tr(n.pos.x, n.pos.z); x.fillStyle = n.D.quest ? '#ffd23a' : '#7fe0b8'; x.beginPath(); x.arc(nx, ny, n.D.quest ? 5 : 3.5, 0, 7); x.fill(); }

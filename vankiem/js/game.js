@@ -114,6 +114,8 @@ const FXG = {};
 const fxg = (k, f) => FXG[k] || (FXG[k] = f());
 const addMat = (c, o = 0.9) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.7), transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
 
+// mắt, móng, tai nhỏ không cần đổ bóng: bóng của thân đã che, đỡ được nửa số lệnh vẽ
+function slimShadow(root, R) { root.updateMatrixWorld(true); root.traverse(o => { if (!o.isMesh || !o.castShadow) return; o.geometry.boundingSphere || o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() < R) o.castShadow = false; }); }
 export class Game {
   constructor(canvas, overlay) {
     this.canvas = canvas; this.overlay = overlay;
@@ -152,7 +154,7 @@ export class Game {
     this.renderer.setPixelRatio(q === 'high' ? Math.min(dpr, 2) : q === 'med' ? Math.min(dpr, 1.25) : 1);
     this.renderer.shadowMap.enabled = q !== 'low';
     this.world.setShadowQuality(q); this.void?.setQuality(q);
-    this.post.enabled = q !== 'low';
+    this.post.enabled = q !== 'low'; this.post.setHQ(q === 'high');
     this.resize();
   }
   // gọi mỗi khung hình với thời gian thực (giây)
@@ -424,7 +426,7 @@ export class Game {
     };
     u.hp = u.ghp = u.mhp;
     u.pos.y = this.ground(x, z);
-    this.scene.add(u.root);
+    this.scene.add(u.root); slimShadow(u.root, boss ? 0.3 : 0.17);
     this.units.push(u);
     return u;
   }
@@ -466,20 +468,23 @@ export class Game {
     const Z = ZONES[S.zone], p = this.player;
     let x, z, tries = 0;
     do {
-      const a = rnd(0, 6.28), d = initial ? rnd(14, 45) : rnd(20, 36);
+      const a = rnd(0, 6.28), d = initial ? rnd(14, 45) : this.world.map ? rnd(24, 44) : rnd(20, 36);
       x = (initial ? 0 : p.pos.x) + Math.cos(a) * d; z = (initial ? 0 : p.pos.z) + Math.sin(a) * d; tries++;
-    } while (tries < 12 && (Math.hypot(x, z) > BOUND - 4 || inVillage(x, z, 8)));
-    if (Math.hypot(x, z) > BOUND - 4 || inVillage(x, z, 8)) return;
-    const lv = clamp(S.lv + ri(-2, 1), Z.lv[0], Z.lv[1]);
+    } while (tries < 24 && !(this.world.spawnOk(x, z) && this.roomAt(x, z)));
+    if (!this.world.spawnOk(x, z) || !this.roomAt(x, z)) return;
+    const M = this.world.map, lv = clamp(S.lv + ri(-2, 1) + (M ? Math.round(M.depth(z) * 2.4 - 1.2) : 0), Z.lv[0], Z.lv[1]); // càng vào sâu càng mạnh
     const elite = Math.random() < 0.06;
-    this.addMob(pick(Z.mobs), lv + (elite ? 1 : 0), x, z, { elite });
+    this.addMob(M ? Z.mobs[M.mob(x, z)] : pick(Z.mobs), lv + (elite ? 1 : 0), x, z, { elite });
   }
+  // không đứng sát con khác: yêu thú rải lẻ, không tụ thành bãi
+  roomAt(x, z) { return !this.units.some(u => u.kind === 'mob' && !u.dead && Math.hypot(u.pos.x - x, u.pos.z - z) < 7); }
   summonBoss() {
     if (this.mode !== 'zone' || this.boss || this.zoneKills < BOSS_KILLS || !this.player || this.player.dead) return false;
     const Z = ZONES[S.zone], p = this.player;
     const f = dirOf(p.yaw).clone();
     let x = p.pos.x + f.x * 11, z = p.pos.z + f.z * 11;
-    const r = Math.hypot(x, z); if (r > BOUND - 6) { x *= (BOUND - 6) / r; z *= (BOUND - 6) / r; }
+    const r = Math.hypot(x, z), M = this.world.map; if (M) { if (Math.hypot(p.pos.x - M.boss[0], p.pos.z - M.boss[1]) < 34) [x, z] = M.boss; else for (let i = 0; i < 16 && !M.ok(x, z); i++) { const a = i * 0.8 + p.yaw; x = p.pos.x + Math.sin(a) * 11; z = p.pos.z + Math.cos(a) * 11; } }
+    else if (r > BOUND - 6) { x *= (BOUND - 6) / r; z *= (BOUND - 6) / r; }
     this.boss = this.addMob(Z.boss, Z.lv[1] + 2, x, z);
     this.boss.aggro = true;
     // trận pháp yêu khí dưới chân theo hệ của vùng
@@ -1095,6 +1100,8 @@ export class Game {
         this.pillar(p.pos, 0x9fe8ff, 1.2, 1);
       }
     }
+    // lần đầu tới một nơi có tên: hiện biển, thưởng chút linh thạch
+    if (this.world.map && !p.dead && (this.seeT = (this.seeT || 0) - dt) <= 0) { this.seeT = 0.5; for (const L of this.world.map.places) if (Math.hypot(p.pos.x - L.x, p.pos.z - L.z) < L.r) { if (this.here !== L.id) { this.here = L.id; const f = !S.seen[L.id]; if (f) { S.seen[L.id] = 1; S.stones += 20; saveLocal(); } if (f) emit('banner', { t: L.n, s: 'Khám phá nơi mới · +20 Linh thạch' }); else emit('toast', `${L.n}: ${L.d}`); } } else if (this.here === L.id && Math.hypot(p.pos.x - L.x, p.pos.z - L.z) > L.r + 8) this.here = null; }
     // duy trì số yêu thú
     const alive = this.units.filter(u => u.kind === 'mob' && !u.dead && !u.boss).length;
     this.spawnT -= dt;
@@ -1155,6 +1162,7 @@ export class Game {
       spd = 10;
       if (Math.random() < 0.6) this.parts.emit(u.pos.x, u.pos.y + 0.9, u.pos.z, { n: 2, col: u.isPlayer ? this.weaponGlow() : 0xffb0b0, spd: 0.5, life: 0.35, size: 0.35, grav: 0, up: 0 });
     } else if (move && u.castT <= 0 && !held) {
+      if (this.mode === 'zone' && this.world.map?.wet(u.pos.x, u.pos.z)) { u.slowT = Math.max(u.slowT, 0.05); if (Math.random() < dt * 9) this.parts.emit(u.pos.x, u.pos.y + 0.75, u.pos.z, { n: 4, col: 0xdff6ff, col2: 0xffffff, spd: 1.8, up: 2.4, life: 0.4, size: 0.16 }); }
       const sp = 6.2 * (u.atkT >= 0 ? 0.25 : 1) * (u.slowT > 0 ? 0.6 : 1) * (u.spinT > 0 ? 0.75 : 1);
       u.pos.addScaledVector(move, sp * dt);
       spd = sp;
@@ -1189,9 +1197,8 @@ export class Game {
   }
   bound(u) {
     if (this.mode === 'zone') {
-      const r = Math.hypot(u.pos.x, u.pos.z);
-      if (r > BOUND) { u.pos.x *= BOUND / r; u.pos.z *= BOUND / r; }
-      for (const c of this.world.colliders) {
+      this.world.clampPos(u.pos);
+      for (const c of this.world.near(u.pos.x, u.pos.z)) {
         const dx = u.pos.x - c.x, dz = u.pos.z - c.z, dd = dx * dx + dz * dz, rr = c.r + u.r * 0.8;
         if (dd < rr * rr && dd > 1e-6) { const d = Math.sqrt(dd); u.pos.x = c.x + dx / d * rr; u.pos.z = c.z + dz / d * rr; }
       }
@@ -1260,10 +1267,13 @@ export class Game {
     if (u.isPlayer && S.set.autoPotion && u.hp < u.mhp * 0.35) this.potion(u);
     if (!tgt) {
       // đi tuần quanh vùng
-      if (!u.wp || u.wanderT <= 0 || d2(u.wp, u.pos) < 2) { const a = rnd(0, 6.28), r = rnd(8, 40); u.wp = new V3(Math.cos(a) * r, 0, Math.sin(a) * r); u.wanderT = 8; }
+      if (!u.wp || u.wanderT <= 0 || d2(u.wp, u.pos) < 2) { let wx, wz, i = 0; const M = this.world.map; do { const a = rnd(0, 6.28), r = M ? rnd(14, 44) : rnd(8, 40), o = M ? u.pos : _v.set(0, 0, 0); wx = o.x + Math.cos(a) * r; wz = o.z + Math.sin(a) * r; } while (M && ++i < 20 && !M.ok(wx, wz)); u.wp = new V3(wx, 0, wz); u.wanderT = 8; }
       u.wanderT -= dt;
       return _v2.set(u.wp.x - u.pos.x, 0, u.wp.z - u.pos.z).normalize().clone();
     }
+    // kẹt sau vật cản: đi vòng sang bên một nhịp
+    if ((u.stkT = (u.stkT || 0) - dt) <= 0) { const o = u.stkP; if (o && u.spd > 3 && u.side <= 0 && Math.hypot(o.x - u.pos.x, o.z - u.pos.z) < 0.9) { u.side = 0.9; u.sideK = Math.random() < 0.5 ? 1 : -1; } u.stkP = { x: u.pos.x, z: u.pos.z }; u.stkT = 0.6; }
+    if ((u.side = (u.side || 0) - dt) > 0) { const dx = tgt.pos.x - u.pos.x, dz = tgt.pos.z - u.pos.z, l = Math.hypot(dx, dz) || 1, k = u.sideK; return _v2.set((dx * 0.35 - dz * k) / l, 0, (dz * 0.35 + dx * k) / l).normalize().clone(); }
     const d = d2(tgt.pos, u.pos);
     const near = foes.filter(o => d2(o.pos, u.pos) < 4.5).length;
     // kỹ năng

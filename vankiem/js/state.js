@@ -35,6 +35,7 @@ export function newSave() {
     set: { autoSalvage: 0, autoPotion: true, quality: 'auto', qv: 1, camShake: true, style: 'vivid', sfx: 0.8, mus: 0.5, vib: true },
     tutorial: 0,
     dun: { date: '', n: 0, clear: {} }, // Bí Cảnh: lượt nhận thưởng trong ngày & số lần thông quan
+    seen: {}, // nơi đã khám phá trên map
     kiep: 0, // số lần vượt kiếp hụt liên tiếp, bồi thêm Căn Cơ
     med: { t: 0, x: 0 }, // tọa thiền: tầng Sinh Lực & chân nguyên
     quest: { i: 0, base: 0 }, // chính tuyến: bước hiện tại & mốc đếm lúc nhận

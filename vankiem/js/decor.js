@@ -66,7 +66,7 @@ function flowerGeo() {
   return g;
 }
 
-const ZCFG = {
+export const ZCFG = {
   bamboo: { grass: 9000, gA: 0x4f9a3c, gB: 0x9cc95a, flowers: [0xffffff, 0xfff1a8, 0xd9b8ff, 0xffc2d6], fl: 36, bush: 26, fall: 'leaf', fallCol: [0x9fd36a, 0xc8e67e, 0x6fae4a], fly: 'butterfly' },
   maple: { grass: 6500, gA: 0x7a6a34, gB: 0xc49a4a, flowers: [0xffb347, 0xffe08a, 0xff7a5a], fl: 26, bush: 20, fall: 'leaf', fallCol: [0xd2452f, 0xe8783a, 0xf0a040, 0xb8302a], fly: 'butterfly' },
   pine: { grass: 0, flowers: [], fl: 0, bush: 0, fall: null, fly: null },
@@ -236,10 +236,10 @@ function buildPond(world, G, P, pal, rand) {
 }
 
 // ---------- lá / cánh hoa rơi quanh người chơi ----------
-function fallers(world, G, cfg) {
+export function fallers(world, G, cfg) {
   const n = 170, petal = cfg.fall === 'petal';
-  const g = petal ? new THREE.CircleGeometry(0.07, 6) : new THREE.PlaneGeometry(0.2, 0.07);
-  if (petal) g.scale(1, 0.7, 1);
+  const g = petal ? new THREE.CircleGeometry(0.07, 6) : new THREE.CircleGeometry(0.11, 6);
+  g.scale(1, petal ? 0.7 : 0.26, 1);
   const im = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, transparent: true, opacity: 0.95 }), n);
   im.frustumCulled = false;
   const P = [];
@@ -267,7 +267,7 @@ function fallers(world, G, cfg) {
 }
 
 // ---------- bướm (hoặc hồn đăng ma trơi ở U Minh) ----------
-function butterflies(world, G, rand, wisp) {
+export function butterflies(world, G, rand, wisp) {
   const cols = wisp ? [0x7affd0, 0x9ad8ff] : [0xffd84a, 0xff9ac8, 0x9ad8ff, 0xffffff, 0xffa64a];
   // cánh bướm: thùy trên to, thùy dưới nhỏ; màu đậm dần ra mép
   const sh = new THREE.Shape();
@@ -396,7 +396,7 @@ function volcano(world, G, rand, heightAt, free) {
 }
 
 // ---------- sương sát mặt đất (đi theo người chơi) ----------
-function groundMist(world, G, col, op) {
+export function groundMist(world, G, col, op) {
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, fog: true,
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTime: { value: 0 }, uC: { value: new THREE.Color(col) }, uOp: { value: op }, uCen: { value: new THREE.Vector2() } }]),
