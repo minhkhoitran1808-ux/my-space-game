@@ -58,10 +58,10 @@ export const PLACES = [
   { id: 'den', n: 'Đường Đèn Hồ Ly', x: LANE[0], z: LANE[1], r: 14, d: 'Hàng cổng đỏ dẫn tới miếu' }, { id: 'mieuho', n: 'Hồ Ly Miếu', x: SHRINE[0], z: SHRINE[1], r: 21, d: 'Sào huyệt Huyết Hồ Mẫu' }];
 const KEEP = [[TREE, 7], [[SHRINE[0], SHRINE[1] - 12], 11], [INN, 6], [CAMP, 6], [TOP, 6]];
 export const M2 = {
-  boss: SHRINE, walls: true, nav: [-114, -230, 154, 178], chests: [[-91, -67.5], [93, -58.5], [-92, -141]],
+  boss: SHRINE, walls: true, q1: true, qs: 1, sealed: false, gate: null, nav: [-114, -230, 154, 178], chests: [[-91, -67.5], [93, -58.5], [-92, -141]],
   inside: (x, z, pad = 0) => tri(B.D, x, z) < (pad < 0 ? 0.6 : -0.7 - pad * 0.1),
   clamp(p) { for (let i = 0; i < 5; i++) { const d = tri(B.D, p.x, p.z) + 0.8; if (d <= 0) return; const e = 0.8, gx = tri(B.D, p.x + e, p.z) - tri(B.D, p.x - e, p.z), gz = tri(B.D, p.x, p.z + e) - tri(B.D, p.x, p.z - e), l = Math.hypot(gx, gz) || 1; p.x -= gx / l * d; p.z -= gz / l * d; } },
-  ok: (x, z) => tri(B.D, x, z) < -1.6 && vilD(x, z) > 8 && tri(B.W, x, z) > 1.5 && !KEEP.some(([c, r]) => Math.hypot(x - c[0], z - c[1]) < r + 1.5),
+  ok: (x, z) => tri(B.D, x, z) < -1.6 && vilD(x, z) > 8 && !(M2.sealed && z < -156 && x < 42) && tri(B.W, x, z) > 1.5 && !KEEP.some(([c, r]) => Math.hypot(x - c[0], z - c[1]) < r + 1.5),
   mob: () => Math.floor(Math.random() * 3), depth: z => Math.min(1, Math.max(0, (-20 - z) / 170)), wet, places: PLACES,
 };
 const GLSL = `uniform sampler2D tN, tM, tH; uniform vec4 uB; uniform float uSh;
@@ -208,7 +208,7 @@ function props(world, G, r, h, W, P, D, free, spread) {
   const foxes = [], fox = (x, y, z, s, ry) => foxes.push([x, y, z, s, s, s, 0, ry, 0]), foxGeo = () => { const q = new THREE.Group(), a = (geo, px, py, pz, rx = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { const o = add(q, geo, foxM, px, py, pz, rx, 0, rz); o.scale.set(sx, sy, sz); return o; }, sp = new THREE.SphereGeometry(1, 14, 10); a(box(1.5, 0.5, 1.9), 0, 0.2, 0); a(sp, 0, 1.15, -0.25, 0.5, 0, 0.52, 0.85, 0.6); a(sp, 0, 1.85, 0.2, 0, 0, 0.4, 0.55, 0.38); a(sp, 0, 2.55, 0.35, 0, 0, 0.42, 0.38, 0.42); a(new THREE.ConeGeometry(0.2, 0.7, 8), 0, 2.45, 0.86, 1.6); for (const k of [-1, 1]) { a(new THREE.ConeGeometry(0.17, 0.6, 5), k * 0.25, 3, 0.25, -0.1, -k * 0.25); a(cyl(0.13, 0.15, 1.3), k * 0.24, 1, 0.55); a(new THREE.ConeGeometry(0.24, 1.9, 7), k * 0.55, 1.7, -0.9, -0.5, -k * 0.5); } a(new THREE.ConeGeometry(0.26, 2.2, 7), 0, 1.9, -1, -0.45); mergeByMat(q); return q.children[0].geometry; };
   // cổng đỏ mái cong dọc Đường Đèn
   { const f = E[12].f, all = new THREE.Group(), gate = (x, z, a, w, H) => { const y = h(x, z), g = site(x, y, z, a); for (const s of [-1, 1]) { add(g, cyl(0.3, 0.36, H), red, s * w, H / 2, 0); add(g, box(1, 0.7, 1), stone, s * w, 0.2, 0); C.push({ x: x + Math.cos(a) * s * w, z: z - Math.sin(a) * s * w, r: 0.55 }); lamp(x + Math.cos(a) * s * (w - 1), y + H - 1.6, z - Math.sin(a) * s * (w - 1), 1.2); } add(g, box(w * 2 + 1.8, 0.45, 0.5), red, 0, H, 0); add(g, box(w * 2, 0.3, 0.35), gold, 0, H - 0.9, 0); add(g, box(2.2, 1, 0.25), dark, 0, H - 0.45, 0.1); roof(g, w * 2 + 3, 1.7, 1, H + 0.05); all.add(g); };
-    for (let i = 0; i < 6; i++) { const k = 4 + i * 6, p = f.P[k], q = f.P[k + 1], a = Math.atan2(q.x - p.x, q.z - p.z); gate(p.x, p.z, a, 4.2, 5.4); }
+    for (let i = 0; i < 6; i++) { const k = 4 + i * 6, p = f.P[k], q = f.P[k + 1], a = Math.atan2(q.x - p.x, q.z - p.z); gate(p.x, p.z, a, 4.2, 5.4); if (!i) M2.gate = { x: p.x, z: p.z, a }; }
     G.add(all); all.updateMatrixWorld(true); done(all); hide(all, -22, -168, 85);
     for (let i = 0; i < 5; i++) { const k = 7 + i * 6, p = f.P[k], q = f.P[k + 1], L = Math.hypot(q.x - p.x, q.z - p.z), nx = (q.z - p.z) / L, nz = -(q.x - p.x) / L; for (const s of [-1, 1]) { const x = p.x + nx * s * 4.4, z = p.z + nz * s * 4.4; fox(x, h(x, z), z, 0.62, Math.atan2(-nx * s, -nz * s)); C.push({ x, z, r: 0.7 }); } } }
   // Hồ Ly Miếu

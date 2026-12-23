@@ -3,7 +3,7 @@ import { QI, VIEWS } from './void.js';
 import { breathe, breathR, medRate } from './med.js';
 import { initTribUi, openTribPrep, closeTribPrep, tribHud } from './tribui.js';
 import {
-  ZONES, MOBS, SKILLS, SKILL_BY, ELEM, LINKS, LINK_WHEN, GUARDS, ULTS, REACTIONS, QI_MAX, BOOK_DROPS, PAGES_LEARN, TIER_MAX, tierCost, STORY, Q1, NPC1, SLOTS, SLOT_BY, GRADES, STAT_NAMES, PCT_STATS, DIVINE, DIVINE_BY, BEASTS, BEAST_BY, CRAR,
+  ZONES, MOBS, SKILLS, SKILL_BY, ELEM, LINKS, LINK_WHEN, GUARDS, ULTS, REACTIONS, QI_MAX, BOOK_DROPS, PAGES_LEARN, TIER_MAX, tierCost, STORY, SLOTS, SLOT_BY, GRADES, STAT_NAMES, PCT_STATS, DIVINE, DIVINE_BY, BEASTS, BEAST_BY, CRAR,
   ITEM_NAMES, ROLE_NAMES, BSTAT_NAMES, SHIELD, TOWER_UNLOCK, towerFloor, DUNGEONS, DUN_FREE, SETS, MED, medHp, medDef, GACHA, PILLS, REALMS, realmOf, ACH, DAILY, RANKS, rankOf, DAO_NAMES, LEVEL_CAP, VERSION,
 } from './data.js';
 import {
@@ -141,7 +141,7 @@ export function initUI(game, net) {
   on('auto', v => { $('autoBtn').classList.toggle('on', v); $('autoBtn').setAttribute('aria-pressed', v); });
   on('zone', () => { closePanel(); renderZoneHud(); });
   on('npc', D => { const b = $('npcBtn'); b.hidden = !D; if (D) b.lastElementChild.innerHTML = `${D.board || D.use ? D.btn : 'Nói chuyện'}<small>${esc(D.n)}</small>`; });
-  on('q1', q1Event); $('q1').onclick = () => { if (!S.q1.cur && S.q1.i >= Q1.length) talkQ1({ board: 1 }); else if (!G.q1.walk()) openPanel('quest'); else toast('Đang tự tìm đường. Chạm cần di chuyển để dừng'); };
+  on('q1', q1Event); $('q1').onclick = () => { if (G.q1.hud().brk) return openPanel('char'); if (!G.q1.st.cur && !G.q1.next()) talkQ1({ board: 1 }); else if (!G.q1.walk()) openPanel('quest'); else toast('Đang tự tìm đường. Chạm cần di chuyển để dừng'); };
   on('talk', talk);
   on('story', () => { const s = storyState(); if (s) feed(`Nhiệm vụ mới: ${s.q.n}`, '#e6c068'); });
   $('npcBtn').onclick = () => { const n = G.npcNear; if (!n) return; if (n.D.use) { sfx('open'); n.D.chest >= 0 ? G.ruong.open(n) : G.q1.use(n); } else talk(n.D); };
@@ -306,13 +306,13 @@ const q1Reward = q => [`${fmt(G.q1.exp(q))} Tu vi`, rewardText(q.r || {})].filte
 function q1Event(e) {
   if (e.t === 'new') { feed(`Nhận việc: ${e.q.n}`, '#e6c068'); sfx('open'); }
   else if (e.t === 'ready') { toast(`${e.q.n}: xong việc, về báo tin nhé`); sfx('level'); }
-  else { toast(`${e.q.n}: +${fmt(e.x)} Tu vi · ${rewardText(e.q.r || {})}`); sfx('level'); if (S.q1.i === Q1.length && e.q === Q1[Q1.length - 1]) banner('Thanh Vân Cốc bình yên', 'Bảng cáo thị ở cổng thôn luôn có việc mới'); }
+  else { toast(`${e.q.n}: +${fmt(e.x)} Tu vi · ${rewardText(e.q.r || {})}`); sfx('level'); if (!G.q1.next() && e.q === G.q1.set.Q.at(-1)) banner(`${G.q1.set.name} bình yên`, `Bảng cáo thị ở ${G.q1.set.brd} luôn có việc mới`); }
   dots();
 }
 function talkQ1(D) {
-  const Q = G.q1, I = D.board ? null : Q.info(D); let say, card = '', main = '', offer = null; const cd = (q, x) => `<div class="card"><b>${q.n}</b><div class="muted">${x}</div><div class="muted">Thưởng: ${q1Reward(q)}</div></div>`, goal = q => q.s.map(s => s.x + (s.n > 1 && s.t !== 'use' ? ` ×${s.n}` : '')).join(', ') || `Tới gặp ${NPC1.find(n => n.id === q.to).n}`;
+  const Q = G.q1, I = D.board ? null : Q.info(D); let say, card = '', main = '', offer = null; const cd = (q, x) => `<div class="card"><b>${q.n}</b><div class="muted">${x}</div><div class="muted">Thưởng: ${q1Reward(q)}</div></div>`, goal = q => q.s.map(s => s.x + (s.n > 1 && s.t !== 'use' ? ` ×${s.n}` : '')).join(', ') || `Tới gặp ${G.q1.set.N.find(n => n.id === q.to).n}`;
   if (D.board) {
-    D = { n: 'Bảng cáo thị', job: `Đã làm ${S.q1.n || 0} việc` };
+    D = { n: 'Bảng cáo thị', job: `Đã làm ${G.q1.st.n || 0} việc` };
     if (Q.cur) { const q = Q.def(); say = 'Đang có việc dở tay. Làm xong rồi hãy nhận việc mới.'; card = cd(q, goal(q)); if (Q.cur.b) main = '<button class="btn" data-n="quit">Bỏ việc này</button>'; }
     else { offer = Q.offerBoard(); say = offer.d; card = cd(offer, goal(offer)); main = '<button class="btn gold" data-n="take">Nhận việc</button><button class="btn" data-n="more">Xem tờ khác</button>'; }
   } else if (I.st === 'offer') { say = I.q.d; card = cd(I.q, goal(I.q) + (S.lv < I.q.lv ? ` · nên đạt cấp ${I.q.lv}` : '')); main = '<button class="btn gold" data-n="yes">Để ta lo</button>'; }
@@ -397,7 +397,7 @@ function minimap() {
   // ranh giới
   x.strokeStyle = 'rgba(230,192,104,.35)'; x.lineWidth = 2;
   if (mm) { // ảnh địa hình xoay theo hướng nhìn
-    const [ox, oy] = tr(mm.x, mm.z); x.save(); x.transform(-cy * sc * mm.s, -sy * sc * mm.s, sy * sc * mm.s, -cy * sc * mm.s, ox, oy); x.globalAlpha = 0.92; x.drawImage(mm.c, 0, 0); x.restore();
+    const [ox, oy] = tr(mm.x, mm.z); x.save(); x.transform(-cy * sc * mm.s, -sy * sc * mm.s, sy * sc * mm.s, -cy * sc * mm.s, ox, oy); x.globalAlpha = 0.92; x.drawImage(mm.c, 0, 0); { const f = G.q1.fog(); if (f) { x.globalAlpha = 1; x.drawImage(f, 0, 0); } } x.restore(); if (G.ruong.L.length) for (const c of G.ruong.L) if (G.ruong.hint?.includes(c.i) && !G.ruong.used(c.i)) { const [a, b] = tr(c.pos.x, c.pos.z); x.fillStyle = '#ffd23a'; x.strokeStyle = '#3a2408'; x.lineWidth = 2; x.fillRect(a - 5, b - 4, 10, 8); x.strokeRect(a - 5, b - 4, 10, 8); }
     for (const L of G.world.map.places) { const [lx, ly] = tr(L.x, L.z); x.strokeStyle = S.seen[L.id] ? 'rgba(255,236,170,.9)' : 'rgba(255,255,255,.55)'; x.lineWidth = 2; x.beginPath(); x.arc(lx, ly, 5, 0, 7); x.stroke(); }
   } else { const [bx, by] = tr(0, 0); x.beginPath(); x.arc(bx, by, 60 * sc, 0, 7); x.stroke(); }
   // đình & truyền tống
@@ -974,8 +974,8 @@ function pQuest(pb) {
   ensureDaily();
   const D = S.daily;
   const s = storyState();
-  const qh = S.zone === 0 && G.q1.on ? G.q1.hud() : null, qd = G.q1.def();
-  pb.innerHTML = `${qh ? `<h3>Thanh Vân Cốc ${Math.min(S.q1.i, Q1.length)}/${Q1.length}</h3><div class="card"><b class="big">${esc(qh.b)}</b>${qd ? `<p class="muted">${qd.d}</p>` : ''}<div>${esc(qh.t)}</div>${qd ? `<p class="muted">Thưởng: ${q1Reward(qd)}</p>` : ''}<div class="row"><button class="btn gold" data-q1="1">Dẫn đường</button></div></div>` : ''}<h3>Chính tuyến ${Math.min(S.quest.i + 1, STORY.length)}/${STORY.length}</h3>${s ? `<div class="card"><b class="big">${s.q.n}</b><p class="muted">${s.q.d}</p><div>${s.q.t} · ${fmt(s.v)}/${fmt(s.goal)}</div><div class="pg"><i style="width:${s.v / s.goal * 100}%"></i></div><p class="muted">Thưởng: ${rewardText(s.q.r)}</p><div class="row">${s.ready ? '<button class="btn gold" data-st="1">Nhận thưởng</button>' : s.q.go ? '<button class="btn" data-go="1">Đi ngay</button>' : ''}</div></div>` : '<p class="muted">Bạn đã đi hết chính tuyến của bản này.</p>'}
+  const qh = G.q1.on ? G.q1.hud() : null, qd = G.q1.def();
+  pb.innerHTML = `${qh ? `<h3>${G.q1.set.name} ${G.q1.st.i}/${G.q1.set.Q.length}</h3><div class="card"><b class="big">${esc(qh.b)}</b>${qd ? `<p class="muted">${qd.d}</p>` : ''}<div>${esc(qh.t)}</div>${qd ? `<p class="muted">Thưởng: ${q1Reward(qd)}</p>` : ''}<div class="row"><button class="btn gold" data-q1="1">Dẫn đường</button></div></div>` : ''}<h3>Chính tuyến ${Math.min(S.quest.i + 1, STORY.length)}/${STORY.length}</h3>${s ? `<div class="card"><b class="big">${s.q.n}</b><p class="muted">${s.q.d}</p><div>${s.q.t} · ${fmt(s.v)}/${fmt(s.goal)}</div><div class="pg"><i style="width:${s.v / s.goal * 100}%"></i></div><p class="muted">Thưởng: ${rewardText(s.q.r)}</p><div class="row">${s.ready ? '<button class="btn gold" data-st="1">Nhận thưởng</button>' : s.q.go ? '<button class="btn" data-go="1">Đi ngay</button>' : ''}</div></div>` : '<p class="muted">Bạn đã đi hết chính tuyến của bản này.</p>'}
     <h3>Điểm danh hôm nay</h3><div class="li"><div class="t"><b>Quà điểm danh</b><span class="muted">200 Linh thạch, 3 Hồi Huyết Đan</span></div><button class="btn sm gold" data-l="1" ${D.login ? 'disabled' : ''}>${D.login ? 'Đã nhận' : 'Nhận'}</button></div>
     <h3>Nhiệm vụ ngày</h3><div class="list">${DAILY.map(d => { const v = Math.min(d.t, D.prog[d.k] || 0), done = v >= d.t, got = D.claimed[d.k]; return `<div class="li"><div class="t"><b>${d.n}</b><span class="muted">${v}/${d.t} · ${d.r} Linh thạch</span><div class="pg"><i style="width:${v / d.t * 100}%"></i></div></div><button class="btn sm" data-d="${d.k}" ${!done || got ? 'disabled' : ''}>${got ? 'Đã nhận' : 'Nhận'}</button></div>`; }).join('')}</div>
     <h3>Thành tựu</h3><div class="list">${ACH.map(a => { const s = achState(a); return `<div class="li"><div class="t"><b>${a.n}${s.done ? '' : ` ${fmt(s.goal)}`}</b><span class="muted">${s.done ? 'Đã hoàn thành mọi mốc' : `${fmt(Math.min(s.v, s.goal))}/${fmt(s.goal)} · ${s.reward} Linh thạch`}</span>${s.done ? '' : `<div class="pg"><i style="width:${Math.min(100, s.v / s.goal * 100)}%"></i></div>`}</div><button class="btn sm" data-a="${a.k}" ${s.ready ? '' : 'disabled'}>Nhận</button></div>`; }).join('')}</div>

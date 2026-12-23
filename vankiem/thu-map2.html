@@ -49,10 +49,10 @@ const $ = i => document.getElementById(i), nap = () => new Promise(r => setTimeo
 const start = async st => {
   let G, ST, A;
   try { say('Đang tải khu rừng…', 10); [G, ST, A] = await Promise.all(['game', 'state', 'audio'].map(f => import(`./js/${f}.js`))); } catch (e) { console.error(e); return fail('Không tải được khu rừng. Hãy kiểm tra mạng rồi mở lại trang.'); }
-  const S = ST.S; S.name = 'Lữ khách'; S.lv = 15; S.unlocked = 2; S.zone = 1; S.seen = Object.fromEntries((st.seen || []).map(k => [k, 1])); if (st.chest) S.chest = st.chest;
+  const S = ST.S; S.name = 'Lữ khách'; S.lv = 15; S.unlocked = 3; S.zone = 1; S.q2 = { i: 14, cur: null, n: 0, map: 1, fog: [] }; S.seen = Object.fromEntries((st.seen || []).map(k => [k, 1])); if (st.chest) S.chest = st.chest;
   say('Đang xẻ khe núi, trồng rừng phong…', 45); await nap();
   let g; try { g = new G.Game($('cv'), $('ov')); } catch (e) { console.error(e); return fail('Máy này chưa bật WebGL nên không vẽ được 3D. Hãy thử Chrome, Edge hoặc Safari bản mới.'); }
-  A.initAudio(); g.setQuality('auto'); const spawn = g.spawnMob.bind(g); let mobs = false; g.spawnMob = (...a) => mobs && spawn(...a); g.summonBoss = () => false; g.startZone(1);
+  A.initAudio(); g.setQuality('auto'); const spawn = g.spawnMob.bind(g); let mobs = false; g.spawnMob = (...a) => mobs && spawn(...a); g.summonBoss = () => false; g.gorge.respawn = () => {}; g.q1.update = () => {}; g.q1.marks = () => {}; g.q1.near = () => null; g.startZone(1);
   const M = g.world.map, P = M.places, [BX, BZ, BW, BH] = M.nav, mm = g.world.mini, SPOT = [...P, { id: 'thon', n: 'Trấn đầu khe', x: 0, z: -10, d: 'Nơi bắt đầu, có đình và cư dân' }];
   let nav = null, T = 0;
   // chỉ dạo chơi: không đánh, không tọa thiền, không tự động

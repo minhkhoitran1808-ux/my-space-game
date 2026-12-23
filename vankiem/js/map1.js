@@ -76,7 +76,7 @@ export const M1 = {
   // loài hay gặp tùy cảnh, nhưng không nơi nào chỉ có một loài
   mob(x, z) { const b = x < -14 && z < -38 && z > -130, t = x > 24 && z > -34; const w = b ? [0.2, 0.25, 0.55] : t ? [0.55, 0.35, 0.1] : [0.36, 0.38, 0.26]; let r = Math.random(); for (let i = 0; i < 3; i++) if ((r -= w[i]) < 0) return i; return 0; },
   depth: z => Math.min(1, Math.max(0, (-20 - z) / 150)),
-  wet, places: PLACES, q1: true, nav: [-90, -222, 126, 182],
+  wet, places: PLACES, q1: true, qs: 0, nav: [-90, -222, 126, 182],
 };
 
 // ---------- ảnh nhiễu dùng chung: 4 lớp nhiễu trơn, lặp được; một lần đọc thay cho hàng chục phép tính ----------

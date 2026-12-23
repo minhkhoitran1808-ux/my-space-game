@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — dữ liệu game (cảnh giới, vùng đất, yêu thú, trang bị, linh thú, thần binh)
 
-export const VERSION = '0.19.0';
+export const VERSION = '0.20.0';
 
 // ---------- Cảnh giới tu luyện: mỗi cảnh giới 10 tầng (10 cấp) ----------
 export const REALMS = [
@@ -187,6 +187,7 @@ export const MOBS = {
 
   hoyeu: { n: 'Hồ Yêu', arch: 'quad', at: 'melee', spd: 4.0, hp: 0.9, atk: 1.1, look: { body: 0xb8432f, acc: 0xffe0c8, ear: 'fox', tails: 3, size: 0.75, eye: 0xffe14a } },
   nhendoc: { n: 'Độc Chu', arch: 'spider', at: 'ranged', spd: 3.0, hp: 1.0, atk: 1.0, look: { body: 0x3a2340, acc: 0x9cff5a, size: 0.8, eye: 0xff3b3b } },
+  mangto: { n: 'Màn tơ', arch: 'web', at: 'none', spd: 0, hp: 1, atk: 0, look: { body: 0xf2ecff } },
   mocyeu: { n: 'Mộc Yêu Già', arch: 'biped', at: 'melee', spd: 1.8, hp: 1.6, atk: 1.2, look: { body: 0x4a2e22, acc: 0xd2452f, size: 1.3, leafy: 1, eye: 0xff6a3a } },
   huyetho: { n: 'Huyết Hồ Mẫu', arch: 'quad', at: 'charge', spd: 4.6, hp: 1, atk: 1, boss: 1, look: { body: 0x8f1f2a, acc: 0xffd0d0, ear: 'fox', tails: 6, size: 2.0, eye: 0xffee55, glow: 0xff3355 } },
 

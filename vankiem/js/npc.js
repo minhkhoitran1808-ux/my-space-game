@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { buildHero, buildCreature, part, SPH, gradMap } from './models.js';
 import { patch } from './look.js';
-import { NPCS, NPC1 } from './data.js';
+import { NPCS } from './data.js';
+import { QSET } from './quest2.js';
 
 // gộp mọi lưới con dùng chung vật liệu thành một (giảm mạnh số lệnh vẽ)
 export function mergeByMat(root) {
@@ -73,7 +74,7 @@ function sprite(c, w, h) {
 }
 
 // dựng người có đồ nghề; tay giữ theo dáng nghề nghiệp
-function rig(D) {
+export function rig(D) {
   const h = buildHero(D.look.kit ? D.look : { ...D.look, lite: 1 });
   h.sword.visible = false;
   h.pose({ mode: 'idle', t: 0.4, spd: 0 }, 9);
@@ -125,14 +126,14 @@ function person(D) {
 
 // dựng cư dân; trả về danh sách để game dò khoảng cách. quest(id) -> 'done' | 'new' | ''
 export function buildNpcs(world, G, heightAt) {
-  for (const D of NPC1) if (D.x0) { D.x = D.x0; D.z = D.z0; }
-  world.npcs = [...NPCS, ...(world.map?.q1 ? NPC1 : [])].map((D, i) => {
+  if (world.map) for (const D of QSET[world.map.qs].N) if (D.x0) { D.x = D.x0; D.z = D.z0; }
+  world.npcs = [...NPCS, ...(world.map?.q1 ? QSET[world.map.qs].N : [])].map((D, i) => {
     const g = new THREE.Group(); g.position.set(D.x, heightAt(D.x, D.z) + 0.03, D.z); g.rotation.y = D.yaw; G.add(g);
     const mesh = person(D); g.add(mesh);
     const lb = label(D.n, D.job); lb.position.y = 2.35; g.add(lb);
     const N = { D, pos: g.position, root: g, mesh, lb };
     if (D.quest || D.q1) { N.m1 = mark('!', '#ffd23a'); N.m2 = mark('?', '#8affc0'); for (const m of [N.m1, N.m2]) { m.position.y = 3.0; m.visible = false; g.add(m); } }
-    if (D.id !== 'ngu') world.colliders.push({ x: D.x, z: D.z, r: 0.45 });
+    if (D.id !== 'ngu' && D.id !== 'cuu' && !D.from) world.colliders.push({ x: D.x, z: D.z, r: 0.45 });
     // lại gần thì đổi sang người thật: thở, chớp mắt, chuyển trọng tâm, đưa mắt nhìn theo khách
     const live = (on, t, dt, face) => {
       if (on && !N.live) { N.live = rig(D); g.add(N.live.h.root); }
@@ -146,7 +147,7 @@ export function buildNpcs(world, G, heightAt) {
       if (D.prop === 'pet') A[0].rotation.x += Math.max(0, w) * 0.2;
     };
     world.anim.push({ o: g, f: (o, t, dt, c) => {
-      if (world.map && !(o.visible = Math.hypot(c.x - D.x, c.z - D.z) < 62)) return;
+      if (world.map && !(o.visible = !D.hide && Math.hypot(c.x - D.x, c.z - D.z) < (world.map.walls ? 48 : 62))) return;
       const dx = c.x - D.x, dz = c.z - D.z, d = Math.hypot(dx, dz);
       const want = d < 6 ? Math.atan2(dx, dz) : D.yaw, df = Math.atan2(Math.sin(want - o.rotation.y), Math.cos(want - o.rotation.y));
       o.rotation.y += df * Math.min(1, dt * 4);
