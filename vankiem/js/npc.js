@@ -34,7 +34,8 @@ function joinGeo(list, inv, color) {
     const k = g.attributes.position.count;
     P.set(g.attributes.position.array.subarray(0, k * 3), i * 3); N.set(g.attributes.normal.array.subarray(0, k * 3), i * 3);
     if (g.attributes.uv) T.set(g.attributes.uv.array.subarray(0, k * 2), i * 2);
-    if (C) for (let j = 0; j < k; j++) { C[(i + j) * 3] = m.color.r; C[(i + j) * 3 + 1] = m.color.g; C[(i + j) * 3 + 2] = m.color.b; }
+    const v = g.attributes.color;
+    if (C) for (let j = 0; j < k; j++) { C[(i + j) * 3] = m.color.r * (v ? v.getX(j) : 1); C[(i + j) * 3 + 1] = m.color.g * (v ? v.getY(j) : 1); C[(i + j) * 3 + 2] = m.color.b * (v ? v.getZ(j) : 1); }
     i += k; g.dispose();
   }
   const g = new THREE.BufferGeometry();
@@ -72,8 +73,8 @@ function sprite(c, w, h) {
 }
 
 function person(D) {
-  const h = buildHero(D.look);
-  h.sword.visible = false; h.rib.forEach(r => (r.visible = false));
+  const h = buildHero(D.look.kit ? D.look : { ...D.look, lite: 1 });
+  h.sword.visible = false;
   h.pose({ mode: 'idle', t: 0.4, spd: 0 }, 9);
   const [L, R] = h.arms, M = h.M, box = new THREE.BoxGeometry(1, 1, 1), cyl = new THREE.CylinderGeometry(1, 1, 1, 10), cone = new THREE.ConeGeometry(1, 1, 14);
   const wood = M.get(0x7a4a2a), iron = M.get(0x5a6068);
@@ -104,7 +105,10 @@ function person(D) {
     L.sh.rotation.set(-0.6, 0, -0.25); L.el.rotation.x = -0.9;
     const c = buildCreature('quad', { body: 0xf4f1ea, acc: 0xffb3c6, ear: 'long', size: 0.6, legs: 0.5 }); c.root.position.set(0.8, 0, 0.35); c.root.rotation.y = -0.4; h.root.add(c.root);
   }
-  const mesh = bake(h.root); h.M.dispose();
+  // mặt vẽ là một tấm trong suốt riêng, phần còn lại gộp thành một lưới
+  let face; if (h.faceMesh) { h.root.updateMatrixWorld(true); face = new THREE.Mesh(h.faceMesh.geometry, h.faceM); h.root.matrixWorld.clone().invert().multiply(h.faceMesh.matrixWorld).decompose(face.position, face.quaternion, face.scale); face.renderOrder = 1; h.faceMesh.visible = false; }
+  const mesh = bake(h.root); for (const m of h.M.list) if (m !== h.faceM) m.dispose();
+  if (face) mesh.add(face);
   [box, cyl, cone].forEach(g => g.dispose());
   return mesh;
 }

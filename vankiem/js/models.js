@@ -1,6 +1,7 @@
 // Vân Kiếm Lục — mô hình 3D dựng bằng code (phong cách hoạt hình cel-shading)
 import * as THREE from 'three';
 import { patch } from './look.js';
+import { dressHero } from './hero.js';
 
 // ---------- vật liệu & hình khối dùng chung ----------
 let gradTex;
@@ -23,7 +24,7 @@ export class Mats {
   }
   flash(v) { for (const m of this.list) m.emissive.copy(m.userData.em).lerp(WHITE, v); }
   fade(a) {
-    for (const m of this.list) { m.transparent = a < 1; m.opacity = a; m.depthWrite = a >= 1; }
+    for (const m of this.list) { const f = m.userData.plate; m.transparent = f || a < 1; m.opacity = a; m.depthWrite = !f && a >= 1; }
   }
   dispose() { for (const m of this.list) m.dispose(); }
 }
@@ -42,7 +43,6 @@ const CAP = () => geo('cap', () => new THREE.CapsuleGeometry(0.5, 1, 4, 10)); //
 const DOME = () => geo('dome', () => new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2));
 const TOR = () => geo('tor', () => new THREE.TorusGeometry(1, 0.25, 8, 20));
 const SKIRT = () => geo('skirt', () => new THREE.CylinderGeometry(0.21, 0.4, 0.66, 16, 1, true));
-const SLEEVE = () => geo('sleeve', () => new THREE.CylinderGeometry(0.07, 0.16, 0.36, 10, 1, true));
 const TORSO = () => geo('torso', () => new THREE.CylinderGeometry(0.235, 0.2, 0.56, 14));
 const PLANE = () => geo('plane', () => new THREE.PlaneGeometry(1, 1));
 
@@ -70,7 +70,7 @@ const GRIN = () => geo('grin', () => { const s = new THREE.Shape(); s.moveTo(-1,
 const GRIN2 = () => geo('grin2', () => { const s = new THREE.Shape(); s.moveTo(-0.86, 0.13); s.quadraticCurveTo(0, -0.18, 0.86, 0.13); s.quadraticCurveTo(0.55, -0.42, 0, -0.42); s.quadraticCurveTo(-0.55, -0.42, -0.86, 0.13); return new THREE.ShapeGeometry(s, 12); });
 function dressStudent(h) {
   const M = h.M, DS = { side: THREE.DoubleSide }, strip = g => { for (const c of g.children.slice()) if (c.isMesh) g.remove(c); };
-  h.tail[0].removeFromParent(); h.rib[0].removeFromParent();
+  h.tail[0].removeFromParent();
   for (const g of [h.skirt, h.chest, h.head, ...h.legs, ...h.arms.flatMap(a => [a.sh, a.el, a.hand])]) strip(g);
   const skin = M.get(0xf0c49e), hair = M.get(0x211d20), white = M.get(0xf7f6fb, DS), blue = M.get(0x3344cc, DS), pants = M.get(0x20222e, DS),
     shoe = M.get(0xeceef2), dark = M.get(0x1a161c), teeth = M.get(0xffffff, DS), mouth = M.get(0x8a3a3a, DS);
@@ -119,117 +119,23 @@ function dressStudent(h) {
   for (const [r, l, z] of [[-0.05, 0.16, 0], [-0.45, 0.14, 0.01], [0.25, 0.1, -0.02], [-0.8, 0.1, -0.01]]) { const g = grp(e, [0.045, 0.2, -0.05 + z]); g.rotation.set(-0.25, 0, r); part(g, CONE(), hair, [0, l / 2, 0], [0.016, l, 0.01]); }
 }
 export function buildHero(o = {}) {
-  const M = new Mats();
-  const root = new THREE.Group();
-  const skin = M.get(0xf6d7bf), hair = M.get(o.hair ?? 0x1b1820), robe = M.get(o.robe ?? 0xf1f4f2),
-    robe2 = M.get(o.robe2 ?? 0x2f8a7e), belt = M.get(o.belt ?? 0x22343a), boot = M.get(0x23252b),
-    dark = M.get(0x15151a), gold = M.get(0xe6c068, { emissive: 0x3a2a00 }),
-    ribbon = M.get(o.ribbon ?? 0x9fe3d8, { side: THREE.DoubleSide, emissive: 0x3f8f86 });
-  const body = grp(root);
-  const hips = grp(body, [0, 0.92, 0]);
-
-  // chân
-  const legs = [-1, 1].map(s => {
-    const g = grp(hips, [0.1 * s, 0, 0]);
-    part(g, CAP(), robe2, [0, -0.38, 0], [0.15, 0.38, 0.15]);
-    part(g, BOX(), boot, [0, -0.85, 0.04], [0.14, 0.11, 0.26]);
-    return g;
-  });
-  // vạt áo dưới
-  const skirt = grp(hips, [0, 0.02, 0]);
-  const sk = part(skirt, SKIRT(), robe, [0, -0.3, 0]); sk.material = robe; robe.side = THREE.DoubleSide;
-  part(skirt, SKIRT(), robe2, [0, -0.6, 0], [1.02, 0.08, 1.02]);
-  // nẹp vạt trước + dải thắt lưng buông + ngọc bội
-  for (const sx of [-1, 1]) part(skirt, BOX(), robe2, [0.035 * sx, -0.3, 0.3], [0.035, 0.64, 0.02], [-0.28, 0, 0]);
-  const jade = M.get(0x5fd0a8, { emissive: 0x0a3a2a });
-  part(skirt, BOX(), belt, [0.12, -0.14, 0.215], [0.045, 0.26, 0.015], [-0.12, 0, 0.12]);
-  part(skirt, BOX(), belt, [0.165, -0.12, 0.2], [0.04, 0.22, 0.015], [-0.12, 0, 0.3]);
-  part(skirt, SPH(), jade, [-0.12, -0.12, 0.25], [0.045, 0.055, 0.02]);
-  part(skirt, CAP(), M.get(0xd9463b), [-0.12, -0.22, 0.25], [0.014, 0.05, 0.014]);
-
-  // thân trên
-  const chest = grp(hips, [0, 0.02, 0]);
-  part(chest, TORSO(), robe, [0, 0.3, 0]);
-  part(chest, CYL(), belt, [0, 0.05, 0], [0.215, 0.08, 0.215]);
-  part(chest, BOX(), gold, [0, 0.05, 0.2], [0.07, 0.07, 0.04]);
-  // cổ áo chéo
-  part(chest, BOX(), robe2, [0.06, 0.4, 0.19], [0.05, 0.36, 0.03], [0, 0, 0.5]);
-  part(chest, BOX(), robe2, [-0.06, 0.4, 0.19], [0.05, 0.36, 0.03], [0, 0, -0.5]);
-
-  // đầu
-  const head = grp(chest, [0, 0.72, 0]);
-  part(head, CYL(), skin, [0, -0.12, 0], [0.06, 0.12, 0.06]);
-  part(head, SPH(), skin, [0, 0.02, 0], [0.16, 0.18, 0.165]);
-  const hairCap = part(head, SPH_TOP(), hair, [0, 0.03, -0.01], [0.175, 0.2, 0.185], [-0.42, 0, 0]);
-  part(head, SPH(), hair, [0, -0.02, -0.07], [0.165, 0.17, 0.13]);
-  part(head, SPH(), hair, [0, 0.2, -0.06], [0.08, 0.075, 0.08]);
-  part(head, CYL(), gold, [0, 0.21, -0.06], [0.012, 0.26, 0.012], [0, 0, Math.PI / 2]);
-  const eyeM = [1, -1].map(s => part(head, BOX(), dark, [0.058 * s, 0.01, 0.152], [0.032, 0.045, 0.02]));
-  part(head, BOX(), hair, [0.06, 0.065, 0.15], [0.05, 0.012, 0.02], [0, 0, -0.15]);
-  part(head, BOX(), hair, [-0.06, 0.065, 0.15], [0.05, 0.012, 0.02], [0, 0, 0.15]);
-  // tóc mai hai bên & dải buộc tóc
-  for (const sx of [-1, 1]) part(head, CAP(), hair, [0.135 * sx, -0.07, 0.07], [0.032, 0.11, 0.03], [0.1, 0, 0.12 * sx]);
-  part(head, SPH(), hair, [0, 0.11, 0.1], [0.15, 0.05, 0.08], [0.5, 0, 0]);
-  for (const sx of [-1, 1]) part(head, BOX(), robe2, [0.035 * sx, 0.06, -0.2], [0.022, 0.3, 0.01], [0.25, 0, 0.12 * sx]);
-  // tóc đuôi ngựa
-  const tail = [];
-  let tp = grp(head, [0, 0.16, -0.14]);
-  for (let i = 0; i < 4; i++) {
-    const seg = grp(tp, i ? [0, -0.17, 0] : [0, 0, 0]);
-    part(seg, CAP(), hair, [0, -0.08, 0], [0.06 - i * 0.008, 0.09, 0.05]);
-    tail.push(seg); tp = seg;
-  }
-  hairCap.castShadow = true;
-
-  // tay
-  const arms = [-1, 1].map(s => {
-    const sh = grp(chest, [0.27 * s, 0.53, 0]);
-    part(sh, SPH(), robe, [0, 0, 0], 0.09);
-    part(sh, CAP(), robe, [0, -0.15, 0], [0.07, 0.14, 0.07]);
-    const el = grp(sh, [0, -0.3, 0]);
-    part(el, SLEEVE(), robe, [0, -0.08, 0]);
-    part(el, SLEEVE(), robe2, [0, -0.255, 0], [1.02, 0.06, 1.02]);
-    part(el, CAP(), skin, [0, -0.16, 0], [0.05, 0.1, 0.05]);
-    const hand = grp(el, [0, -0.3, 0]);
-    part(hand, SPH(), skin, [0, 0, 0], 0.052);
-    return { sh, el, hand };
-  });
-
-  // kiếm (tay phải)
-  const sword = grp(arms[1].hand, [0, -0.01, 0.02]);
-  sword.rotation.x = Math.PI / 2;
-  const bladeM = M.get(0xeaf6ff, { emissive: o.glow ?? 0x9fdcff, emissiveIntensity: 0.55 });
-  part(sword, CYL(), belt, [0, -0.02, 0], [0.024, 0.2, 0.024]);
-  part(sword, SPH(), gold, [0, -0.13, 0], 0.035);
-  part(sword, BOX(), gold, [0, 0.09, 0], [0.17, 0.03, 0.055]);
-  const blade = part(sword, BOX(), bladeM, [0, 0.55, 0], [0.05, 0.86, 0.012]);
-  part(sword, CONE4(), bladeM, [0, 1.02, 0], [0.036, 0.1, 0.009], [0, Math.PI / 4, 0]);
-  const tip = grp(sword, [0, 1.05, 0]);
-  const base = grp(sword, [0, 0.15, 0]);
-  // tua kiếm
-  const tassel = grp(sword, [0, -0.15, 0]);
-  part(tassel, CAP(), M.get(0xd9463b), [0, -0.07, 0], [0.018, 0.07, 0.018]);
-
-  // dải lụa phiêu đái sau lưng
-  const rib = [];
-  let rp = grp(chest, [0, 0.5, -0.2]);
-  for (let i = 0; i < 7; i++) {
-    const seg = grp(rp, i ? [0, -0.2, 0] : [0, 0, 0]);
-    const p = part(seg, PLANE(), ribbon, [0, -0.1, 0], [0.11 - i * 0.008, 0.21, 1]);
-    p.castShadow = false;
-    rib.push(seg); rp = seg;
-  }
-
-  for (const c of root.children) c.traverse(x => { if (x.isMesh) x.castShadow = true; });
+  const M = new Mats(), root = new THREE.Group(), body = grp(root);
+  const hips = grp(body, [0, 0.92, 0]), legs = [-1, 1].map(s => grp(hips, [0.1 * s, 0, 0])), skirt = grp(hips, [0, 0.02, 0]);
+  const chest = grp(hips, [0, 0.02, 0]), head = grp(chest, [0, 0.72, 0]);
+  const tail = [grp(head, [0, 0.16, -0.14])]; // tóc dài sau lưng
+  const arms = [-1, 1].map(s => { const sh = grp(chest, [0.27 * s, 0.53, 0]), el = grp(sh, [0, -0.3, 0]); return { sh, el, hand: grp(el, [0, -0.3, 0]) }; });
+  const sword = grp(arms[1].hand, [0, -0.01, 0.02]); sword.rotation.x = Math.PI / 2;
+  const bladeM = M.get(0xf4fbff, { emissive: o.glow ?? 0x9fdcff, emissiveIntensity: 0.55 });
+  const tip = grp(sword, [0, 1.05, 0]), base = grp(sword, [0, 0.15, 0]);
 
   const J = {
     hipsY: 0.92, bodyX: 0, chestY: 0, chestX: 0, chestZ: 0, headX: 0,
     lsx: 0, lsz: 0.12, lsy: 0, lex: 0, rsx: 0, rsz: -0.12, rsy: 0, rex: 0, swx: Math.PI / 2, swz: 0,
     llx: 0, rlx: 0, lkx: 0, skirtX: 0, sit: 0,
   };
-  const cur = { ...J }; let sitOn = 0, lap = null;
+  const cur = { ...J }; let sitOn = 0, lap = null, shut = false;
   const h = {
-    root, M, blade, bladeM, tip, base, sword, arms, legs, chest, head, hips, skirt, tail, rib, body,
+    root, M, bladeM, tip, base, sword, arms, legs, chest, head, hips, skirt, tail, body,
     height: 1.9, radius: 0.45,
     setGlow(c) { bladeM.emissive.set(c); bladeM.userData.em.set(c); },
     // s = { mode, p (0..1), combo, t, spd }
@@ -295,24 +201,20 @@ export function buildHero(o = {}) {
       arms[1].sh.rotation.set(cur.rsx, cur.rsy, cur.rsz); arms[1].el.rotation.x = cur.rex;
       sword.rotation.set(cur.swx, 0, cur.swz);
       legs[0].rotation.x = cur.llx; legs[1].rotation.x = cur.rlx;
-      skirt.rotation.x = cur.skirtX;
+      skirt.rotation.x = cur.skirtX * 0.3;
       if (cur.sit > 0.001 || sitOn) {
         const q = sitOn = cur.sit > 0.001 ? cur.sit : 0;
-        for (const e of eyeM) { e.scale.y = 0.045 * (1 - 0.82 * q); e.position.y = 0.01 - 0.012 * q; } // nhắm mắt nhập định
-        skirt.scale.set(1 + 0.8 * q, 1 - 0.56 * q, 1 + 0.7 * q);
-        // đùi xếp bằng: chỉ dựng khi ngồi lần đầu, thay cho đôi chân thẳng
-        if (!lap) { lap = grp(hips); part(lap, SPH(), robe, [0, 0.0, 0.02], [0.3, 0.13, 0.27]); for (const d of [-1, 1]) part(lap, CAP(), robe, [0.24 * d, -0.09, 0.2], [0.13, 0.2, 0.13], [Math.PI / 2, 0, -0.95 * d]); }
-        lap.visible = q > 0.45; for (const g of legs) { g.visible = q < 0.45; g.scale.y = 1 - 0.4 * q; }
-      }
-      // tóc & lụa đung đưa
-      for (let i = 0; i < tail.length; i++) tail[i].rotation.x = (i ? 0.15 : 0.35) + Math.sin(t * 3 - i * 0.8) * 0.08 + sp * 0.05;
-      for (let i = 0; i < rib.length; i++) {
-        rib[i].rotation.x = (i ? 0.12 : 0.5) + Math.sin(t * 2.6 - i * 0.7) * (0.1 + sp * 0.02) + sp * 0.045;
-        rib[i].rotation.z = Math.sin(t * 1.7 - i * 0.5) * 0.1;
-      }
+        skirt.scale.set(1 + 0.5 * q, 1 - 0.5 * q, 1 + 0.5 * q);
+        // xếp bằng: áo xòe và mắt nhắm, chỉ dựng khi ngồi lần đầu
+        if (!lap && h.seat) lap = h.seat();
+        const on = q > 0.45; if (lap) lap.visible = on; skirt.visible = !on; for (const g of legs) g.visible = !on;
+        if (on !== shut) { shut = on; h.shut?.(on); }
+      } else skirt.scale.set(1, 1, 1 + 1.15 * Math.max(0, Math.abs(cur.llx) - 0.2)); // sải bước: vạt áo phồng theo chân
+      // tóc đung đưa, chạy nhanh thì bay về sau
+      tail[0].rotation.x = 0.33 + Math.sin(t * 2.4) * 0.05 + sp * 0.045; tail[0].rotation.z = Math.sin(t * 1.7) * 0.03 - cur.chestY * 0.12;
     },
   };
-  if (o.kit === 'student') dressStudent(h);
+  if (o.kit === 'student') dressStudent(h); else dressHero(h, o, part);
   return h;
 }
 
@@ -791,7 +693,8 @@ export function portrait(arch, L, size = 160, angle = 0.6) {
   root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(c.pose ? root : root.children[0]);
   const ctr = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
-  const d = Math.max(sz.y * 1.2, sz.x * 0.95, sz.z * 0.8) * 1.75 + 0.15;
+  let d = Math.max(sz.y * 1.2, sz.x * 0.95, sz.z * 0.8) * 1.75 + 0.15;
+  if (arch === 'hero') { const bust = size < 150; ctr.set(bust ? 0.02 : 0.08, bust ? 1.52 : 1.02, 0); d = bust ? 1.5 : 3.9; } // ô nhỏ: chỉ lấy mặt và vai
   pr.cam.position.set(ctr.x + d * 0.15, ctr.y + d * 0.25, ctr.z + d);
   pr.cam.lookAt(ctr);
   pr.renderer.render(pr.scene, pr.cam);

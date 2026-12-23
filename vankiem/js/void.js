@@ -25,12 +25,12 @@ const MIR = pts => [pts, pts.map(([x, y, z]) => [-x, y, z])];
 const PATHS = [
   [[[0, 0.42, 0.215], [0, 0.56, 0.225], [0, 0.72, 0.215], [0, 0.86, 0.13], [0, 0.94, 0.09]]],
   [[[0, 0.36, -0.2], [0, 0.56, -0.215], [0, 0.76, -0.19], [0, 0.92, -0.14], [0, 1.1, -0.2], [0, 1.27, -0.06]]],
-  MIR([[0.03, 0.74, 0.21], [0.15, 0.84, 0.15], [0.29, 0.84, 0.05], [0.36, 0.68, 0.08], [0.33, 0.56, 0.2], [0.19, 0.5, 0.31], [0.05, 0.5, 0.35]]),
+  MIR([[0.03, 0.72, 0.21], [0.12, 0.8, 0.15], [0.225, 0.8, 0.07], [0.29, 0.66, 0.1], [0.275, 0.55, 0.2], [0.17, 0.5, 0.31], [0.05, 0.5, 0.36]]),
   MIR([[0.02, 0.45, 0.22], [0.13, 0.52, 0.19], [0.19, 0.66, 0.13], [0.17, 0.78, 0.13]]),
   MIR([[0.03, 0.42, 0.24], [0.2, 0.33, 0.33], [0.4, 0.2, 0.36], [0.36, 0.13, 0.46], [0.08, 0.12, 0.5]]),
   [[[0, 1.02, 0.17], [0, 1.13, 0.17], [0, 1.24, 0.1], [0, 1.29, -0.02]]],
 ];
-const NODES = [[0, 0.45, 0.225, 0], [0, 0.72, 0.22, 0], [0, 0.9, 0.12, 0], [0, 1.29, -0.02, 5], [0, 1.1, 0.175, 5], [0.28, 0.85, 0.06, 2], [-0.28, 0.85, 0.06, 2], [0.4, 0.2, 0.36, 4], [-0.4, 0.2, 0.36, 4]];
+const NODES = [[0, 0.45, 0.225, 0], [0, 0.72, 0.22, 0], [0, 0.9, 0.12, 0], [0, 1.29, -0.02, 5], [0, 1.1, 0.175, 5], [0.225, 0.8, 0.08, 2], [-0.225, 0.8, 0.08, 2], [0.4, 0.2, 0.36, 4], [-0.4, 0.2, 0.36, 4]];
 
 const ADD = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
 const OUT = '\n#include <colorspace_fragment>\n';
@@ -229,7 +229,7 @@ export class Void {
     for (const r of this.rip) { const c = (t * 0.13 + r.userData.p) % 1; r.scale.setScalar(1.7 + (1 - c) * 5); r.material.opacity = Math.sin(c * Math.PI) * 0.16 * lit; }
     this.waves = this.waves.filter(w => (w.t += dt / 1.3) < 1);
     this.wv.forEach((o, i) => { const w = this.waves[this.waves.length - 1 - i]; o.visible = !!w && w.t > 0; if (o.visible) { const e = 1 - Math.pow(1 - w.t, 3); o.scale.setScalar(0.6 + w.r * e); o.material.opacity = w.o * (1 - w.t) * lit; } });
-    this.hemi.intensity = lit * 0.07; this.key.intensity = lit * 0.13; this.rim.intensity = lit * 0.8; this.rim2.intensity = lit * 0.45; this.dan.intensity = lit * (0.045 + b * 0.05 + F * 0.1);
+    this.hemi.intensity = lit * 0.1; this.key.intensity = lit * 0.19; this.rim.intensity = lit * 0.8; this.rim2.intensity = lit * 0.45; this.dan.intensity = lit * (0.045 + b * 0.05 + F * 0.1);
   }
   // vẽ thay cho cảnh thường: nửa đầu phủ tối dần lên thế giới, nửa sau chỉ còn hư không và người ngồi
   render(r, world, cam, who) {

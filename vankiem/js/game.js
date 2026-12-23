@@ -335,7 +335,7 @@ export class Game {
   // ======================================================================
   // ĐƠN VỊ
   // ======================================================================
-  heroLook(s) { return s.look || { robe: 0xf1f4f2, robe2: 0x2f8a7e, hair: 0x1b1820, ribbon: 0x9fe3d8 }; }
+  heroLook(s) { return s.look || {}; }
   // mặt đất chỗ đứng: nền đình làng cao hơn đất 0,6, mép ngoài dốc lên
   ground(x, z) {
     if (this.mode !== 'zone') return 0;
