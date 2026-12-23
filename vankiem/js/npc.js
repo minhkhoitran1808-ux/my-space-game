@@ -126,7 +126,7 @@ function person(D) {
 // dựng cư dân; trả về danh sách để game dò khoảng cách. quest(id) -> 'done' | 'new' | ''
 export function buildNpcs(world, G, heightAt) {
   for (const D of NPC1) if (D.x0) { D.x = D.x0; D.z = D.z0; }
-  world.npcs = [...NPCS, ...(world.map ? NPC1 : [])].map((D, i) => {
+  world.npcs = [...NPCS, ...(world.map?.q1 ? NPC1 : [])].map((D, i) => {
     const g = new THREE.Group(); g.position.set(D.x, heightAt(D.x, D.z) + 0.03, D.z); g.rotation.y = D.yaw; G.add(g);
     const mesh = person(D); g.add(mesh);
     const lb = label(D.n, D.job); lb.position.y = 2.35; g.add(lb);

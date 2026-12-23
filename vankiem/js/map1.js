@@ -7,14 +7,14 @@ import { buildVillage } from './village.js';
 import { mergeByMat } from './npc.js';
 import { Scatter, rng, softRamp } from './foliage.js';
 
-const V = (x, y, z) => new THREE.Vector3(x, y, z), mix = (a, b, t) => a + (b - a) * t;
-const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export const V = (x, y, z) => new THREE.Vector3(x, y, z), mix = (a, b, t) => a + (b - a) * t;
+export const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const hsh = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
-const vn = (x, y) => { const X = Math.floor(x), Y = Math.floor(y), a = x - X, b = y - Y, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b); return (hsh(X, Y) * (1 - u) + hsh(X + 1, Y) * u) * (1 - v) + (hsh(X, Y + 1) * (1 - u) + hsh(X + 1, Y + 1) * u) * v; };
-const fbm = (x, y) => vn(x, y) * 0.53 + vn(x * 2, y * 2) * 0.27 + vn(x * 4, y * 4) * 0.13 + vn(x * 8, y * 8) * 0.07;
-const tm = (c, o = {}, fx) => patch(new THREE.MeshToonMaterial({ color: c, gradientMap: gradMap(), ...o }), fx);
+export const vn = (x, y) => { const X = Math.floor(x), Y = Math.floor(y), a = x - X, b = y - Y, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b); return (hsh(X, Y) * (1 - u) + hsh(X + 1, Y) * u) * (1 - v) + (hsh(X, Y + 1) * (1 - u) + hsh(X + 1, Y + 1) * u) * v; };
+export const fbm = (x, y) => vn(x, y) * 0.53 + vn(x * 2, y * 2) * 0.27 + vn(x * 4, y * 4) * 0.13 + vn(x * 8, y * 8) * 0.07;
+export const tm = (c, o = {}, fx) => patch(new THREE.MeshToonMaterial({ color: c, gradientMap: gradMap(), ...o }), fx);
 // đường cong qua các điểm: trả khoảng cách; .t là vị trí dọc đường, .dx/.dz là hướng
-function curve(pts, n = 44) {
+export function curve(pts, n = 44) {
   const c = new THREE.CatmullRomCurve3(pts.map(p => V(p[0], 0, p[1]))), P = c.getPoints(n);
   const f = (x, z) => { let b = 1e9, bt = 0, bi = 0; for (let i = 0; i < n; i++) { const p = P[i], q = P[i + 1], dx = q.x - p.x, dz = q.z - p.z, t = Math.min(1, Math.max(0, ((x - p.x) * dx + (z - p.z) * dz) / (dx * dx + dz * dz))), ex = p.x + dx * t - x, ez = p.z + dz * t - z, d = ex * ex + ez * ez; if (d < b) { b = d; bt = (i + t) / n; bi = i; } } f.t = bt; f.dx = P[bi + 1].x - P[bi].x; f.dz = P[bi + 1].z - P[bi].z; return Math.sqrt(b); };
   f.P = P; return f;
@@ -76,7 +76,7 @@ export const M1 = {
   // loài hay gặp tùy cảnh, nhưng không nơi nào chỉ có một loài
   mob(x, z) { const b = x < -14 && z < -38 && z > -130, t = x > 24 && z > -34; const w = b ? [0.2, 0.25, 0.55] : t ? [0.55, 0.35, 0.1] : [0.36, 0.38, 0.26]; let r = Math.random(); for (let i = 0; i < 3; i++) if ((r -= w[i]) < 0) return i; return 0; },
   depth: z => Math.min(1, Math.max(0, (-20 - z) / 150)),
-  wet, places: PLACES,
+  wet, places: PLACES, q1: true, nav: [-90, -222, 126, 182],
 };
 
 // ---------- ảnh nhiễu dùng chung: 4 lớp nhiễu trơn, lặp được; một lần đọc thay cho hàng chục phép tính ----------
@@ -150,12 +150,12 @@ export function buildMap1(world, G, pal, H) { // H: hàm phụ { decor, circle }
     for (let qj = 0; qj < Q; qj++) for (let qi = 0; qi < Q; qi++) { const i0 = Math.floor(qi * (NX - 1) / Q), i1 = Math.floor((qi + 1) * (NX - 1) / Q), j0 = Math.floor(qj * (NZ - 1) / Q), j1 = Math.floor((qj + 1) * (NZ - 1) / Q), idx = []; let lo = 1e9, hi = -1e9; for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) { const a = j * NX + i; idx.push(a, a + NX, a + 1, a + NX, a + NX + 1, a + 1); lo = Math.min(lo, B.H[a]); hi = Math.max(hi, B.H[a]); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', A); g.setAttribute('normal', Bn); g.setIndex(idx); const c = V(X0 + (i0 + i1) / 2 * CS, (lo + hi) / 2, Z0 + (j0 + j1) / 2 * CS); g.boundingSphere = new THREE.Sphere(c, Math.hypot((i1 - i0) * CS / 2, (hi - lo) / 2 + 2, (j1 - j0) * CS / 2)); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; G.add(m); } }
 
-  grass(world, G, shared, r); water(world, G, shared); props(world, G, r, h, W, P, tea, free, spread, clear); H.decor();
+  grass(world, G, shared, r, GLSL, 'm1'); water(world, G, shared); props(world, G, r, h, W, P, tea, free, spread, clear); H.decor();
   world.mini = minimap(trunks);
 }
 
 // ---------- cỏ & hoa: một tấm thảm luôn đi theo người chơi, cuộn vòng; độ cao và chỗ mọc đọc từ ảnh địa hình ngay trên GPU ----------
-function grass(world, G, shared, r) {
+export function grass(world, G, shared, r, GLSL, tag, last = 'vec3(0.62, 0.52, 1.0)') {
   const blade = () => { const p = [], t = [], ix = []; for (let b = 0; b < 4; b++) { const a = b * 1.7 + 0.3, dx = Math.cos(a), dz = Math.sin(a), H = 0.42 + b * 0.09, w = 0.05, l = 0.12 + b * 0.05, o = p.length / 3, ox = dx * 0.09, oz = dz * 0.09; p.push(ox - dz * w, 0, oz + dx * w, ox + dz * w, 0, oz - dx * w, ox + dx * l * 0.4 - dz * w * 0.75, H * 0.55, oz + dz * l * 0.4 + dx * w * 0.75, ox + dx * l * 0.4 + dz * w * 0.75, H * 0.55, oz + dz * l * 0.4 - dx * w * 0.75, ox + dx * l, H, oz + dz * l); t.push(0, 0, 0.55, 0.55, 1); ix.push(o, o + 1, o + 3, o, o + 3, o + 2, o + 2, o + 3, o + 4); } return [p, t, ix]; };
   const flower = () => { const p = [], t = [], ix = []; const q = (a, b, c, d, k) => { const o = p.length / 3; p.push(...a, ...b, ...c, ...d); t.push(k, k, k, k); ix.push(o, o + 1, o + 2, o, o + 2, o + 3); }; q([-0.012, 0, 0], [0.012, 0, 0], [0.012, 0.4, 0], [-0.012, 0.4, 0], 0.4); for (let i = 0; i < 5; i++) { const a = i * 1.257, c = Math.cos(a), s = Math.sin(a); q([0, 0.4, 0], [c * 0.08 - s * 0.055, 0.45, s * 0.08 + c * 0.055], [c * 0.16, 0.42, s * 0.16], [c * 0.08 + s * 0.055, 0.45, s * 0.08 - c * 0.055], 2); } q([-0.03, 0.44, -0.03], [0.03, 0.44, -0.03], [0.03, 0.44, 0.03], [-0.03, 0.44, 0.03], 3); return [p, t, ix]; };
   const make = (geo, n, size, fl) => {
@@ -170,9 +170,9 @@ function grass(world, G, shared, r) {
         float g = sin(uTime * 1.6 + w.x * 0.22 + w.y * 0.15) * 0.6 + sin(uTime * 3.1 + w.x * 0.7) * 0.25 + texture2D(tN, w * 0.012 - uTime * 0.03).r * 1.3 - 0.5; q.xz += vec2(0.16, 0.09) * g * t * t * k * uWind;
         vec2 away = w - uFocus.xz; float push = smoothstep(1.1, 0.2, length(away)) * t; q.xz += normalize(away + 1e-3) * push * 0.35; q.y *= 1.0 - push * 0.5; // rẽ ra khi người chơi đi qua
         transformed = vec3(w.x + q.x, h.r + q.y - 0.02, w.y + q.z); vec3 b = vkGrass(w) * (0.8 + 0.34 * (texture2D(tN, w * 0.045).b)) * mix(1.0, h.g, 0.4);
-        ${fl ? `float hue = fract(aO.z * 13.7 + floor(texture2D(tN, w * 0.02 + 0.5).r * 5.0) * 0.37); vec3 fc = hue < 0.3 ? vec3(1.0, 0.95, 0.9) : hue < 0.55 ? vec3(1.0, 0.72, 0.2) : hue < 0.78 ? vec3(0.95, 0.42, 0.6) : vec3(0.62, 0.52, 1.0); vkC = aT > 2.5 ? vec3(1.0, 0.75, 0.1) : aT > 1.5 ? fc : b;` : 'vkC = mix(b * 0.78, b * vec3(1.45, 1.38, 1.05) + vec3(0.03, 0.035, 0.0), t * (0.55 + 0.6 * fract(aO.z * 3.1)));'} vec4 cl = texture2D(tN, w * 0.0021 + vec2(uTime * 0.0015, uTime * 0.0006)); vkC *= mix(1.0, 0.76, smoothstep(0.5, 0.68, cl.r * 0.65 + cl.g * 0.35)); }`);
+        ${fl ? `float hue = fract(aO.z * 13.7 + floor(texture2D(tN, w * 0.02 + 0.5).r * 5.0) * 0.37); vec3 fc = hue < 0.3 ? vec3(1.0, 0.95, 0.9) : hue < 0.55 ? vec3(1.0, 0.72, 0.2) : hue < 0.78 ? vec3(0.95, 0.42, 0.6) : ${last}; vkC = aT > 2.5 ? vec3(1.0, 0.75, 0.1) : aT > 1.5 ? fc : b;` : 'vkC = mix(b * 0.78, b * vec3(1.45, 1.38, 1.05) + vec3(0.03, 0.035, 0.0), t * (0.55 + 0.6 * fract(aO.z * 3.1)));'} vec4 cl = texture2D(tN, w * 0.0021 + vec2(uTime * 0.0015, uTime * 0.0006)); vkC *= mix(1.0, 0.76, smoothstep(0.5, 0.68, cl.r * 0.65 + cl.g * 0.35)); }`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vkC;').replace('#include <color_fragment>', 'diffuseColor.rgb = vkC;').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);').replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 0.0;'); };
-    mat.customProgramCacheKey = () => 'm1grass' + fl; const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.receiveShadow = true; G.add(m); return { g, n };
+    mat.customProgramCacheKey = () => tag + 'grass' + fl; const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.receiveShadow = true; G.add(m); return { g, n };
   };
   const L = [make(blade, 15000, 64, 0), make(flower, 1300, 58, 1)];
   world.anim.push({ o: L, f: (o, t) => { const k = { high: 1, med: 0.55, low: 0.22 }[world.q || 'high']; if (o.k !== k) { o.k = k; for (const { g, n } of o) g.instanceCount = Math.floor(n * k); } } });

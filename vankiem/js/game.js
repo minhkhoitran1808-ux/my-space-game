@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { yeuStep, dirtStep } from './yeuchieu.js';
 import { MapQuests } from './quest1.js';
+import { Chests } from './ruong.js';
 import { ZONES, MOBS, SKILL_BY, BEAST_BY, CRAR, GRADES, PILLS, LEVEL_CAP, WPN_EL, BOOK_DROPS, AFFINITY, SHIELD, BOSS_SIG, ELEM, towerFloor, DUNGEONS, dungeonFloor, BLESS } from './data.js';
 import {
   S, emit, on, rnd, ri, pick, calcStats, gainExp, rollDrop, addItem, track, itemName, beastMult, saveLocal, addPages, storyState, dunLeft, rollSet, power,
@@ -136,7 +137,7 @@ export class Game {
     this.post.setStyle(S.set.style || 'vivid');
     this.parts = new Particles(this.scene);
     this.trail = new Trail(this.scene);
-    this.q1 = new MapQuests(this);
+    this.q1 = new MapQuests(this); this.ruong = new Chests(this);
     this.units = []; this.pets = []; this.projs = []; this.fx = []; this.teles = [];
     this.t = 0; this.mode = 'zone'; this.auto = false; this.paused = false;
     this.cam = { yaw: 0, pitch: 0.44, dist: 9, touched: 0, cur: new V3(), look: new V3() };
@@ -472,7 +473,7 @@ export class Game {
     this.trail.mat.uniforms.col.value.set(this.weaponGlow());
     this.cam.yaw = Math.PI; this.cam.init = false; // nhìn ra cánh đồng, đình nằm sau lưng
     this.spawnT = 0;
-    this.q1.enter();
+    this.ruong.enter(); this.q1.enter();
     for (let i = 0; i < 10; i++) this.spawnMob(true);
     emit('zone', zi);
   }
@@ -486,11 +487,13 @@ export class Game {
     if (!this.world.spawnOk(x, z) || !this.roomAt(x, z)) return;
     const M = this.world.map, lv = clamp(S.lv + ri(-2, 1) + (M ? Math.round(M.depth(z) * 2.4 - 1.2) : 0), Z.lv[0], Z.lv[1]); // càng vào sâu càng mạnh
     const elite = Math.random() < 0.06;
-    const s = M && this.q1.step(), wk = s?.k && Math.random() < 0.4 ? s.k : null; // đang cần loài nào thì loài đó hay gặp hơn
+    const s = this.q1.on && this.q1.step(), wk = s?.k && Math.random() < 0.4 ? s.k : null; // đang cần loài nào thì loài đó hay gặp hơn
     this.addMob(wk || (M ? Z.mobs[M.mob(x, z)] : pick(Z.mobs)), lv + (elite ? 1 : 0), x, z, { elite });
   }
   // không đứng sát con khác: yêu thú rải lẻ, không tụ thành bãi
   roomAt(x, z) { return !this.units.some(u => u.kind === 'mob' && !u.dead && Math.hypot(u.pos.x - x, u.pos.z - z) < 7); }
+  // hai điểm có nhìn thấy nhau không (chỉ tính vách của map mê cung)
+  los(a, b) { const M = this.world.map; if (this.mode !== 'zone' || !M?.walls) return true; const dx = b.x - a.x, dz = b.z - a.z, n = Math.ceil(Math.hypot(dx, dz) / 1.2); for (let i = 1; i < n; i++) if (!M.inside(a.x + dx * i / n, a.z + dz * i / n, -1)) return false; return true; }
   summonBoss() {
     if (this.mode !== 'zone' || this.boss || this.zoneKills < BOSS_KILLS || !this.player || this.player.dead) return false;
     const Z = ZONES[S.zone], p = this.player;
@@ -980,9 +983,9 @@ export class Game {
   scanNpc() {
     const p = this.player; let best = null, bd = 3;
     if (this.mode === 'zone' && p && !p.dead) for (const n of this.world.npcs) { const d = d2(n.pos, p.pos); if (d < bd) { bd = d; best = n; } }
-    if (p && !p.dead) best = this.q1.near() || best;
+    if (p && !p.dead) best = this.q1.near() || this.ruong.near(p.pos) || best;
     if (best !== this.npcNear) { this.npcNear = best; emit('npc', best?.D || null); }
-    if (this.world.map) this.q1.marks();
+    if (this.q1.on) this.q1.marks();
     const el = this.world.npcs.find(n => n.D.quest);
     if (el) { const s = storyState(); el.m2.visible = !!s?.ready; el.m1.visible = !!s && !s.ready && s.q.g[0] === 'talk'; }
   }
@@ -1108,7 +1111,7 @@ export class Game {
 
   updateZone(dt) {
     const p = this.player;
-    this.q1.update(dt);
+    this.q1.update(dt); this.ruong.update(dt);
     if (this.reviveT > 0) {
       this.reviveT -= dt;
       if (this.reviveT <= 0) {
@@ -1123,7 +1126,7 @@ export class Game {
     this.spawnT -= dt;
     if (alive < 16 && this.spawnT <= 0) { this.spawnMob(); this.spawnT = 0.8; }
     for (const u of this.units) if (u.kind === 'mob' && !u.boss && !u.dead && d2(u.pos, p.pos) > 58) { u.dead = true; u.deadT = 1; u.silent = true; }
-    if (this.auto && this.zoneKills >= BOSS_KILLS && (!this.world.map || S.lv >= 9 && this.q1.step()?.t !== 'boss') && !this.boss && !p.dead && p.hp > p.mhp * 0.7) this.summonBoss();
+    if (this.auto && this.zoneKills >= BOSS_KILLS && (!this.q1.on || S.lv >= 9 && this.q1.step()?.t !== 'boss') && !this.boss && !p.dead && p.hp > p.mhp * 0.7) this.summonBoss();
     // tự hồi khi ngoài chiến đấu
     if (!p.dead) {
       const near = this.units.some(u => u.kind === 'mob' && !u.dead && u.aggro && d2(u.pos, p.pos) < 14);
@@ -1282,19 +1285,23 @@ export class Game {
     const foes = this.foes(u);
     let tgt = null, bd = 1e9;
     const Q = u.isPlayer && this.mode === 'zone' && !this.duel ? this.q1.want() : null;
+    const M2 = u.isPlayer && this.mode === 'zone' && !this.duel && this.world.map?.walls && this.q1.grid;
     for (const o of foes) {
       let d = d2(o.pos, u.pos) - (o.boss ? 6 : 0);
       if (Q) { const bite = o.boss || o.q || (o.aggro && d < 9); if (Q.mob ? Q.k !== '*' && !bite && o.key !== Q.k : !bite) continue; if (Q.mob && Q.k !== '*' && !bite) d += 4; } // có việc thì chỉ đánh con cần hạ và con đang cắn mình
+      if (M2 && d < bd && !this.los(u.pos, o.pos)) d += 14; // sau vách: ưu tiên con nhìn thấy được
       if (d < bd) { bd = d; tgt = o; }
     }
     if (u.isPlayer && S.set.autoPotion && u.hp < u.mhp * 0.35) this.potion(u);
     if (Q && !Q.none && (!tgt || (Q.mob && !tgt.q && !tgt.aggro && bd > 10))) { const v = this.q1.steer(u, dt); if (v) return v; if (!Q.mob) { this.q1.touch(true); return null; } }
     if (!tgt) {
       // đi tuần quanh vùng
-      if (!u.wp || u.wanderT <= 0 || d2(u.wp, u.pos) < 2) { let wx, wz, i = 0; const M = this.world.map; do { const a = rnd(0, 6.28), r = M ? rnd(14, 44) : rnd(8, 40), o = M ? u.pos : _v.set(0, 0, 0); wx = o.x + Math.cos(a) * r; wz = o.z + Math.sin(a) * r; } while (M && ++i < 20 && !M.ok(wx, wz)); u.wp = new V3(wx, 0, wz); u.wanderT = 8; }
+      if (!u.wp || u.wanderT <= 0 || d2(u.wp, u.pos) < 2) { let wx, wz, i = 0; const M = this.world.map; do { const a = rnd(0, 6.28), r = M ? rnd(14, 44) : rnd(8, 40), o = M ? u.pos : _v.set(0, 0, 0); wx = o.x + Math.cos(a) * r; wz = o.z + Math.sin(a) * r; } while (M && ++i < 20 && !M.ok(wx, wz)); u.wp = new V3(wx, 0, wz); u.wanderT = M2 ? 24 : 8; }
       u.wanderT -= dt;
+      if (M2) { const v = this.q1.steer(u, dt, u.wp); if (!v) u.wp = null; return v; }
       return _v2.set(u.wp.x - u.pos.x, 0, u.wp.z - u.pos.z).normalize().clone();
     }
+    if (M2 && !this.los(u.pos, tgt.pos)) { const v = this.q1.steer(u, dt, tgt.pos); if (v) return v; } // khuất vách thì đi theo lối
     // kẹt sau vật cản: đi vòng sang bên một nhịp
     if ((u.stkT = (u.stkT || 0) - dt) <= 0) { const o = u.stkP; if (o && u.spd > 3 && u.side <= 0 && Math.hypot(o.x - u.pos.x, o.z - u.pos.z) < 0.9) { u.side = 0.9; u.sideK = Math.random() < 0.5 ? 1 : -1; } u.stkP = { x: u.pos.x, z: u.pos.z }; u.stkT = 0.6; }
     if ((u.side = (u.side || 0) - dt) > 0) { const dx = tgt.pos.x - u.pos.x, dz = tgt.pos.z - u.pos.z, l = Math.hypot(dx, dz) || 1, k = u.sideK; return _v2.set((dx * 0.35 - dz * k) / l, 0, (dz * 0.35 + dx * k) / l).normalize().clone(); }
@@ -1356,7 +1363,7 @@ export class Game {
     // tọa thiền trong làng thì được yên: yêu thú không để ý
     const tgt = p && !p.dead && !(this.med && this.mode === 'zone' && (this.med.trib || inVillage(p.pos.x, p.pos.z))) ? p : null; // đang độ kiếp thì yêu thú không dám lại gần
     const dist = tgt ? d2(u.pos, tgt.pos) : 999;
-    if (!u.aggro && tgt && (dist < (u.elite ? 14 : 11) || u.hp < u.mhp)) { u.aggro = true; if (!S.ne.tip && !eye(u)) { S.ne.tip = 1; emit('toast', `${u.name} mạnh hơn thân pháp của bạn: ra đòn nhanh và không hiện dấu đỏ. Nhìn tư thế lấy đà mà né, né trúng thì lên bậc Né Đòn.`); } }
+    if (!u.aggro && tgt && (dist < (u.elite ? 14 : 11) && this.los(u.pos, tgt.pos) || u.hp < u.mhp)) { u.aggro = true; if (!S.ne.tip && !eye(u)) { S.ne.tip = 1; emit('toast', `${u.name} mạnh hơn thân pháp của bạn: ra đòn nhanh và không hiện dấu đỏ. Nhìn tư thế lấy đà mà né, né trúng thì lên bậc Né Đòn.`); } }
     if (u.aggro && (!tgt || (!u.boss && d2(u.pos, u.home) > 34))) { u.aggro = false; u.hp = Math.min(u.mhp, u.hp + u.mhp * 0.3); }
     const spd = u.spd * (u.slowT > 0 ? 0.6 : 1) * (u.boss && u.hp < u.mhp * 0.3 ? 1.25 : 1);
     let mv = 0;
@@ -1816,6 +1823,7 @@ export class Game {
       const A = vx * vx + vz * vz, B = ox * vx + oz * vz, q = B * B - A * (ox * ox + oz * oz - b.r * b.r); if (q <= 0) continue;
       const t = (-B - Math.sqrt(q)) / A; if (t > 0 && t < dist && C.look.y + Math.sin(C.pitch) * t < b.h) dist = Math.max(1.8, t - 0.2);
     }
+    if (!m && this.mode === 'zone' && this.world.map?.walls) for (let t = 1.4; t < dist; t += 0.45) if (this.ground(C.look.x - Math.sin(C.yaw) * cp * t, C.look.z - Math.cos(C.yaw) * cp * t) + 0.45 > C.look.y + Math.sin(C.pitch) * t) { dist = Math.max(1.6, t - 0.45); break; } // lưng chạm vách: kéo máy lại gần
     const want = new V3(C.look.x - Math.sin(C.yaw) * cp * dist, C.look.y + Math.sin(C.pitch) * dist, C.look.z - Math.cos(C.yaw) * cp * dist);
     const gy = this.ground(want.x, want.z) + 0.6;
     if (want.y < gy && !(m && this.void.mix > 0.4)) want.y = gy;

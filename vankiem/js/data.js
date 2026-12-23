@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — dữ liệu game (cảnh giới, vùng đất, yêu thú, trang bị, linh thú, thần binh)
 
-export const VERSION = '0.18.1';
+export const VERSION = '0.19.0';
 
 // ---------- Cảnh giới tu luyện: mỗi cảnh giới 10 tầng (10 cấp) ----------
 export const REALMS = [
@@ -218,8 +218,8 @@ export const ZONES = [
     pal: { sky: 0x9fd0e6, fog: 0xcfe6df, ground: 0x6fa35a, ground2: 0x8dbb63, rock: 0x8a9488, leaf: 0x5fae4a, trunk: 0x9bc26a },
     d: 'Thung lũng trúc xanh dưới chân núi, nơi tu sĩ mới nhập môn rèn kiếm.' },
   { n: 'Huyết Phong Lâm', res: 'loi', weak: 'hoa', lv: [10, 20], mobs: ['hoyeu', 'nhendoc', 'mocyeu'], boss: 'huyetho', flora: 'maple',
-    pal: { sky: 0xe8b8a0, fog: 0xe9c2ad, ground: 0x7a5a3a, ground2: 0x9a6a3f, rock: 0x7a6a62, leaf: 0xd2452f, trunk: 0x4a3226 },
-    d: 'Rừng phong đỏ như máu, hồ yêu ẩn trong sương chiều.' },
+    pal: { sky: 0x8fb6d8, fog: 0xf6d9bd, ground: 0x7a5a3a, ground2: 0x9a6a3f, rock: 0x7a6a62, leaf: 0xd2452f, trunk: 0x4a3226 },
+    d: 'Mê cung khe núi dưới rừng phong đỏ. Cây Thần Thụ ở giữa chỉ đường cho kẻ lạc.' },
   { n: 'Hàn Băng Nguyên', res: 'bang', weak: 'hoa', lv: [20, 30], mobs: ['tuyetlang', 'bangtinh', 'tuyetnhan'], boss: 'banggiaoboss', flora: 'pine',
     pal: { sky: 0xc8dcef, fog: 0xe4eef7, ground: 0xe8eef4, ground2: 0xcfdbe6, rock: 0x8fa3b5, leaf: 0x3f6a5f, trunk: 0x4a3a30 },
     d: 'Đồng tuyết vạn năm, hàn khí đủ đóng băng cả linh lực.' },

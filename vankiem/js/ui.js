@@ -144,7 +144,7 @@ export function initUI(game, net) {
   on('q1', q1Event); $('q1').onclick = () => { if (!S.q1.cur && S.q1.i >= Q1.length) talkQ1({ board: 1 }); else if (!G.q1.walk()) openPanel('quest'); else toast('Đang tự tìm đường. Chạm cần di chuyển để dừng'); };
   on('talk', talk);
   on('story', () => { const s = storyState(); if (s) feed(`Nhiệm vụ mới: ${s.q.n}`, '#e6c068'); });
-  $('npcBtn').onclick = () => { const n = G.npcNear; if (!n) return; if (n.D.use) { sfx('open'); G.q1.use(n); } else talk(n.D); };
+  $('npcBtn').onclick = () => { const n = G.npcNear; if (!n) return; if (n.D.use) { sfx('open'); n.D.chest >= 0 ? G.ruong.open(n) : G.q1.use(n); } else talk(n.D); };
   $('story').onclick = () => { const s = storyState(); if (!s) return; if (s.ready || !s.q.go) openPanel('quest'); else openPanel(...s.q.go); };
   on('towerStart', () => { closePanel(); renderZoneHud(); });
   on('towerEnd', d => setTimeout(() => towerResult(d), d.win ? 1300 : 900));
@@ -337,6 +337,7 @@ function storyHud() {
 }
 function talk(D) {
   if (!D || G.duel || $('modal').classList.contains('open')) return;
+  if (D.chest >= 0) return G.ruong.open(G.npcNear);
   if (D.use) return G.q1.use(G.npcNear);
   sfx('open'); G.input.atk = false; if (D.q1 || D.board) return talkQ1(D);
   let body = `<p class="say">${pick(D.say)}</p>`, main = D.btn ? `<button class="btn gold" data-n="act">${D.btn}</button>` : '';

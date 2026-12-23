@@ -4,6 +4,7 @@ import { ZONES } from './data.js';
 import { gradMap } from './models.js';
 import { patch } from './look.js';
 import { decorate, PONDS, pondLevel, fallers, butterflies, groundMist, ZCFG } from './decor.js';
+import { buildMap2, field as field2, M2 } from './map2.js';
 import { buildMap1, field as field1, M1 } from './map1.js';
 import { buildVillage, villageDist, inVillage } from './village.js';
 export { inVillage };
@@ -153,6 +154,15 @@ export class World {
   clampPos(p) { if (this.map) return this.map.clamp(p); const r = Math.hypot(p.x, p.z); if (r > BOUND) { p.x *= BOUND / r; p.z *= BOUND / r; } }
   // chỗ yêu thú được phép xuất hiện
   spawnOk(x, z) { return this.map ? this.map.ok(x, z) : Math.hypot(x, z) <= BOUND - 4 && !inVillage(x, z, 8); }
+  buildSecond(pal, rand) {
+    const G = this.group; field = field2; this.map = M2; this.pathB = null; this.lava = []; pools = [];
+    this.scene.fog.near = 26; this.scene.fog.far = 230; this.lit();
+    buildMap2(this, G, pal, { decor: () => { fallers(this, G, ZCFG.maple); groundMist(this, G, 0xffe0cc, 0.12); this.embers(G, 0xffd0a0, 3, 1.5, 110); } });
+    this.pavilion(G, pal); this.portal = this.circle(G, 0, 6, 0x9fe8ff);
+    // ở sâu trong khe thì không vẽ trấn và cư dân
+    let L = null; this.anim.push({ o: G, f: (o, t, dt, c) => { const v = Math.hypot(c.x, c.z - 4) < 115; if (L && L.v === v) return; L ||= {}; L.v = v; for (const k of G.children) if ((k.isGroup || k.type === 'Object3D') && Math.abs(k.position.x) < 26 && k.position.z > -14 && k.position.z < 32 && k.position.y < 14) k.visible = v; } });
+    return G;
+  }
   buildFirst(pal, rand) {
     const G = this.group; field = field1; this.map = M1; this.pathB = null; this.lava = []; pools = [];
     this.scene.fog.near = 24; this.scene.fog.far = 215; this.lit();
@@ -187,6 +197,7 @@ export class World {
 
     const G = new THREE.Group(); this.group = G; this.scene.add(G);
     if (zi === 0) { this.farHills(G, pal, rand, 6, -84, 1.25); this.clouds(G, zi, night, rand); return this.buildFirst(pal, rand); }
+    if (zi === 1) { this.clouds(G, zi, night, rand); return this.buildSecond(pal, rand); }
     this.makePaths(Z, rand);
     const PATHC = { bamboo: 0xc2a878, maple: 0x9a7650, pine: 0xaebcc6, dead: 0x251a16, grave: 0x4a4438, cloud: 0xe4d8bc };
     const cp = new THREE.Color(PATHC[Z.flora] || 0xc2a878);

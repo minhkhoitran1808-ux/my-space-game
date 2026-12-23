@@ -10,10 +10,10 @@ const BOARD = { x: -3.6, z: -14.4 }, HARBOR = [-25.5, -165]; // bảng cáo th�
 const PLACE = { thon: [4, -22], tra: [38, -18], truc: [-42, -72], thu: [-4, -66], ho: [44, -62], mieu: [50, -124], thac: [-26, -158] };
 
 // ---------- tìm đường trên lưới 1,5 m: né vật cản, ngại lội nước và leo dốc ----------
-const G0 = 1.5, GX = -90, GZ = -222, GW = 126, GH = 182;
+const G0 = 1.5; let GX = -90, GZ = -222, GW = 126, GH = 182; // khung lưới lấy theo từng map
 class Nav {
   constructor(g) {
-    const n = GW * GH, w = g.world; this.g = g; this.ok = new Uint8Array(n); this.h = new Float32Array(n); this.wet = new Uint8Array(n);
+    [GX, GZ, GW, GH] = g.world.map.nav; const n = GW * GH, w = g.world; this.g = g; this.ok = new Uint8Array(n); this.h = new Float32Array(n); this.wet = new Uint8Array(n);
     for (let j = 0, i = 0; j < GH; j++) for (let k = 0; k < GW; k++, i++) { const x = GX + k * G0, z = GZ + j * G0; if (!w.map.inside(x, z, 1)) continue; let f = 1; for (const c of w.near(x, z)) if (Math.hypot(c.x - x, c.z - z) < c.r + 0.5) { f = 0; break; } this.ok[i] = f; this.h[i] = g.ground(x, z); this.wet[i] = w.map.wet(x, z) ? 1 : 0; }
     // chỉ giữ vùng đi tới được từ cổng thôn: hốc kín sát tường không được nhận làm điểm xuất phát
     const seen = new Uint8Array(n), Q = [this.cell(0, -8)]; seen[Q[0]] = 1; for (let q = 0; q < Q.length; q++) for (const d of [1, -1, GW, -GW]) { const j = Q[q] + d; if (j >= 0 && j < n && this.ok[j] && !seen[j]) { seen[j] = 1; Q.push(j); } } if (Q.length > 2000) this.ok = seen;
@@ -63,7 +63,7 @@ export class MapQuests {
     this.beam = new THREE.Group(); this.beam.add(new THREE.Mesh(cy, m), new THREE.Mesh(new THREE.RingGeometry(0.9, 1.12, 40).rotateX(-Math.PI / 2).translate(0, 0.12, 0), new THREE.MeshBasicMaterial({ color: 0xffd76a, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide }))); this.beam.visible = false; this.beam.renderOrder = 6; g.scene.add(this.beam);
     on('cloudLoaded', () => this.reset());
   }
-  get on() { return this.g.mode === 'zone' && !!this.g.world.map; }
+  get on() { return this.g.mode === 'zone' && !!this.g.world.map?.q1; }
   get cur() { return S.q1.cur; }
   def(c = this.cur) { return !c ? null : c.b || Q1[c.k]; }
   step() { const c = this.cur, q = this.def(); return c && q.s[c.st] || null; }
@@ -71,8 +71,8 @@ export class MapQuests {
   npc(id) { return this.g.world.npcs.find(n => n.D.id === id); }
   // vào map: dựng bảng cáo thị, xếp ngư ông đúng chỗ, dọn trạng thái dở
   enter() {
-    this.reset(); if (!this.on) { this.beam.visible = false; return; }
-    this.grid = new Nav(this.g); const b = prop('board'), y = this.g.ground(BOARD.x, BOARD.z); b.position.set(BOARD.x, y, BOARD.z); b.rotation.y = Math.PI * 0.86; this.g.world.group.add(b);
+    this.reset(); this.grid = this.g.mode === 'zone' && this.g.world.map ? new Nav(this.g) : null; if (!this.on) { this.beam.visible = false; return; }
+    const b = prop('board'), y = this.g.ground(BOARD.x, BOARD.z); b.position.set(BOARD.x, y, BOARD.z); b.rotation.y = Math.PI * 0.86; this.g.world.group.add(b);
     this.board = { D: { board: 1, n: 'Bảng cáo thị', btn: 'Xem cáo thị' }, pos: b.position };
     if (S.q1.i >= 10) this.moveNpc('ngu', HARBOR[0], HARBOR[1]); this.marks();
   }
@@ -182,8 +182,8 @@ export class MapQuests {
     else if (G.use) this.use(G.use);
   }
   // hướng đi kế tiếp tới mục tiêu, hoặc null khi đã tới
-  steer(u, dt) {
-    const G = this.goal; if (!G) return null; const d = hyp(G, u.pos), stop = G.hold || (G.npc || G.board || G.use ? 1.9 : 2.2); if (d < stop) { this.path = null; return null; }
+  steer(u, dt, G = this.goal) {
+    if (!G) return null; const d = hyp(G, u.pos), stop = G.hold || (G.npc || G.board || G.use ? 1.9 : 2.2); if (d < stop) { this.path = null; return null; }
     if ((this.stuckT = (this.stuckT || 0) - dt) <= 0) { const o = this.stuckP; if (o && hyp(o, u.pos) < 0.7 && u.dodgeT <= 0) { this.path = null; this.jolt = 0.4 + 0.25 * (this.joltN = Math.min(5, (this.joltN || 0) + 1)); this.joltA = rnd(0, 6.28); } else this.joltN = 0; this.stuckP = { x: u.pos.x, z: u.pos.z }; this.stuckT = 0.9; }
     if ((this.jolt = (this.jolt || 0) - dt) > 0 && !this.trap) return new THREE.Vector3(Math.cos(this.joltA), 0, Math.sin(this.joltA));
     if (!this.path || hyp(this.path.to, G) > 2 || this.path.i >= this.path.P.length) {
@@ -193,7 +193,7 @@ export class MapQuests {
         const E = this.grid.escape(u.pos); if (E?.P?.length > 1) this.path = { P: E.P, i: 0, to: { x: G.x, z: G.z }, fine: 1 }; else if (E?.out) { this.trap = { t0: t, t1: t, out: E.out }; return new THREE.Vector3(0, 0, 1); }
       } else this.trap = null;
       const P = this.path?.fine ? 0 : this.grid.path(u.pos, G); if (P === 0) ; else if (!P) return new THREE.Vector3(G.x - u.pos.x, 0, G.z - u.pos.z).normalize(); else this.path = { P, i: 1, to: { x: G.x, z: G.z } }; }
-    const A = this.path; while (A.i < A.P.length - 1 && hyp(A.P[A.i], u.pos) < (A.fine ? 0.3 : 1.25)) A.i++; if (A.fine && A.i >= A.P.length - 1 && hyp(A.P[A.i], u.pos) < 0.5) { this.path = null; return this.steer(u, 0); } const q = A.P[Math.min(A.i, A.P.length - 1)]; const v = new THREE.Vector3(q.x - u.pos.x, 0, q.z - u.pos.z); if (A.i >= A.P.length - 1 && v.length() < 0.5) { this.path = null; return null; } return v.normalize();
+    const A = this.path; while (A.i < A.P.length - 1 && hyp(A.P[A.i], u.pos) < (A.fine ? 0.3 : 1.25)) A.i++; if (A.fine && A.i >= A.P.length - 1 && hyp(A.P[A.i], u.pos) < 0.5) { this.path = null; return this.steer(u, 0, G); } const q = A.P[Math.min(A.i, A.P.length - 1)]; const v = new THREE.Vector3(q.x - u.pos.x, 0, q.z - u.pos.z); if (A.i >= A.P.length - 1 && v.length() < 0.5) { this.path = null; return null; } return v.normalize();
   }
   walk() { if (!this.on || !this.goal) return false; if (this.goal.mob && !this.goal.late) this.idle = 99; this.nav = 1; this.path = null; return true; } // bấm vào khung nhiệm vụ
   walkMove(u, dt) { if (this.goal?.mob && hyp(this.goal, u.pos) < 4) { this.nav = null; return null; } const v = this.steer(u, dt); if (!v) { this.nav = null; this.touch(false); } return v; }
