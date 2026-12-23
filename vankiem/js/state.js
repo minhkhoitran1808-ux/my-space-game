@@ -4,6 +4,7 @@ import {
   SLOTS, SLOT_BY, GRADES, SUBS, ITEM_NAMES, GRADE_PREFIX, DIVINE, DIVINE_BY, STORY, Q1, SETS, DUNGEONS, DUN_FREE, MED, medHp, medDef, BEASTS, BEAST_BY, CRAR,
   TRIB, DAN, GACHA, LEVEL_CAP, PILLS, expNeed, ACH, DAILY, SKILLS, SKILL_BY, GUARDS, PAGES_LEARN, tierCost, TIER_MAX,
 } from './data.js';
+import { FITS, fitMet, fixFits } from './fits.js';
 import { Q2 } from './quest2.js';
 import { Q3 } from './quest3.js';
 import { Q4 } from './quest4.js';
@@ -51,6 +52,7 @@ export function newSave() {
     // kỹ năng: own = { id: bậc }, pages = tàn trang bí kíp, slots = 4 ô chủ động, codex = phản ứng đã khám phá
     skills: { own: { kiemkhi: 1 }, pages: {}, slots: ['kiemkhi', null, null, null], guard: 'kimquang', codex: {} },
     stash: [], // Kho tạm: đồ quý nhận lúc túi đầy
+    fits: [], // trang phục đã mở khóa; bộ đang mặc nằm trong look.fit
     away: null, // thưởng bế quan đã tính mà chưa nhận
     savedAt: 0, lastSeen: Date.now(),
   };
@@ -90,7 +92,7 @@ function migrate(o) {
   if (!o.q6 || !(o.q6.i >= 0)) o.q6 = d.q6; if (o.q6.cur && !(o.q6.cur.b?.s || Q6[o.q6.cur.k])) o.q6.cur = null;
   // bản 0.4: chất lượng đồ họa tự động cho mọi save cũ
   if (!o.set.qv) { o.set.quality = 'auto'; o.set.qv = 1; }
-  o.dan = fixDan(o.dan);
+  o.dan = fixDan(o.dan); fixFits(o);
   learnByLevel(o);
   return o;
 }
@@ -557,6 +559,13 @@ export function readyCount() {
   return n;
 }
 export { expNeed, LEVEL_CAP };
+
+// ---------- trang phục ----------
+/** mở khóa các bộ vừa đủ điều kiện, trả về danh sách bộ mới */
+export function checkFits() {
+  const got = FITS.filter(f => !S.fits.includes(f.id) && fitMet(f, S)); if (!got.length) return got;
+  S.fits.push(...got.map(f => f.id)); emit('fit', got); return got; // không tự lưu: lúc mở game mà đổi savedAt thì tiến trình mới hơn trên đám mây sẽ bị bỏ qua
+}
 
 // ---------- tâm pháp ----------
 export const skillTier = id => S.skills.own[id] || 0;

@@ -22,6 +22,7 @@ import { DUEL_HP } from './game.js';
 import { pDan, danBusy } from './danui.js';
 import { initSys, enter, statusCard, wireStatus, realmCard, wireRealm } from './sysui.js';
 import { initLook, openLook } from './lookui.js';
+import { initFit, openFit, fitCount } from './trangphuc.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -124,7 +125,7 @@ export function initUI(game, net) {
   $('bossBtn').onclick = () => { if (!G.summonBoss()) toast('Chưa thể khiêu chiến lúc này'); };
   $('modal').addEventListener('pointerdown', e => { if (e.target.id === 'modal' && modalDismiss) closeModal(); });
   initTribUi({ G: game, openPanel, closePanel, modal, closeModal, fmt });
-  initSys(); initLook({ G: game, closePanel, toast, enter });
+  initSys(); initLook({ G: game, closePanel, toast, enter }); initFit({ G: game, closePanel, toast, feed, enter });
   addEventListener('keydown', e => {
     if (e.target.closest && e.target.closest('input,textarea,select')) return;
     if (G.med?.trib || document.body.classList.contains('trb')) { if (e.key === 'Escape') closeTribPrep(); return; }
@@ -513,11 +514,11 @@ function itemImg(it, cls = '') { const k = typeof it === 'string' ? it : lookKey
 let bagFilter = 'all';
 function pChar(pb, t) {
   if (t === 'eq') {
-    pb.innerHTML = splitCard() + `<div class="row" style="margin-top:10px"><button class="btn grow" id="lookBtn">Chỉnh dung mạo</button></div><h3>Trang bị</h3><div class="eqg">${SLOTS.map(s => slotBtn(S.eq[s.k], s.k, s.n)).join('')}</div>
+    pb.innerHTML = splitCard() + `<div class="row" style="margin-top:10px"><button class="btn grow" id="lookBtn">Chỉnh dung mạo</button><button class="btn grow" id="fitBtn">Phòng Thử Đồ (${fitCount().join('/')})</button></div><h3>Trang bị</h3><div class="eqg">${SLOTS.map(s => slotBtn(S.eq[s.k], s.k, s.n)).join('')}</div>
       <div class="row" style="margin-top:10px"><button class="btn sm" id="bestBtn">Mặc đồ tốt nhất</button><span class="muted grow">Túi: ${S.bag.length}/${BAG_CAP}${S.stash.length ? ` · Kho tạm: ${S.stash.length}` : ''}</span></div>
       ${setSummary()}<h3>Ảnh đại diện</h3><div class="row"><label class="btn sm" for="avaF">Chọn ảnh từ máy</label><input type="file" id="avaF" accept="image/*" hidden>${ava ? '<button class="btn sm" id="avaX">Bỏ ảnh</button>' : ''}</div>
       <p class="tip">Linh thú xuất chiến và bộ sưu tập linh thú cộng % chỉ số; thần binh từ Thần Binh Các có hiệu ứng riêng.</p>`;
-    wireStatus(pb, go); pb.querySelector('#lookBtn').onclick = openLook;
+    wireStatus(pb, go); pb.querySelector('#lookBtn').onclick = openLook; pb.querySelector('#fitBtn').onclick = openFit;
     pb.querySelector('#bestBtn').onclick = () => { const n = bestEquip(); toast(n ? `Đã thay ${n} món` : 'Đang mặc đồ tốt nhất rồi'); };
     pb.querySelector('#avaF').onchange = e => pickAva(e.target.files[0]);
     if (ava) pb.querySelector('#avaX').onclick = () => { setAva(null); render(); };

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Phòng Thử Đồ</title>
+<meta name="claude:search" content="Phòng Thử Đồ của game tiên hiệp Vân Kiếm Lục: xem 3D và thử sáu bộ trang phục (nón lá áo tơi, áo choàng, giáp nhẹ, áo lông, váy xòe, dạ hành), đổi màu nhuộm, vóc dáng, kiểu tóc và động tác, xem cách mở khóa từng bộ. Còn gọi là tủ đồ, skin viewer, outfit.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Noto+Serif:wght@700;900&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+<style>
+:root{--bg:#122a2c;--pan:#1a383a;--ink:#f3efe2;--dim:#b3c9c2;--gold:#f0d48a;--line:#ffffff24;--g:#5f7a58}
+*{box-sizing:border-box}html,body{margin:0;height:100%}body{background:var(--bg);color:var(--ink);font:16px/1.45 'Be Vietnam Pro','DejaVu Sans',sans-serif;display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,400px);height:100dvh;overflow:hidden}
+button{font:600 14px 'Be Vietnam Pro','DejaVu Sans',sans-serif;color:inherit;background:var(--pan);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px;cursor:pointer;touch-action:manipulation}button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}button[aria-pressed=true]{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
+#stage{position:relative;min-width:0;min-height:0;background:radial-gradient(ellipse at 50% 56%,color-mix(in srgb,var(--g) 55%,var(--bg)),var(--bg) 70%)}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#cap{position:absolute;inset-inline:20px;top:calc(14px + env(safe-area-inset-top));pointer-events:none}h1{font:900 30px/1.15 'Noto Serif','DejaVu Serif',serif;margin:0;text-shadow:0 2px 8px #0008;text-wrap:balance}#cap p{margin:4px 0 0;color:var(--dim);max-width:44ch;text-shadow:0 1px 4px #0009}
+#act{position:absolute;inset-inline:12px;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+#side{overflow:auto;padding:12px 14px calc(20px + env(safe-area-inset-bottom));border-inline-start:1px solid var(--line)}h2{font:700 17px 'Noto Serif','DejaVu Serif',serif;margin:16px 0 8px}h2:first-child{margin-top:0}
+#fits{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}#fits button{display:flex;flex-direction:column;align-items:center;min-width:0;padding:6px 4px 8px;gap:2px;font-size:13px;line-height:1.25}#fits img{width:88px;height:88px;object-fit:contain}#fits span{font-weight:500;font-size:12px;color:var(--dim)}
+.row{display:flex;flex-wrap:wrap;gap:6px}.row i{display:inline-block;width:20px;height:20px;border-radius:4px;margin-inline-end:7px;vertical-align:-5px}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);font:700 22px 'Noto Serif',serif;text-align:center;padding:24px}[hidden]{display:none!important}
+@media(max-width:700px) and (orientation:portrait){body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,56fr) minmax(0,44fr)}#side{border-inline-start:0;border-top:1px solid var(--line)}h1{font-size:23px}#cap{inset-inline:14px;top:calc(8px + env(safe-area-inset-top))}#cap p{font-size:14px}}
+@media(max-height:480px){h1{font-size:21px}#cap p{font-size:13.5px;max-width:30ch}}
+</style>
+</head>
+<body>
+<main id="stage"><canvas id="cv" aria-label="Nhân vật mặc trang phục đang xem, kéo để xoay"></canvas><div id="cap"><h1 id="nm"></h1><p id="ds"></p><p id="un"></p></div><div id="act" class="row"></div></main>
+<aside id="side"><h2>Trang phục</h2><div id="fits"></div><h2>Màu nhuộm</h2><div class="row" id="dye"></div><h2>Vóc dáng và tóc</h2><div class="row" id="sex"></div><div class="row" id="hair" style="margin-top:6px"></div></aside>
+<div id="load">Đang mở phòng…</div>
+<script type="module">
+const $ = i => document.getElementById(i), start = async st => {
+  let THREE, M, F, L, H, T; try { [THREE, M, F, L, H, T] = await Promise.all(['three', './js/models.js', './js/fits.js', './js/lookui.js', './js/hero.js', './js/state.js'].map(u => import(u))); } catch (e) { console.error(e); $('load').textContent = 'Không tải được. Hãy kiểm tra mạng rồi mở lại trang.'; return; }
+  let R; try { R = new THREE.WebGLRenderer({ canvas: $('cv'), antialias: true, alpha: true }); } catch (e) { $('load').textContent = 'Máy này chưa bật WebGL nên không vẽ được 3D.'; return; }
+  R.setPixelRatio(Math.min(2, devicePixelRatio)); const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.1, 60); sc.add(new THREE.HemisphereLight(0xffffff, 0x4a6a70, 1.7)); const dl = new THREE.DirectionalLight(0xffffff, 2.3); dl.position.set(2, 4, 4); sc.add(dl);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.9, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22 })); sc.add(disc);
+  // chỉ đọc bản lưu của game trên cùng trình duyệt, trang này không ghi gì vào đó
+  const save = T.loadLocal(), look = F.cleanLook(st.look) || F.cleanLook(save?.look) || {}; if (!look.fit && !st.look) look.fit = F.FITS[0].id;
+  const ACT = [['idle', 'Đứng'], ['run', 'Chạy'], ['atk', 'Chém'], ['med', 'Tọa thiền']], css = n => '#' + n.toString(16).padStart(6, '0'); let hero, yaw = 0.35, spin = !matchMedia('(prefers-reduced-motion:reduce)').matches, act = 'idle', t0 = 0;
+  const IC = {}, q = []; let busy = 0; const pump = () => { busy = 0; const k = q.shift(); if (!k) return; IC[k] = M.portrait('hero', JSON.parse(k), 200, 0.4); for (const i of document.querySelectorAll('#fits img')) if (i.dataset.i === k) i.src = IC[k]; if (q.length) busy = setTimeout(pump, 20); };
+  const img = id => { const k = JSON.stringify({ ...look, fit: id }); if (!IC[k] && !q.includes(k)) { q.push(k); busy ||= setTimeout(pump, 30); } return `<img data-i="${k.replace(/"/g, '&quot;')}" src="${IC[k] || 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'}" alt="">`; };
+  const chips = (id, l, on) => { $(id).innerHTML = l.map((n, i) => `<button data-v="${i}" aria-pressed="${on === i}">${n}</button>`).join(''); };
+  const show = () => {
+    if (hero) { sc.remove(hero.root); hero.skel?.dispose(); hero.M.dispose(); } hero = M.buildHero(look); hero.sword.visible = act === 'atk'; sc.add(hero.root); for (let i = 0; i < 3; i++) hero.pose({ mode: 'idle', t: 0, spd: 0 }, 1);
+    const f = F.FIT_BY[look.fit], c = look.robe !== undefined ? [look.robe, look.robe2] : f ? f.c : [0xe4eef0, 0x2f9a8c]; document.body.style.setProperty('--g', css(c[0])); $('nm').textContent = f ? f.n : 'Y phục thường'; $('ds').textContent = f ? f.d : 'Áo lụa nhiều lớp mặc từ đầu game.';
+    const p = f && save ? F.fitProg(f, save) : null; $('un').textContent = !f ? '' : save && F.fitOwned(f.id, save) ? 'Bạn đã mở khóa bộ này.' : `Mở khóa: ${f.x}${p ? ` (${p[0]}/${p[1]})` : ''}`;
+    const cell = (id, n, k) => `<button data-v="${id || ''}" aria-pressed="${look.fit === id}">${img(id)}${n}<span>${k}</span></button>`; $('fits').innerHTML = F.FITS.map(o => cell(o.id, o.n, o.k)).join('') + cell(undefined, 'Y phục thường', 'Áo lụa');
+    const ri = look.robe === undefined ? 0 : L.ROBE.findIndex(r => r[1] && r[1][0] === look.robe && r[1][1] === look.robe2), b = f ? f.c : [0xeef6f6, 0x2f9a8c]; $('dye').innerHTML = L.ROBE.map(([n, r], i) => { const z = r || b; return `<button data-v="${i}" aria-pressed="${ri === i}"><i style="background:linear-gradient(135deg,${css(z[0])} 55%,${css(z[1])} 55%)"></i>${i ? n : 'Màu gốc'}</button>`; }).join('');
+    chips('sex', ['Nam', 'Nữ'], look.sex || 0); chips('hair', H.HAIRS, look.hs || 0); chips('act', ACT.map(a => a[1]), ACT.findIndex(a => a[0] === act)); window.claude?.hot?.snapshot?.(() => ({ look: { ...look } }));
+  };
+  const wire = (id, fn) => { $(id).onclick = e => { const b = e.target.closest('[data-v]'); if (b) { fn(b.dataset.v); show(); } }; };
+  wire('fits', v => { if (v) look.fit = v; else delete look.fit; }); wire('dye', v => L.dye(look, L.ROBE[+v][1])); wire('sex', v => { look.sex = +v; }); wire('hair', v => { look.hs = +v; }); wire('act', v => { act = ACT[+v][0]; t0 = 0; });
+  let drag = null; const cv = $('cv'); cv.onpointerdown = e => { drag = e.clientX; spin = false; cv.setPointerCapture(e.pointerId); }; cv.onpointermove = e => { if (drag === null) return; yaw += (e.clientX - drag) * 0.011; drag = e.clientX; }; cv.onpointerup = cv.onpointercancel = () => { drag = null; };
+  let last = performance.now(), W0 = 0, H0 = 0; const frame = now => {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now; t0 += dt; const w = $('stage').clientWidth, h = $('stage').clientHeight; if (w !== W0 || h !== H0) { W0 = w; H0 = h; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+    if (spin) yaw += dt * 0.45; const top = $('cap').offsetHeight + 18, bot = $('act').offsetHeight + 20, free = Math.max(120, h - top - bot), K = Math.tan(15 * Math.PI / 180) * 2, z = Math.max(2.35 * h / free / K, 1.9 / K / cam.aspect), y = 1.08 + (top - bot) / 2 / h * z * K; // chừa chỗ cho chữ phía trên và nút phía dưới
+    cam.position.set(0, y + 0.1, z); cam.lookAt(0, y, 0); hero.root.rotation.y = yaw;
+    const n = Math.floor(t0 / 0.62), p = { mode: act, t: now / 1000, p: act === 'atk' ? (t0 % 0.62) / 0.62 : 0, combo: n % 3 + 1, spd: act === 'run' ? 6 : 0 }; hero.pose(p, dt); R.render(sc, cam); requestAnimationFrame(frame);
+  };
+  show(); window.__ptd = { look, show }; requestAnimationFrame(frame); $('load').hidden = true;
+};
+window.claude?.hot?.ready ? window.claude.hot.ready(d => start(d || {})) : start(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>
