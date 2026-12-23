@@ -4,6 +4,7 @@ import { MOBS, ZONES, REALMS, expNeed } from './data.js';
 import { QSET } from './quest2.js';
 import { FIRE_Q } from './quest3.js';
 import { prop4, Forge, Lava } from './hoason.js';
+import { prop5, Souls, Seal } from './minhmo.js';
 import { S, emit, on, rnd, ri, pick, gainExp, saveLocal, maxedRealm } from './state.js';
 import { mergeByMat, rig, skinJoin } from './npc.js';
 import { gradMap } from './models.js';
@@ -66,7 +67,7 @@ function prop(kind) {
   else if (kind === 'hom') { const w = tm(0x6a4a38), i = tm(0x8a98a8), c = new THREE.MeshStandardMaterial({ color: 0x9fdcff, emissive: 0x2a6aa8, emissiveIntensity: 0.4, roughness: 0.2, flatShading: true, transparent: true, opacity: 0.75 }); add(new THREE.BoxGeometry(1.4, 0.75, 0.95), w, 0, 0.42, 0).rotation.z = 0.1; add(new THREE.BoxGeometry(1.46, 0.16, 1), w, 0, 0.88, 0).rotation.z = 0.1; for (const s of [-0.45, 0.45]) add(new THREE.BoxGeometry(0.12, 0.95, 1.03), i, s, 0.46, 0).rotation.z = 0.1; for (const [x, z, k] of [[-0.7, 0.4, 0.6], [0.75, -0.3, 0.75], [0.5, 0.5, 0.45], [-0.6, -0.45, 0.5]]) add(new THREE.OctahedronGeometry(0.5, 0), c, x, 0.25, z, [k, k * 1.5, k]); }
   else if (kind === 'tru') { const s = tm(0x5a7a9c), c = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x5ad0ff).multiplyScalar(1.5) }); add(new THREE.CylinderGeometry(0.9, 1.1, 0.5, 6), s, 0, 0.2, 0); add(new THREE.CylinderGeometry(0.42, 0.6, 2.4, 6), s, 0, 1.5, 0); for (let i = 0; i < 3; i++) add(new THREE.TorusGeometry(0.62 - i * 0.07, 0.05, 5, 18).rotateX(Math.PI / 2 + 0.15 * (i - 1)), c, 0, 0.9 + i * 0.65, 0); add(new THREE.OctahedronGeometry(0.5, 0), c, 0, 3.3, 0, [0.8, 1.5, 0.8]); }
   else if (kind === 'lua') { const s = tm(0x6a6a72), w = tm(0x5a3a28); for (let i = 0; i < 8; i++) add(new THREE.IcosahedronGeometry(0.22, 0), s, Math.cos(i * 0.785) * 0.7, 0.12, Math.sin(i * 0.785) * 0.7); for (let i = 0; i < 4; i++) { const o = add(new THREE.CylinderGeometry(0.08, 0.1, 1, 6), w, 0, 0.32, 0); o.rotation.set(0.9, i * 1.57, 0, 'YXZ'); } }
-  else prop4(kind, add, tm);
+  else prop4(kind, add, tm) || prop5(kind, add, tm);
   mergeByMat(g); return g;
 }
 const HIDE = ['mam', 'track', 'dau', 'sam', 'la', 'nhua', 'ken', 'cui', 'khach'];
@@ -94,7 +95,7 @@ export class MapQuests {
   npc(id) { return this.g.world.npcs.find(n => n.D.id === id); }
   // vào map: dựng bảng cáo thị, xếp ngư ông đúng chỗ, dọn trạng thái dở
   enter() {
-    this.reset(); this.grid = this.g.mode === 'zone' && this.g.world.map ? new Nav(this.g) : null; if (!this.on) { this.beam.visible = false; return; }
+    this.reset(); this.gn = this.g.world.map?.openN?.(); this.grid = this.g.mode === 'zone' && this.g.world.map ? new Nav(this.g) : null; if (!this.on) { this.beam.visible = false; return; }
     const b = prop('board'), y = this.g.ground(BOARD.x, BOARD.z); b.position.set(BOARD.x, y, BOARD.z); b.rotation.y = Math.PI * 0.86; this.g.world.group.add(b);
     this.board = { D: { board: 1, n: 'Bảng cáo thị', btn: 'Xem cáo thị' }, pos: b.position };
     this.place(); this.marks(); this.towers();
@@ -107,7 +108,7 @@ export class MapQuests {
   }
   prop(k) { return prop(k); }
   // lò rèn và cuộc chạy đua với dung nham: dựng khi tới bước, dọn khi rời bước
-  gear(s, dt) { const k = s?.t === 'forge' ? Forge : s?.t === 'run' ? Lava : null; if (this.kit && this.kitS !== s) { if (this.kit.on || !this.kit.won || !this.kit.mesh.visible) { this.kit.end(); this.kit = null; this.objs = []; } else this.objs = []; } if (k && this.kitS !== s) { this.kit?.end(); this.kit = new k(this, s); this.kitS = s; this.objs = [this.kit.o]; } this.kit?.update(dt); }
+  gear(s, dt) { const k = s?.t === 'forge' ? Forge : s?.t === 'run' ? Lava : s?.t === 'soul' ? Souls : s?.t === 'seal' ? Seal : null; if (this.kit && this.kitS !== s) { if (this.kit.on || !this.kit.won || !this.kit.mesh?.visible) { this.kit.end(); this.kit = null; this.objs = []; } else this.objs = []; } if (k && this.kitS !== s) { this.kit?.end(); this.kit = new k(this, s); this.kitS = s; this.objs = this.kit.os || [this.kit.o]; } this.kit?.update(dt); }
   ungear() { this.kit?.end(); this.kit = this.kitS = null; }
   reset() { this.ungear(); this.torch?.m.removeFromParent(); this.torch = null; for (const o of this.objs) o.m.removeFromParent(); for (const f of this.fly) f.m.removeFromParent(); this.objs = []; this.fly = []; this.live = null; this.goal = null; this.path = null; this.nav = null; if (this.g.world) this.g.world.night = 0; for (const u of this.g.units) if (u.q) { u.silent = true; u.dead = true; u.deadT = 1; } }
   moveNpc(id, x, z, yaw) { const n = this.npc(id); if (!n) return; n.D.x = x; n.D.z = z; if (yaw !== undefined) n.D.yaw = yaw; n.root.position.set(x, this.g.ground(x, z) + 0.03, z); }
@@ -139,10 +140,11 @@ export class MapQuests {
     S.silver += r.silver || 0; S.iron += r.iron || 0; S.stones += r.stones || 0; S.potions += r.potions || 0; S.tickets.beast += r.beast || 0; S.tickets.weapon += r.weapon || 0;
     if (!c.b) this.st.i++; else this.st.n = (this.st.n || 0) + 1; this.st.cur = null; this.reset(); this.place(); gainExp(x); emit('equip'); this.changed(); emit('q1', { t: 'claim', q, x }); return { q, x };
   }
-  changed() { this.goal = null; this.path = null; this.T = 0; this.idle = 0; this.marks(); saveLocal(); }
+  gates() { const n = this.g.world.map?.openN?.(); if (n !== undefined && this.gn !== n && this.grid) this.regrid(); this.gn = n; } // cổng mở thêm thì dò lại lối đi
+  changed() { this.gates(); this.goal = null; this.path = null; this.T = 0; this.idle = 0; this.marks(); saveLocal(); }
   marks() { for (const n of this.g.world.npcs) if (n.D.q1) { const s = this.info(n.D).st; n.m1.visible = s === 'offer'; n.m2.visible = s === 'done'; } }
-  advance() { const c = this.cur; c.st++; c.v = 0; delete c.u; this.live = null; for (const o of this.objs) o.m.removeFromParent(); this.objs = []; this.goal = null; this.path = null; this.T = 0; this.idle = 0; this.marks(); saveLocal(); if (this.done) { if (this.def().auto || this.cur.b) this.claim(); else emit('q1', { t: 'ready', q: this.def() }); } }
-  add(n = 1) { const c = this.cur, s = this.step(); c.v = Math.min(s.n, c.v + n); this.idle = 0; if (c.v >= s.n) this.advance(); }
+  advance() { const c = this.cur; c.st++; c.v = 0; this.gates(); delete c.u; this.live = null; for (const o of this.objs) o.m.removeFromParent(); this.objs = []; this.goal = null; this.path = null; this.T = 0; this.idle = 0; this.marks(); saveLocal(); if (this.done) { if (this.def().auto || this.cur.b) this.claim(); else emit('q1', { t: 'ready', q: this.def() }); } }
+  add(n = 1) { const c = this.cur, s = this.step(); c.v = Math.min(s.n || 1, c.v + n); this.idle = 0; if (c.v >= (s.n || 1)) this.advance(); }
   // ---------- sự kiện ----------
   kill(u) {
     if (!this.on || !this.cur) return; const s = this.step(); if (!s) return;
@@ -160,7 +162,7 @@ export class MapQuests {
     if (!this.live) for (const o of this.objs) if (!o.used && hyp(o.pos, p) < 2.6) return o; return null;
   }
   use(o) {
-    if (!o || o.used || this.live || !this.step()) return; const s = this.step(), c = this.cur; if (o.forge) return o.forge.strike(); o.used = true; if (s.t === 'run') { this.goal = null; this.path = null; this.T = 0; return this.kit.pull(); }
+    if (!o || o.used || this.live || !this.step()) return; const s = this.step(), c = this.cur; if (o.forge) return o.forge.strike(); if (o.on) return o.on(); o.used = true; if (s.t === 'run') { this.goal = null; this.path = null; this.T = 0; return this.kit.pull(); }
     if (s.t === 'fire') { const p = this.g.player; this.torch = { t: s.legs[c.v][2], hp: p.hp, m: this.blaze(0, 0, 0, 0.6) }; this.g.scene.add(this.torch.m); this.goal = null; this.path = null; this.T = 0; emit('toast', `Có lửa rồi! Chạy tới đài trong ${s.legs[c.v][2]} giây`); return; }
     (c.u ||= []).push(o.i);
     this.g.ring?.(o.pos, 0xffd76a, 2, 0.6); if (s.o === 'dinh') { const f = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.7, 7).translate(0, 1.55, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff9a3a).multiplyScalar(1.6) })); o.m.add(f); o.f = f; } else o.m.visible = !['track', 'la', 'nhua', 'ken', 'dau', 'sam', 'tru', 'xich'].includes(s.o);
@@ -253,6 +255,7 @@ export class MapQuests {
     if (s.t === 'fire') { const o = this.objs[0], b = s.legs[c.v]?.[1]; return this.torch ? at(b[0], b[1], 'Phong Hỏa Đài', { hold: 4.6 }) : o && at(o.pos.x, o.pos.z, 'Ngọn lửa mồi', { use: o }); }
     if (s.t === 'forge') return at(s.at[0], s.at[1], s.on, { use: this.kit?.o });
     if (s.t === 'run') { const K = this.kit; return !K ? null : K.on ? at(...K.at(K.L + 4), 'Hỏa Thần Miếu', { hold: 1.5 }) : at(K.o.pos.x, K.o.pos.z, 'Đá trấn', { use: K.o }); }
+    if (s.t === 'soul' || s.t === 'seal') return this.kit ? this.kit.goalOf(at, p) : null;
     if (s.t === 'wave') return at(s.at[0], s.at[1], s.x);
     if (s.t === 'escort') { const n = this.npc(s.who || 'ngu'); return at(n.D.x, n.D.z, n.D.n, { hold: 4 }); }
     if (s.t === 'boss') return g.boss ? at(g.boss.pos.x, g.boss.pos.z, MOBS[ZONES[this.set.z].boss].n, { mob: 1, k: 'boss', late: 1 }) : at(...g.world.map.boss, g.world.map.places[g.world.map.places.length - 1].n);
@@ -290,6 +293,7 @@ export class MapQuests {
     if (!s) return { b: q.n, t: `Về gặp ${this.set.N.find(x => x.id === q.to).n}`, d, ok: 1 };
     if (this.torch) return { b: 'Lửa còn ' + Math.ceil(this.torch.t) + ' giây', t: `Chạy tới Phong Hỏa Đài (${c.v}/3)`, d };
     if (this.kit?.on) return { b: `Dung nham cách ${this.kit.left} m`, t: 'Chạy xuống Hỏa Thần Miếu', d };
+    if (this.kit?.tail?.length) return { b: `${this.kit.tail.length} hồn đang theo`, t: `Dẫn về ${s.tn} (${c.v}/${s.n})`, d }; if (this.kit?.text?.()) return { b: this.kit.text(), t: `Lượt ${this.kit.r + 1}/${s.len.length}`, d: '' };
     const N = s.t === 'wave' ? s.w.length : s.n || 1; return { b: q.n, t: s.x + (N > 1 ? ` (${c.v}/${N})` : ''), d };
   }
 }

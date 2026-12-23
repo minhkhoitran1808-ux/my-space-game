@@ -2,6 +2,7 @@
 import { Q1, NPC1 } from './data.js';
 import { Q3, NPC3 } from './quest3.js';
 import { Q4, NPC4 } from './quest4.js';
+import { Q5, NPC5 } from './quest5.js';
 
 export const NPC2 = [
   { id: 'linh', n: 'Hồng Lăng', job: 'Đội trưởng tuần khe', x: 4.4, z: -31, yaw: 0, prop: 'sword', q1: 1, look: { robe: 0xa8322a, robe2: 0x3a2a30, sex: 1, hs: 4, stern: 1, wide: 0 }, say: ['Vào khe thì nhìn tán Thần Thụ mà đi, đừng tin đường mòn.', 'Ai đi trong khe mà lá không bay, đừng bắt chuyện.'] },
@@ -40,4 +41,6 @@ export const QSET = [
     it: { tuyetlang: ['nanh sói tuyết', 0xe8f2ff], bangtinh: ['lõi hàn tinh', 0x9fe8ff], tuyetnhan: ['lông tuyết nhân', 0xf4f4f0] } },
   { k: 'q4', z: 3, Q: Q4, N: NPC4, name: 'Hỏa Diệm Sơn', cap: 42, brd: 'cổng trấn', at: { loren: [38, -48], chay: [-46, -52], mo: [72, -160], cotda: [-70, -166], mieuhoa: [-45.6, -154], mieng: [0, -122] },
     it: { hoalinh: ['tim lửa', 0xffa03a], dungnham: ['lõi dung nham', 0xff6a2a], hoanhayeu: ['lông quạ lửa', 0xff5a3a] } },
+  { k: 'q5', z: 4, Q: Q5, N: NPC5, name: 'U Minh Cổ Mộ', cap: 52, brd: 'cổng thôn', at: { bamo: [-22, -47], bingan: [21, -42], dinhbia: [-20, -98], gienghon: [22, -99], naiha: [0, -134], quantai: [-20, -160], nen: [20, -134], minhdien: [0, -204] },
+    it: { oanhon: ['giọt lệ', 0x7affd8], cuongthi: ['bùa cũ', 0xf0d050], cotma: ['mảnh xương khắc', 0xe8e2cf] } },
 ];

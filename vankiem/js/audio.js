@@ -96,6 +96,7 @@ const SFX = {
   open: t => noise(t, { f: 1200, fEnd: 2400, dur: 0.12, g: 0.07, q: 2 }),
   gacha: (t, r) => { const top = [[784, 988], [988, 1319, 1568], [1047, 1319, 1568, 2093], [1047, 1319, 1568, 2093, 2637]][Math.max(0, Math.min(3, r))]; chime(t, top, 0.09, 0.07, 1.1); if (r >= 2) gong(t + 0.2, r >= 3 ? 110 : 147, 2.4, 0.15); if (r >= 3) boom(t + 0.2, 0.4, 0.7); },
   tick: (t, n) => n > 0 ? tone(t, { type: 'triangle', f: 880, dur: 0.08, g: 0.12 }) : gong(t, 196, 1.6, 0.22),
+  an: (t, k = 0) => { const f = 392 * 2 ** (k / 12); tone(t, { f, dur: 0.9, g: 0.2, wet: 0.6 }); tone(t, { type: 'triangle', f: f * 2, dur: 0.4, g: 0.07, wet: 0.5 }); },
   win: t => [523, 659, 784, 1047].forEach((f, i) => tone(t + i * 0.12, { type: 'triangle', f, dur: 0.7, g: 0.12, wet: 0.5 })),
   lose: t => [392, 349, 294, 262].forEach((f, i) => tone(t + i * 0.16, { type: 'triangle', f, dur: 0.7, g: 0.1, wet: 0.5 })),
   // tiếng yêu thú

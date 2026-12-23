@@ -1131,7 +1131,7 @@ export class Game {
     // duy trì số yêu thú
     const alive = this.units.filter(u => u.kind === 'mob' && !u.dead && !u.boss && !u.web).length;
     this.spawnT -= dt;
-    if (alive < 16 && this.spawnT <= 0 && !this.q1.kit?.on) { this.spawnMob(); this.spawnT = 0.8; }
+    if (alive < 16 && this.spawnT <= 0 && !this.q1.kit?.on && !this.q1.kit?.calm) { this.spawnMob(); this.spawnT = 0.8; }
     for (const u of this.units) if (u.kind === 'mob' && !u.boss && !u.dead && !u.web && d2(u.pos, p.pos) > 58) { u.dead = true; u.deadT = 1; u.silent = true; }
     if (this.auto && this.zoneKills >= BOSS_KILLS && this.q1.bossOk && !this.boss && !p.dead && p.hp > p.mhp * 0.7) this.summonBoss();
     // tự hồi khi ngoài chiến đấu

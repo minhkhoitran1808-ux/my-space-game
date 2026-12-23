@@ -7,6 +7,8 @@ import { mergeByMat } from './npc.js';
 import { buildVillage } from './village.js';
 import { V, mix, sm, vn, fbm, tm, grass, noiseTex } from './map1.js';
 import { deadTree, fuse } from './map4.js';
+import { S } from './state.js';
+import { CLEAR5, GATE_Q } from './quest5.js';
 
 // ---------- bố cục ----------
 export const GATES = [-70, -122, -174]; // mép ba bậc đất, mỗi bậc cao 5 m
@@ -52,11 +54,15 @@ export const PLACES = [
   { id: 'naiha', n: 'Cầu Nại Hà', x: BRIDGE[0], z: BRIDGE[1], r: 8, d: 'Bên dưới là sông Vong Xuyên, lội xuống thì chậm bước' }, { id: 'quantai', n: 'Vườn Quan Tài', x: COFF[0], z: COFF[1], r: 12, d: 'Nắp nào hở thì đừng lại gần' },
   { id: 'nen', n: 'Rừng Nến', x: CANDLE[0], z: CANDLE[1], r: 11, d: 'Nến thắp cho người đã khuất, gió thổi không tắt' }, { id: 'minhdien', n: 'Minh Điện', x: PALACE[0], z: PALACE[1], r: 22, d: 'Nơi U Minh Quỷ Vương trấn giữ' }];
 const KEEP = [[LILY, 3.5], [STELE, 6], [WELL, 4], [PALACE, 20]];
+// số cổng đã mở: giải xong phong ấn nào thì mở cổng đó; đã qua map thì mở hết
+export const openN = () => { const q = S?.q5; return !q || S.unlocked > 5 ? 3 : Math.max(q.g || 0, GATE_Q.filter(k => q.i > k).length); };
+const DW = (x, z) => { const n = openN(), d = tri(B.D, x, z); return n > 2 ? d : Math.max(d, 2 - Math.abs(z - GATES[n] + 1)); };
 export const M5 = {
-  boss: PALACE, sun: [2.5, 1.5], walls: true, qs: 4, q1: false, nav: [-66, -244, 90, 186], chests: [[-43, -57], [40, -113], [39, -164]],
-  inside: (x, z, pad = 0) => tri(B.D, x, z) < (pad < 0 ? 0.5 : -0.5 - pad * 0.1),
-  clamp(p) { for (let i = 0; i < 6; i++) { const d = tri(B.D, p.x, p.z) + 0.6; if (d <= 0) return; const e = 0.8, gx = tri(B.D, p.x + e, p.z) - tri(B.D, p.x - e, p.z), gz = tri(B.D, p.x, p.z + e) - tri(B.D, p.x, p.z - e), l = Math.hypot(gx, gz) || 1; p.x -= gx / l * d; p.z -= gz / l * d; } },
-  ok: (x, z) => tri(B.D, x, z) < -1.6 && vilD(x, z) > 9 && tri(B.W, x, z) > 1.5 && !stairs(x, z, 2) && !KEEP.some(([c, r]) => Math.hypot(x - c[0], z - c[1]) < r + 1.5),
+  openN,
+  boss: PALACE, sun: [2.5, 1.5], walls: true, qs: 4, q1: true, nav: [-66, -244, 90, 186], chests: [[-43, -57], [40, -113], [39, -164]],
+  inside: (x, z, pad = 0) => DW(x, z) < (pad < 0 ? 0.5 : -0.5 - pad * 0.1),
+  clamp(p) { for (let i = 0; i < 6; i++) { const d = DW(p.x, p.z) + 0.6; if (d <= 0) return; const e = 0.8, gx = DW(p.x + e, p.z) - DW(p.x - e, p.z), gz = DW(p.x, p.z + e) - DW(p.x, p.z - e), l = Math.hypot(gx, gz) || 1; p.x -= gx / l * d; p.z -= gz / l * d; } },
+  ok: (x, z) => z > (GATES[openN()] ?? -999) + 3 && tri(B.D, x, z) < -1.6 && vilD(x, z) > 9 && tri(B.W, x, z) > 1.5 && !stairs(x, z, 2) && !KEEP.some(([c, r]) => Math.hypot(x - c[0], z - c[1]) < r + 1.5),
   mob(x, z) { const w = z > GATES[0] ? [0.35, 0.2, 0.45] : z > GATES[1] ? [0.4, 0.3, 0.3] : [0.25, 0.45, 0.3]; let r = Math.random(); for (let i = 0; i < 3; i++) if ((r -= w[i]) < 0) return i; return 0; },
   depth: z => Math.min(1, Math.max(0, (-20 - z) / 175)), wet, places: PLACES,
 };
@@ -87,9 +93,9 @@ export function buildMap5(world, G, pal, H) { // H: hàm phụ { decor }
   const r = rng(5151), h = (x, z) => tri(B.H, x, z), W = (x, z) => tri(B.W, x, z), D = (x, z) => tri(B.D, x, z), dist = (c, x, z) => Math.hypot(x - c[0], z - c[1]);
   const spread = (n, ok, A = [X0 + 6, X0 + (NX - 4) * CS, Z0 + 6, Z0 + (NZ - 4) * CS]) => { const o = []; for (let t = 0; o.length < n && t < n * 60; t++) { const x = mix(A[0], A[1], r()), z = mix(A[2], A[3], r()), k = ok(x, z); if (k && r() < k) o.push([x, z]); } return o; };
   const pathD = (x, z) => { let d = z < -8 && z > -190 ? Math.abs(x) : 99; for (const c of [TOMBS, LILY, STELE, WELL, COFF, CANDLE]) if ((x > 0) === (c[0] > 0) && Math.abs(x) < Math.abs(c[0])) d = Math.min(d, Math.abs(z - c[1] - Math.sin(x * 0.12) * 1.6) + 0.8); return d; };
-  const free = (x, z, p) => vilD(x, z) > 3 && pathD(x, z) > p && W(x, z) > 1.6 && !stairs(x, z, 1.5) && !GATES.some(g => Math.abs(z - g) < 3) && !KEEP.some(([c, q]) => dist(c, x, z) < q + 1.2);
+  const free = (x, z, p) => vilD(x, z) > 3 && pathD(x, z) > p && W(x, z) > 1.6 && !stairs(x, z, 1.5) && !GATES.some(g => Math.abs(z - g) < 3) && !KEEP.some(([c, q]) => dist(c, x, z) < q + 1.2) && !CLEAR5.some(c => Math.hypot(c[0] - x, c[1] - z) < c[2] + p - 3);
   // đèn hồn hai bên thần đạo và dọc lối rẽ
-  const lamps = []; for (let z = -20; z > -186; z -= 9) for (const s of [-1, 1]) if (!stairs(0, z, 1) && Math.abs(z - BRIDGE[1]) > 8) lamps.push([s * 4.5, z]);
+  const lamps = []; for (let z = -20; z > -186; z -= 9) for (const s of [-1, 1]) if (!stairs(0, z, 1) && !CLEAR5.some(c => Math.hypot(c[0] - s * 4.5, c[1] - z) < 1.8 || c[2] > 6 && Math.abs(c[1] - z) < 4.6) && Math.abs(z - BRIDGE[1]) > 8) lamps.push([s * 4.5, z]);
   for (const c of [TOMBS, STELE, WELL, COFF, CANDLE, LILY]) for (const k of [0.38, 0.68]) lamps.push([c[0] * k, c[1] - 3.2 + Math.sin(c[0] * k * 0.12) * 1.6]);
   const glow = [...lamps.map(a => [...a, 6]), [...WELL, 11], [...CANDLE, 13], ...[-1, 1].flatMap(s => [[s * 15, -196, 8], [s * 15, -218, 8]])];
 
@@ -156,7 +162,9 @@ function props(world, G, r, h, W, D, free, spread, trunks, lamps, dist) {
     cells(bl, box(1, 1, 1), any); cells(cp, box(1, 1, 1), pale); cells(ni, box(1, 1, 1), dark, false); cells(lg, new THREE.OctahedronGeometry(1, 0), glow, false);
     const st = [], ra = []; for (const g of GATES) { const n = 14, y0 = h(0, g + SL + 0.8); for (let i = 0; i < n; i++) { const z = g + SL - (i + 0.5) * SL / n; st.push([0, h(0, z) - 0.32, z, 10.4, 0.75, SL / n + 0.12, 0, 0, 0, i % 2 ? 0x8a90a8 : 0x7a8098]); } for (const s of [-1, 1]) { const a = Math.atan2(UP, SL); ra.push([s * (SW + 1), (y0 + h(0, g - 1)) / 2 - 0.6, g + SL / 2, 1.1, 3.4, SL / Math.cos(a) + 0.6, a, 0, 0]); ra.push([s * (SW + 1), y0 + 0.9, g + SL + 0.5, 1.4, 2.8, 1.4]); } } inst(box(1, 1, 1), any, st); inst(box(1, 1, 1), pale, ra); }
   // ba cổng: mỗi cổng một dáng, cửa mở
-  GATES.forEach((gz, i) => { const y = h(0, gz - 1), g = site(0, y, gz - 1.2); for (const s of [-1, 1]) { add(g, box(1.5, 6.2 + i, 1.8), stone, s * 6, 3 + i / 2, 0); add(g, box(2, 0.7, 2.3), pale, s * 6, 0.3, 0); add(g, box(0.24, 4.4, 2.4), red, s * 4.9, 2.2, -1.6); for (let a = 0; a < 3; a++) for (let b = 0; b < 2; b++) add(g, ball(0.12, 6, 5), gold, s * 4.75, 1 + a * 1.2, -1.1 - b); add(g, cyl(0.42, 0.34, 0.9, 6), glow, s * 3.9, 4.4 + i * 0.6, 1.2); add(g, cyl(0.5, 0.5, 0.1, 6), dark, s * 3.9, 4.9 + i * 0.6, 1.2); C.push({ x: s * 6, z: gz - 1.2, r: 1.1 }); C.push({ x: s * 4.9, z: gz - 2.6, r: 0.4 }); }
+  GATES.forEach((gz, i) => { const y = h(0, gz - 1), g = site(0, y, gz - 1.2); for (const s of [-1, 1]) { add(g, box(1.5, 6.2 + i, 1.8), stone, s * 6, 3 + i / 2, 0); add(g, box(2, 0.7, 2.3), pale, s * 6, 0.3, 0);  add(g, cyl(0.42, 0.34, 0.9, 6), glow, s * 3.9, 4.4 + i * 0.6, 1.2); add(g, cyl(0.5, 0.5, 0.1, 6), dark, s * 3.9, 4.9 + i * 0.6, 1.2); C.push({ x: s * 6, z: gz - 1.2, r: 1.1 }); C.push({ x: s * 4.9, z: gz - 2.6, r: 0.4 });
+      const d = site(s * 5.1, y, gz - 1.5); add(d, box(5.05, 4.9, 0.3), red, -s * 2.53, 2.45, 0); for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) add(d, ball(0.14, 6, 5), gold, -s * (0.75 + b * 1.15), 0.8 + a * 1.1, 0.18); add(d, new THREE.TorusGeometry(0.3, 0.06, 6, 14), gold, -s * 4.6, 2.3, 0.2); mergeByMat(d); d.children.forEach(m => m.geometry.computeBoundingSphere()); d.rotation.y = openN() > i ? s * 1.75 : 0; world.anim.push({ o: d, f: (o, t, dt) => { const w = openN() > i ? s * 1.75 : 0; o.rotation.y += Math.max(-dt * 0.9, Math.min(dt * 0.9, w - o.rotation.y)); } }); }
+    { const e = site(0, y + 2.6, gz - 1.15), m = new THREE.MeshBasicMaterial({ color: new THREE.Color(TEAL), transparent: true, depthWrite: false, side: THREE.DoubleSide }); for (const [q, w, n] of [[1.75, 0.09, 48], [1.45, 0.05, 48], [0.95, 0.07, 4], [0.95, 0.07, 3]]) e.add(new THREE.Mesh(new THREE.RingGeometry(q - w, q, n), m)); world.anim.push({ o: e, f: (o, t, dt) => { const v = openN() > i; m.opacity = Math.max(0, Math.min(0.85 + Math.sin(t * 2) * 0.12, m.opacity + (v ? -dt : dt))); o.visible = m.opacity > 0.01; o.rotation.z = t * 0.25; } }); }
     add(g, box(13.6, 0.9, 1.5), red, 0, 5.8 + i, 0); add(g, box(12.4, 0.16, 1.6), gold, 0, 5.4 + i, 0); add(g, box(3.4, 1, 0.24), dark, 0, 5.8 + i, 0.85); add(g, box(2.9, 0.14, 0.28), glow, 0, 5.8 + i, 0.88); roof(g, tile, dark, gold, 16, 5, 2.2, 6 + i); if (i > 0) { add(g, box(8, 1.4, 1.4), wall, 0, 8.8 + i, 0); roof(g, tile, dark, gold, 10, 4, 1.9, 9 + i); } done(g, 150); });
   // đèn hồn
   { const po = [], ca = [], la = [], tp = []; for (const [x, z] of lamps) { const y = h(x, z); po.push([x, y + 0.7, z, 0.26, 1.6, 0.26]); ca.push([x, y + 1.52, z, 0.72, 0.16, 0.72]); la.push([x, y + 1.86, z, 0.23, 0.36, 0.23]); tp.push([x, y + 2.36, z, 0.6, 0.42, 0.6, 0, 0.785]); C.push({ x, z, r: 0.4 }); } inst(box(1, 1, 1), stone, po); inst(box(1, 1, 1), pale, ca); inst(new THREE.OctahedronGeometry(1, 0), glow, la, false); inst(new THREE.ConeGeometry(1, 1, 4), deep, tp); }
