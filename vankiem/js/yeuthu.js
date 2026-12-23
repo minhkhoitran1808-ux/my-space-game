@@ -6,6 +6,7 @@ import { YEU2 } from './yeuthu2.js';
 import { YEU3, tuyetLang } from './yeuthu3.js';
 import { YEU4 } from './yeuthu4.js';
 import { YEU5 } from './yeuthu5.js';
+import { YEU6 } from './yeuthu6.js';
 
 const N = noise3, rgb = c => { const k = new THREE.Color(c); return [k.r, k.g, k.b]; }, SD = [1, -1];
 // chân: [hông/vai, khuỷu/gối, cổ chân, đầu mút] cho bên phải; tự lật sang bên trái
@@ -178,7 +179,7 @@ const moc = {
     quat: { t: [0, 0.38, 0.55, 0.66, 1], chestY: [0, -0.95, 0.75, 0.85, 0], spine: [0, 0.05, -0.2, -0.15, 0], r0x: [0, -0.7, -1.25, -1.1, 0], r0z: [0, 1.0, 0.7, 0.2, 0], r1x: [0, -0.3, 0, 0, 0], yaw: [0, -0.2, 0.2, 0.2, 0], jaw: [0, 0.3, 0.6, 0.3, 0] },
   },
 };
-export const YEU = { lang, tho, hung, moc, ...YEU2, ...YEU3, ...YEU4, ...YEU5, tuyet: tuyetLang(lang) };
+export const YEU = { lang, tho, hung, moc, ...YEU2, ...YEU3, ...YEU4, ...YEU5, ...YEU6, tuyet: tuyetLang(lang) };
 
 // ---------- vân sáng ôm sát da, hạt bám cổ ----------
 const HX = { onto(p, off = 0) { const S = this.S; let [x, y, z] = p; for (let i = 0; i < 24; i++) { const d = S.f(x, y, z, S.P, 0); if (Math.abs(d) < 0.002) break; const e = 0.01, g = [S.f(x + e, y, z, S.P, 0) - d, S.f(x, y + e, z, S.P, 0) - d, S.f(x, y, z + e, S.P, 0) - d], l = Math.hypot(...g) || 1; x -= g[0] / l * d * 0.8; y -= g[1] / l * d * 0.8; z -= g[2] / l * d * 0.8; } if (off) { const e = 0.01, d = S.f(x, y, z, S.P, 0), g = [S.f(x + e, y, z, S.P, 0) - d, S.f(x, y + e, z, S.P, 0) - d, S.f(x, y, z + e, S.P, 0) - d], l = Math.hypot(...g) || 1; x += g[0] / l * off; y += g[1] / l * off; z += g[2] / l * off; } return [x, y, z]; },

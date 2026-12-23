@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — dữ liệu game (cảnh giới, vùng đất, yêu thú, trang bị, linh thú, thần binh)
 
-export const VERSION = '0.32.0';
+export const VERSION = '0.33.0';
 
 // ---------- Cảnh giới tu luyện: mỗi cảnh giới 10 tầng (10 cấp) ----------
 export const REALMS = [
@@ -208,10 +208,10 @@ export const MOBS = {
   cotma: { n: 'Cốt Ma', arch: 'yeu', at: 'melee', spd: 2.4, hp: 1.1, atk: 1.25, yeu: 1, look: { yeu: 'cot', body: 0xe8e2cf, acc: 0x4a4a52, size: 1.1, bony: 1, eye: 0x7affd0 } },
   quyvuong: { n: 'U Minh Quỷ Vương', arch: 'yeu', at: 'ranged', spd: 2.6, hp: 1, atk: 1, boss: 1, yeu: 1, look: { yeu: 'quy', body: 0x2a1f3a, acc: 0x9a6aff, size: 1.2, horns: 1, eye: 0xff3a6a, glow: 0x9a6aff, robe: 1 } },
 
-  phongdieu: { n: 'Phong Điêu', arch: 'flyer', at: 'charge', spd: 4.6, hp: 0.9, atk: 1.2, look: { body: 0xd8e4f0, acc: 0x6a8ab0, size: 1.0, eye: 0xffd23a, bird: 'raptor' } },
-  loithu: { n: 'Lôi Thú', arch: 'quad', at: 'melee', spd: 3.8, hp: 1.2, atk: 1.25, look: { body: 0x3a4a8a, acc: 0xfff06a, ear: 'cat', tails: 1, size: 0.95, glow: 0xb8c8ff, eye: 0xfff06a, stripes: 1 } },
-  khoiloi: { n: 'Thiên Binh Khôi Lỗi', arch: 'biped', at: 'melee', spd: 2.0, hp: 1.9, atk: 1.3, look: { body: 0xb8a070, acc: 0x4a6a9a, size: 1.4, rocky: 1, eye: 0x7ad7ff, glow: 0x7ad7ff } },
-  loilong: { n: 'Cửu Thiên Lôi Long', arch: 'serpent', at: 'ranged', spd: 3.4, hp: 1, atk: 1, boss: 1, look: { body: 0x3a3fa8, acc: 0xfff06a, size: 2.4, horns: 1, whisker: 1, glow: 0xc8d0ff, eye: 0xffff88 } },
+  phongdieu: { n: 'Phong Điêu', arch: 'yeu', at: 'ranged', spd: 4.2, hp: 0.9, atk: 1.2, yeu: 1, look: { yeu: 'dieu', body: 0xd8e4f0, acc: 0x6a8ab0, size: 1.0, eye: 0xffd23a, bird: 'raptor' } },
+  loithu: { n: 'Lôi Thú', arch: 'yeu', at: 'melee', spd: 3.8, hp: 1.2, atk: 1.25, yeu: 1, look: { yeu: 'loi', body: 0x3a4a8a, acc: 0xfff06a, ear: 'cat', tails: 1, size: 0.95, glow: 0xb8c8ff, eye: 0xfff06a, stripes: 1 } },
+  khoiloi: { n: 'Thiên Binh Khôi Lỗi', arch: 'yeu', at: 'melee', spd: 2.0, hp: 1.9, atk: 1.3, yeu: 1, look: { yeu: 'khoi', body: 0xb8a070, acc: 0x4a6a9a, size: 1.05, rocky: 1, eye: 0x7ad7ff, glow: 0x7ad7ff } },
+  loilong: { n: 'Cửu Thiên Lôi Long', arch: 'yeu', at: 'ranged', spd: 3.4, hp: 1.05, atk: 1.15, boss: 1, yeu: 1, look: { yeu: 'long', body: 0x3a3fa8, acc: 0xfff06a, size: 1.15, horns: 1, whisker: 1, glow: 0xc8d0ff, eye: 0xffff88 } },
 };
 
 // ---------- Vùng đất ----------

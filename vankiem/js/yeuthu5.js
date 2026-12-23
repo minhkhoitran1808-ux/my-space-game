@@ -5,11 +5,11 @@ import { noise3, mix3, sst } from './nan.js';
 const N = noise3, rgb = c => { const k = new THREE.Color(c); return [k.r, k.g, k.b]; }, SD = [1, -1];
 const legBones = (id, par, a, b, c) => SD.flatMap((s, i) => [[`${id}u${i}`, par, [a[0] * s, a[1], a[2]]], [`${id}l${i}`, `${id}u${i}`, [b[0] * s, b[1], b[2]]], [`${id}f${i}`, `${id}l${i}`, [c[0] * s, c[1], c[2]]]]);
 // tấm phẳng có bề dày: bùa, bố tử, lưỡi đao, mũ miện. shape: đường viền 2 chiều, dày t, đặt theo gốc p và góc xoay
-const slab = (H, b, p, pts, t, c0, c1, rot = [0, 0, 0], fx = [0, 0, 0.4]) => {
+export const slab = (H, b, p, pts, t, c0, c1, rot = [0, 0, 0], fx = [0, 0, 0.4]) => {
   const O = H.O, W = [H.S.ix[b], 1, 0, 0, 0, 0, 0, 0], e = new THREE.Euler(...rot), a = rgb(c0), d = rgb(c1), L = pts.map(q => q.length > 2 ? q : [...q, 0]), n = L.length, V = (x, y, z) => { const v = new THREE.Vector3(x, y, z).applyEuler(e); return [v.x + p[0], v.y + p[1], v.z + p[2]]; }, D = (x, y, z) => { const v = new THREE.Vector3(x, y, z).applyEuler(e); return [v.x, v.y, v.z]; };
   const tri = THREE.ShapeUtils.triangulateShape(L.map(q => new THREE.Vector2(q[0], q[1])), []); for (const s of SD) { const nn = D(0, 0, s), k = L.map(q => O.v(V(q[0], q[1], s * t / 2), nn, mix3(a, d, q[2]), W, q[3] ? [q[3], 0, fx[2]] : fx, D(0, 1, 0))); for (const f of tri) s > 0 ? O.t.push(k[f[0]], k[f[1]], k[f[2]]) : O.t.push(k[f[0]], k[f[2]], k[f[1]]); }
   for (let i = 0; i < n; i++) { const q = L[i], w = L[(i + 1) % n], l = Math.hypot(w[0] - q[0], w[1] - q[1]) || 1, nn = D((w[1] - q[1]) / l, -(w[0] - q[0]) / l, 0), k = [[q, 1], [w, 1], [w, -1], [q, -1]].map(([v, s]) => O.v(V(v[0], v[1], s * t / 2), nn, mix3(a, d, v[2]).map(x => x * 0.8), W, fx, D(0, 0, 1))); O.t.push(k[0], k[1], k[2], k[0], k[2], k[3]); } };
-const box2 = (w, h) => [[-w / 2, -h / 2, 1], [w / 2, -h / 2, 1], [w / 2, h / 2, 0], [-w / 2, h / 2, 0]];
+export const box2 = (w, h) => [[-w / 2, -h / 2, 1], [w / 2, -h / 2, 1], [w / 2, h / 2, 0], [-w / 2, h / 2, 0]];
 // lửa hồn uốn chữ S
 const wisp = (H, b, p, d, L, r, o = {}) => { const l = Math.hypot(...d) || 1, D = d.map(v => v / l), w = 0.18 * L * (o.s ?? 1); H.tube(b, [p, [p[0] + D[0] * L * 0.35 + w, p[1] + D[1] * L * 0.35, p[2] + D[2] * L * 0.35], [p[0] + D[0] * L * 0.7 - w * 0.7, p[1] + D[1] * L * 0.7, p[2] + D[2] * L * 0.7], [p[0] + D[0] * L + w * 0.4, p[1] + D[1] * L, p[2] + D[2] * L]], r, r * 0.05, 0xffffff, o.c2 ?? 0x2a8a8a, { flat: 0.6, seg: 6, steps: H.near ? 6 : 4, glow: 1, g0: 1.4, g1: -0.4, gloss: 0 }); };
 // vải rách: dải mỏng hai mặt chúc xuống
