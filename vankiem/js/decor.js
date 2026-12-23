@@ -410,7 +410,7 @@ function groundMist(world, G, col, op) {
         vec2 q = wp.xz * 0.07 + vec2(uTime * 0.02, uTime * 0.012);
         float n = n2(q) * 0.6 + n2(q * 2.3 - uTime * 0.03) * 0.4;
         float a = smoothstep(0.42, 0.9, n) * uOp;
-        a *= 1.0 - smoothstep(18.0, 30.0, length(wp.xz - uCen));
+        float dc = length(wp.xz - uCen); a *= (1.0 - smoothstep(18.0, 30.0, dc)) * smoothstep(1.6, 6.0, dc);
         gl_FragColor = vec4(uC, a);
         #include <fog_fragment>
         #include <colorspace_fragment>

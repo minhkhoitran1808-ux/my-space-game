@@ -16,6 +16,8 @@ import { defaultKit, ultOf } from './skills.js';
 import { portrait } from './models.js';
 import { sfx, vib, applyVol } from './audio.js';
 import { DUEL_HP } from './game.js';
+import { initSys, enter, statusCard, wireStatus, realmCard, wireRealm } from './sysui.js';
+import { initLook, openLook } from './lookui.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -118,6 +120,7 @@ export function initUI(game, net) {
   $('bossBtn').onclick = () => { if (!G.summonBoss()) toast('Chưa thể khiêu chiến lúc này'); };
   $('modal').addEventListener('pointerdown', e => { if (e.target.id === 'modal' && modalDismiss) closeModal(); });
   initTribUi({ G: game, openPanel, closePanel, modal, closeModal, fmt });
+  initSys(); initLook({ G: game, closePanel, toast, enter });
   addEventListener('keydown', e => {
     if (e.target.closest && e.target.closest('input,textarea,select')) return;
     if (G.med?.trib || document.body.classList.contains('trb')) { if (e.key === 'Escape') closeTribPrep(); return; }
@@ -436,22 +439,18 @@ function render(reset) {
   const f = { char: pChar, skill: pSkill, beast: pBeast, gacha: pGacha, map: pMap, duel: pDuel, quest: pQuest, set: pSet }[panel];
   pb.innerHTML = '';
   f(pb, tab[panel]);
-  pb.scrollTop = scroll;
+  pb.scrollTop = scroll; enter(pb, !!reset);
 }
 
 // ---------- Nhân vật ----------
-function statRows(st) {
-  const rows = [['Công', fmt(st.atk)], ['Sinh lực', fmt(st.hp)], ['Phòng', fmt(st.def)], ['Bạo kích', st.crit.toFixed(1) + '%'],
-    ['ST bạo kích', Math.round(st.cdmg) + '%'], ['Tốc đánh', '+' + st.aspd.toFixed(1) + '%'], ['Hút máu', st.ls.toFixed(1) + '%'],
-    ['ST kỹ năng', '+' + st.skill.toFixed(1) + '%'], ['Giảm hồi chiêu', st.cdr.toFixed(1) + '%'], ['Bạc rơi thêm', '+' + Math.round(st.gold) + '%']];
-  return `<div class="stats">${rows.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>`;
-}
 function splitCard() {
-  const ps = powerSplit(), pct = Math.round(ps.share * 100);
-  return `<div class="card"><div class="row"><img src="${faceImg()}" alt="" width="84" height="84" style="flex:none${ava ? ';border-radius:50%' : ''}">
-    <div class="grow"><div class="muted">${esc(realmOf(S.lv).name)}</div><div class="big">${fmt(ps.full)}</div><div class="muted">Lực chiến</div></div></div>
-    <div class="split"><i style="width:${100 - pct}%;background:#3fb79e"></i><i style="width:${pct}%;background:#d9463b"></i></div>
-    <div class="legend"><span>Cày cuốc (cấp, đồ rơi, cường hóa) ${100 - pct}%</span><span>Gacha ${pct}%</span></div></div>`;
+  const ps = powerSplit(), r = realmOf(S.lv);
+  return statusCard({ face: faceImg(), photo: !!ava, name: esc(S.name || 'Đạo hữu'), realm: `${esc(r.name)} · Cấp ${S.lv}`, color: r.c, cp: ps.full, share: Math.round(ps.share * 100) });
+}
+// đi tới nơi nâng chỉ số
+function go(k) {
+  if (k === 'brk') { closePanel(); openTribPrep(); } else if (k === 'med') { closePanel(); G.toggleMed(); }
+  else if (k === 'bag') { tab.char = 'bag'; render(true); } else openPanel(k);
 }
 function slotBtn(it, k, label) {
   if (!it) return `<button class="slot" data-k="${k}"><span class="sn">${label}</span><span class="it muted">Trống</span><span></span></button>`;
@@ -461,11 +460,11 @@ function slotBtn(it, k, label) {
 let bagFilter = 'all';
 function pChar(pb, t) {
   if (t === 'eq') {
-    pb.innerHTML = splitCard() + `<h3>Trang bị</h3><div class="eqg">${SLOTS.map(s => slotBtn(S.eq[s.k], s.k, s.n)).join('')}</div>
+    pb.innerHTML = splitCard() + `<div class="row" style="margin-top:10px"><button class="btn grow" id="lookBtn">Chỉnh dung mạo</button></div><h3>Trang bị</h3><div class="eqg">${SLOTS.map(s => slotBtn(S.eq[s.k], s.k, s.n)).join('')}</div>
       <div class="row" style="margin-top:10px"><button class="btn sm" id="bestBtn">Mặc đồ tốt nhất</button><span class="muted grow">Túi: ${S.bag.length}/${BAG_CAP}</span></div>
       ${setSummary()}<h3>Ảnh đại diện</h3><div class="row"><label class="btn sm" for="avaF">Chọn ảnh từ máy</label><input type="file" id="avaF" accept="image/*" hidden>${ava ? '<button class="btn sm" id="avaX">Bỏ ảnh</button>' : ''}</div>
-      <h3>Chỉ số</h3>${statRows(calcStats())}
       <p class="tip">Linh thú xuất chiến và bộ sưu tập linh thú cộng % chỉ số; thần binh từ Thần Binh Các có hiệu ứng riêng.</p>`;
+    wireStatus(pb, go); pb.querySelector('#lookBtn').onclick = openLook;
     pb.querySelector('#bestBtn').onclick = () => { const n = bestEquip(); toast(n ? `Đã thay ${n} món` : 'Đang mặc đồ tốt nhất rồi'); };
     pb.querySelector('#avaF').onchange = e => pickAva(e.target.files[0]);
     if (ava) pb.querySelector('#avaX').onclick = () => { setAva(null); render(); };
@@ -487,21 +486,12 @@ function pChar(pb, t) {
       toast(n ? `Phân giải ${n} món: +${iron} Tinh thiết, +${fmt(silver)} Bạc` : 'Không có món nào phù hợp'); render();
     };
   } else if (t === 'cult') {
-    const r = realmOf(S.lv), need = expNeed(S.lv), mx = maxedRealm();
-    const pill = S.lv % 10 === 0 && S.lv < LEVEL_CAP ? PILLS[pillFor()] : null;
-    pb.innerHTML = `<div class="card"><div class="muted">Cảnh giới hiện tại</div><div class="big" style="color:${r.c}">${esc(r.n)}</div><div>Tầng ${r.t} · Cấp ${S.lv}</div>
-      <div class="pg" style="height:10px;margin-top:8px"><i style="width:${Math.min(100, S.exp / need * 100)}%"></i></div><div class="muted">${fmt(S.exp)} / ${fmt(need)} tu vi</div>
-      ${pill ? `<p style="margin:10px 0 6px">${mx ? 'Tu vi đã viên mãn. ' : ''}Đột phá lên <b style="color:${REALMS[r.i + 1].c}">${REALMS[r.i + 1].n}</b> cần 1 <b>${pill}</b> (đang có ${S.pills[pillFor()]}). Rơi từ yêu vương vùng ${esc(ZONES[pillFor()].n)}.</p>
-        <p class="muted" style="margin:0 0 8px">Căn Cơ hiện tại: <b style="color:var(--gold)">${foundation().sum}/100</b>. Căn Cơ càng dày thì càng chịu được nhiều thiên lôi.</p>
-        <button class="btn gold" id="brk">${canBreak() ? 'Chuẩn bị độ kiếp' : 'Xem Căn Cơ'}</button>` : ''}
-      ${S.lv >= LEVEL_CAP ? '<p class="tip">Bản 0.1 dừng ở cấp 60. Cảnh giới tiếp theo sẽ mở ở bản cập nhật sau.</p>' : ''}</div>
-      ${medCard()}<h3>Lộ trình tu luyện</h3><div class="list">${REALMS.slice(0, 7).map((x, i) => `<div class="li" style="${i > r.i ? 'opacity:.55' : ''}"><div class="t"><b style="color:${x.c}">${x.n}</b><span class="muted">Cấp ${i * 10 + 1}–${i * 10 + 10}${i ? ` · cần ${PILLS[i - 1]}` : ''} · mọi chỉ số gốc +${i * 10}%</span></div>${i < r.i ? '<span class="up">Đã đạt</span>' : i === r.i ? '<span style="color:var(--gold)">Hiện tại</span>' : ''}</div>`).join('')}</div>
+    pb.innerHTML = `${realmCard()}${medCard()}
       <h3>Đan dược</h3><div class="list">${PILLS.slice(0, 6).map((n, i) => `<div class="li"><div class="t"><b>${n}</b><span class="muted">Yêu vương ${esc(MOBS[ZONES[i].boss].n)}, tinh anh ${esc(ZONES[i].n)}</span></div><b>${S.pills[i]}</b></div>`).join('')}</div>
       <h3>Kiếm pháp</h3><div class="card"><p class="muted" style="margin:0 0 8px">Chiêu thức, chiêu nối và tổ hợp ngũ hành nằm trong bảng Tâm pháp.</p><button class="btn sm" id="toSk">Mở Tâm pháp</button></div>`;
     pb.querySelector('#medGo').onclick = () => { closePanel(); G.toggleMed(); };
     pb.querySelector('#toSk').onclick = () => openPanel('skill');
-    const b = pb.querySelector('#brk');
-    if (b) b.onclick = () => { closePanel(); openTribPrep(); };
+    wireRealm(pb, go);
   } else {
     const potC = 50 + S.lv * 8, ironC = 120 + S.lv * 10;
     pb.innerHTML = `<p class="muted">Thương hội nhận Bạc. Linh thạch không mua được ở đây: hãy cày quái, làm nhiệm vụ hoặc luận kiếm.</p><div class="list">
@@ -828,7 +818,7 @@ function makeBot(f) {
   const robes = [[0x2a2a34, 0x8a1f2a, 0x6a2a2a], [0xf2e9d8, 0x3a5a9a, 0x9fc0ff], [0x3a2a4a, 0xc98fe0, 0xe0c0ff], [0x1f3a2a, 0xe6c068, 0xfff0b0], [0xe8e8ee, 0xd9463b, 0xffb0a0]];
   const rb = pick(robes);
   const lvl = S.lv;
-  return { name: pick(DAO_NAMES), lv: lvl, st: o, cp: power(o), r: Math.max(800, Math.round(S.pvp.rating + (f - 1) * 400 + ri(-30, 30))), beasts, look: { lite: 1, robe: rb[0], robe2: rb[1], eye: rb[2], long: ri(0, 1), wide: ri(0, 1), stern: ri(0, 1), hair: pick([0x1b1820, 0xd8d8e0, 0x5a3a2a]) }, glow: pick([0xff6a5a, 0xb07cff, 0x6ff0c0, 0xffd76a]), kit: defaultKit(lvl, true), wel: pick(['kiem', 'loi', 'bang', 'hoa', 'phong']) };
+  return { name: pick(DAO_NAMES), lv: lvl, st: o, cp: power(o), r: Math.max(800, Math.round(S.pvp.rating + (f - 1) * 400 + ri(-30, 30))), beasts, look: { lite: 1, sex: ri(0, 1), hs: ri(0, 4), robe: rb[0], robe2: rb[1], eye: rb[2], wide: ri(0, 1), stern: ri(0, 2), hair: pick([0x1b1820, 0xd8d8e0, 0x5a3a2a]) }, glow: pick([0xff6a5a, 0xb07cff, 0x6ff0c0, 0xffd76a]), kit: defaultKit(lvl, true), wel: pick(['kiem', 'loi', 'bang', 'hoa', 'phong']) };
 }
 let bots = null;
 function pDuel(pb, t) {
@@ -1042,7 +1032,8 @@ function pSet(pb) {
 let modalDismiss = true;
 export function modal(html, dismiss = true) {
   modalDismiss = dismiss;
-  $('mb').innerHTML = html; $('mb').onclick = null;
-  $('modal').classList.add('open');
+  const m = $('modal'), first = !m.classList.contains('open');
+  $('mb').innerHTML = '<div class="sysb">Hệ thống</div>' + html; $('mb').onclick = null;
+  m.classList.add('open'); m.classList.toggle('pop', first); if (first) { sfx('open'); enter($('mb')); }
 }
-export function closeModal() { $('modal').classList.remove('open'); $('mb').innerHTML = ''; }
+export function closeModal() { $('modal').classList.remove('open', 'pop'); $('mb').innerHTML = ''; }

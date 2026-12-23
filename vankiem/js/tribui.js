@@ -2,6 +2,7 @@
 import { TRIB, PILLS, REALMS } from './data.js';
 import { S, on, foundation, pillFor, maxedRealm, saveLocal, expNeed } from './state.js';
 import { startTrib, tribBlock } from './trib.js';
+import { emblem, breakHtml, playBreak, enter } from './sysui.js';
 
 const $ = id => document.getElementById(id);
 let G, X, pots = 0;
@@ -31,7 +32,7 @@ export function initTribUi(x) {
 }
 export function closeTribPrep() { document.body.classList.remove('trb'); $('trb').hidden = true; }
 export function openTribPrep() {
-  pots = Math.min(pots, S.potions); document.body.classList.add('trb'); $('trb').hidden = false; draw(); $('trb').scrollTop = 0;
+  pots = Math.min(pots, S.potions); document.body.classList.add('trb'); $('trb').hidden = false; draw(); $('trb').scrollTop = 0; for (const x of $('trb').querySelectorAll('section')) enter(x);
 }
 function draw() {
   const k = pillFor(), a = REALMS[k], b = REALMS[k + 1], F = foundation(pots), have = S.pills[k] > 0, mx = maxedRealm(), hp = Math.round(TRIB.hp0 + TRIB.hp1 * F.sum), why = tribBlock(G);
@@ -44,10 +45,7 @@ function draw() {
       ${row('Đan hộ thân', F.pot, TRIB.pot, `Hồi Huyết Đan, đang có ${S.potions}`, `<span class="st"><button class="btn sm" data-t="-" aria-label="Bớt 5 viên" ${pots <= 0 ? 'disabled' : ''}>−</button><button class="btn sm" data-t="+" aria-label="Thêm 5 viên" ${pots >= Math.min(TRIB.pot, S.potions) ? 'disabled' : ''}>+</button></span>`)}
       ${F.kiep ? row('Ngộ ra từ kiếp trước', F.kiep, TRIB.kiep * TRIB.kiepMax, 'Mỗi lần thất bại giúp lần sau vững hơn') : ''}
     </section>
-    <section class="mid"><svg viewBox="0 0 220 220" role="img" aria-label="Căn Cơ ${F.sum} trên 100">
-      <g class="spin">${Array.from({ length: 8 }, (_, i) => `<g transform="rotate(${i * 45} 110 110)">${[0, 1, 2].map(j => { const y = 6 + j * 6, on = [7, 3, 5, 1, 0, 4, 2, 6][i] >> j & 1; return on ? `<path d="M97 ${y}h26"/>` : `<path d="M97 ${y}h11M112 ${y}h11"/>`; }).join('')}</g>`).join('')}</g>
-      <circle cx="110" cy="110" r="78" class="bg" transform="rotate(-90 110 110)"/><circle cx="110" cy="110" r="78" class="fg" stroke-dasharray="${2 * Math.PI * 78 * F.sum / 100} 999" transform="rotate(-90 110 110)"/>
-      <text x="110" y="112" class="n">${F.sum}</text><text x="110" y="136" class="s">Căn Cơ</text></svg>
+    <section class="mid">${emblem('#ecc964', F.sum, String(F.sum), 'Căn Cơ')}
       <p>Đạo Tâm <b>${hp}</b> · Thiên kiếp <b>${TRIB.n[k]} tia</b></p></section>
     <section class="sd"><h3>Vật phẩm</h3><div class="r ${have ? 'ok' : 'no'}"><span class="ic">${have ? '✓' : '✕'}</span><div class="t"><b>${PILLS[k]}</b><small>${have ? `Đang có ${S.pills[k]}. Chỉ mất khi thành công.` : 'Rơi từ yêu vương của vùng'}</small></div></div>
       <h3>Tùy chọn</h3>
@@ -62,10 +60,11 @@ export function tribHud(T) {
   $('tbHp').style.width = T.hp / T.max * 100 + '%'; $('tbHp').className = T.hp / T.max < 0.35 ? 'low' : ''; $('tbN').textContent = `Đạo Tâm ${s}`;
 }
 function result(T) {
-  const r = T.rs, c = T.cnt, f = X.fmt, L = (n, k) => `<div class="cmp"><span>${n}</span><b>${f(r.a[k])}</b><i>→</i><b class="up">${f(r.b[k])}</b></div>`;
+  const r = T.rs, c = T.cnt;
   const rec = `<p class="muted">Hoàn mỹ ${c.perfect} · Đỡ được ${c.good} · Trúng ${c.miss} · Đạo Tâm còn ${Math.round(T.hp)}/${Math.round(T.max)}</p>`;
   const F = foundation(0), weak = [['med', TRIB.med - F.med], ['skill', TRIB.art - F.art]].sort((a, b) => b[1] - a[1])[0];
-  X.modal(r.win ? `<h2 style="color:${r.c}">${r.to}</h2><p>Vượt kiếp thành công, bước vào cảnh giới mới.</p>${rec}<div class="card">${L('Lực chiến', 'cp')}${L('Công', 'atk')}${L('Sinh lực', 'hp')}${L('Phòng', 'def')}</div><div class="acts"><button class="btn gold" data-r="ok">Xuất quan</button></div>`
+  X.modal(r.win ? breakHtml(T, '<div class="acts"><button class="btn gold" data-r="ok">Xuất quan</button></div>')
     : `<h2 style="color:#ff9a8a">Độ kiếp thất bại</h2><p>${r.pill} vẫn còn nguyên. Tu vi giảm ${TRIB.loss * 100}%.</p>${rec}<div class="card">Lần sau được thêm <b style="color:var(--gold)">${Math.min(TRIB.kiepMax, S.kiep) * TRIB.kiep}</b> Căn Cơ.${weak[1] > 3 ? ` Chỗ còn thiếu nhiều nhất: <b>${weak[0] === 'med' ? 'Sinh Lực (tọa thiền)' : 'Tâm pháp'}</b>.` : ''}</div><div class="acts">${weak[1] > 3 ? `<button class="btn gold" data-r="${weak[0]}">${weak[0] === 'med' ? 'Ngồi thiền' : 'Mở Tâm pháp'}</button>` : ''}<button class="btn ghost" data-r="ok">Đóng</button></div>`, false);
+  if (r.win) playBreak($('mb'));
   $('mb').onclick = e => { const a = e.target.closest('[data-r]')?.dataset.r; if (!a) return; X.closeModal(); if (a === 'med') G.toggleMed(); else if (a === 'skill') X.openPanel('skill'); };
 }

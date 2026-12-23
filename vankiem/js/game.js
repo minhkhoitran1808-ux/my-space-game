@@ -19,6 +19,7 @@ const _v = new V3(), _v2 = new V3();
 export const DUEL_HP = 6;
 const ARENA_R = 16;
 const BOSS_KILLS = 40;
+const lerp = (a, b, k) => a + (b - a) * k;
 const angDiff = (a, b) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
 const dirOf = y => _v.set(Math.sin(y), 0, Math.cos(y));
 const d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -212,13 +213,14 @@ export class Game {
       const touch = e.pointerType === 'touch';
       const p = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: 0, btn: e.button, joy: false };
       if (touch && !this.med && e.clientX < this.W * 0.45 && this.joyId == null) { p.joy = true; this.joyId = e.pointerId; this.joyShow(e.clientX, e.clientY); }
-      ptrs.set(e.pointerId, p);
+      ptrs.set(e.pointerId, p); if (this.mir) { p.joy = false; p.mir = true; return; }
       if (this.med?.trib) { if (touch || e.button === 0) breathe(this); p.done = true; return; } // độ kiếp cần canh nhịp: tính ngay lúc chạm xuống
       if (!touch && e.button === 0) { this.clickT = performance.now(); }
     });
     cv.addEventListener('pointermove', e => {
       const p = ptrs.get(e.pointerId); if (!p) return;
       const dx = e.clientX - p.x, dy = e.clientY - p.y;
+      if (p.mir) { p.x = e.clientX; p.y = e.clientY; if (this.mir) this.mir.yaw += dx * 0.011; return; }
       const o = ptrs.size === 2 && [...ptrs.values()].find(q => q !== p);
       if (o && !o.joy && !p.joy) { // chụm hai ngón: phóng to, thu nhỏ
         const d0 = Math.hypot(p.x - o.x, p.y - o.y), d1 = Math.hypot(e.clientX - o.x, e.clientY - o.y);
@@ -239,7 +241,7 @@ export class Game {
     });
     const up = e => {
       const p = ptrs.get(e.pointerId); if (!p) return;
-      ptrs.delete(e.pointerId); if (p.done) return;
+      ptrs.delete(e.pointerId); if (p.done || p.mir) return;
       if (p.joy) { this.joyId = null; this.input.joy.x = this.input.joy.z = 0; this.joyHide(); }
       else if (this.med && e.type === 'pointerup' && e.pointerType === 'touch' && p.moved <= 8) breathe(this); // đang ngồi: chạm chỗ nào cũng là điều tức
       if (e.pointerType === 'mouse' && p.btn === 0) {
@@ -251,7 +253,21 @@ export class Game {
     cv.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button === 0) { this.holdT = setTimeout(() => { const p = ptrs.get(e.pointerId); if (p && p.moved <= 4 && !this.med) this.input.atk = true; }, 180); } });
     cv.addEventListener('wheel', e => { this.zoom(e.deltaY * 0.01); e.preventDefault(); }, { passive: false });
   }
-  zoom(d) { const C = this.cam; if (this.med?.trib) return; if (this.med) { this.med.dist = clamp(this.med.dist + d * 0.5, 1.9, 9); this.med.glide = false; } else C.dist = clamp(C.dist + d, 3.5, 16); }
+  // ---- soi gương: ngừng thế giới, đứng trước mặt nhân vật để chỉnh dung mạo ----
+  mirror(on) {
+    if (!on) { this.mir = null; if (this.player) this.player.model.sword.visible = true; this.paused = false; this.cam.init = false; return true; }
+    const p = this.player; if (!p || p.dead || this.mode !== 'zone' || this.med) return false;
+    this.toggleAuto(false); this.input.atk = false; p.queued = 0; this.paused = true;
+    // chọn hướng thoáng nhất quanh người
+    const obs = [...(this.world.colliders || []), ...(this.world.camBlocks || [])]; let best = -1, yaw = p.yaw;
+    for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8; let s = 9; for (const o of obs) { const x = o.x - p.pos.x, z = o.z - p.pos.z, f = x * Math.sin(a) + z * Math.cos(a), l = Math.abs(x * Math.cos(a) - z * Math.sin(a)) - (o.r || 0.5); if (f > 0 && f < 9 && l < 0.9) s = Math.min(s, f); } const L = this.world.sunDir; if (L) s += (L.x * Math.sin(a) + L.z * Math.cos(a)) * 2.5; s -= Math.abs(angDiff(p.yaw, a)) * 0.2; if (s > best) { best = s; yaw = a; } }
+    p.model.sword.visible = false; p.yaw = yaw; this.mir = { yaw: 0, near: 0, k: 0 }; return true;
+  }
+  setLook(look) {
+    const p = this.player; if (!p) return; const old = p.model, m = buildHero(look || {});
+    this.scene.remove(p.root); old.skel?.dispose(); old.M.dispose(); p.model = m; p.root = m.root; p.root.position.copy(p.pos); p.root.rotation.y = p.yaw; this.scene.add(p.root); m.setGlow(this.weaponGlow()); m.sword.visible = !this.mir;
+  }
+  zoom(d) { const C = this.cam; if (this.mir) { this.mir.near = d < 0 ? 1 : 0; return; } if (this.med?.trib) return; if (this.med) { this.med.dist = clamp(this.med.dist + d * 0.5, 1.9, 9); this.med.glide = false; } else C.dist = clamp(C.dist + d, 3.5, 16); }
   joyShow(x, y) { const j = this.joyEl; j.style.display = 'block'; j.style.left = x + 'px'; j.style.top = y + 'px'; this.joyKnob(0, 0); }
   joyKnob(x, y) { this.joyEl.firstChild.style.transform = `translate(${x * 40}px,${y * 40}px)`; }
   joyHide() { this.joyEl.style.display = 'none'; }
@@ -413,7 +429,7 @@ export class Game {
     return u;
   }
   removeUnit(u) {
-    this.scene.remove(u.root); u.model.M.dispose();
+    this.scene.remove(u.root); u.model.skel?.dispose(); u.model.M.dispose();
     for (const pt of u.pets || []) { this.scene.remove(pt.root); pt.model.M.dispose(); }
     this.pets = this.pets.filter(p => p.owner !== u);
     this.units = this.units.filter(x => x !== u);
@@ -1011,6 +1027,7 @@ export class Game {
       this.trail.update(active, p.model.base.getWorldPosition(_v2).clone(), p.model.tip.getWorldPosition(new V3()));
       this.world.follow(p.root.position);
     }
+    if (this.mir && p) { p.model.pose({ mode: 'idle', t: this.t, spd: 0 }, dt); p.root.rotation.y = p.yaw + this.mir.yaw; }
     if ((this.npcT = (this.npcT || 0) - dt) <= 0) { this.npcT = 0.2; this.scanNpc(); }
     this.world.update(this.t, dt, p ? p.root.position : _v.set(0, 0, 0), this.camera.position);
     const vd = this.void;
@@ -1732,6 +1749,12 @@ export class Game {
   updateCamera(dt) {
     const p = this.player; if (!p) return;
     const C = this.cam;
+    if (this.mir) {
+      const M = this.mir, wide = this.W > this.H, k = M.k += (M.near - M.k) * Math.min(1, dt * 5), y = p.root.position.y;
+      if (this.camera.fov !== 30) { this.camera.fov = 30; this.camera.updateProjectionMatrix(); }
+      const d = lerp(wide ? 4.4 : 7.6, wide ? 1.7 : 3, k), ty = lerp(0.98, 1.6, k), hh = d * Math.tan(15 * Math.PI / 180), sx = wide ? hh * this.W / this.H * 0.42 : 0, sy = wide ? 0 : hh * 0.46, s = Math.sin(p.yaw), c = Math.cos(p.yaw);
+      this.camera.position.set(p.pos.x + s * d + c * sx, y + ty + 0.12 - sy, p.pos.z + c * d - s * sx); _v2.set(p.pos.x + c * sx, y + ty - sy, p.pos.z - s * sx); this.camera.lookAt(_v2); return;
+    }
     // camera tự quay về sau lưng khi đang di chuyển (nếu người chơi không xoay)
     if (this.t - C.touched > 2.5 && p.spd > 1 && p.atkT < 0) C.yaw += angDiff(C.yaw, p.yaw) * Math.min(1, dt * 0.9);
     const m = this.med, target = _v2.set(p.root.position.x, p.root.position.y + (m ? m.ty : 1.55), p.root.position.z);

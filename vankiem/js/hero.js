@@ -28,15 +28,35 @@ function cloth({ y0 = 0, y1, r0, r1, pl = 14, amp = 0.03, open = 0, c0, c1, trim
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 const lathe = (p, n = D < 1 ? 16 : 28) => new THREE.LatheGeometry(p.map(q => new THREE.Vector2(q[0], q[1])), n);
+// khối đầu: xương hàm thon, hốc mắt lõm nhẹ, gò má, sống mũi, môi và cằm nhô
+let FX = 0; // 1: nét nữ
+const gs = (x, s) => Math.exp(-x * x / (s * s));
 function headGeo(ph0 = 0, phL = Math.PI * 2, t0 = 0, tL = Math.PI, k = 1) {
-  const g = new THREE.SphereGeometry(1, D < 1 ? 22 : 34, D < 1 ? 16 : 26, ph0, phL, t0, tL), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const d = Math.max(0, -y), n = 1 - 0.42 * Math.pow(d, 1.7); x *= n; z = z * (1 - 0.22 * d * d) + d * d * 0.12; p.setXYZ(i, x * 0.148 * k, y * 0.182 * k, z * 0.158 * k); }
-  g.computeVertexNormals(); return g;
+  const g = new THREE.SphereGeometry(1, D < 1 ? 26 : phL > 6 ? 60 : 44, D < 1 ? 20 : phL > 6 ? 46 : 40, ph0, phL, t0, tL), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const d = Math.max(0, -y), jaw = 1 - (FX ? 0.45 : 0.36) * Math.pow(d, 1.7), ax = Math.abs(x), f = z > 0 ? Math.min(1, z * 1.6) : 0;
+    x *= jaw; z = z * (1 - 0.22 * d * d) + d * d * 0.12;
+    let o = 0; if (f) {
+      o -= 0.045 * gs(ax - 0.36, 0.17) * gs(y - 0.06, 0.13);             // hốc mắt
+      o += 0.03 * gs(ax - 0.42, 0.2) * gs(y + 0.26, 0.16);               // gò má
+      o += 0.02 * gs(x, 0.5) * gs(y - 0.27, 0.12) * (FX ? 0.4 : 1);      // xương mày
+      const b = Math.max(0, Math.min(1, (0.14 - y) / 0.44));             // sống mũi dốc dần tới chóp
+      if (y < 0.16 && y > -0.42) o += (0.03 + 0.115 * b * b) * gs(x, 0.055 + 0.055 * b) * (y < -0.3 ? Math.max(0, 1 - (-0.3 - y) / 0.09) : 1);
+      o += 0.03 * gs(x, 0.2) * (gs(y + 0.53, 0.05) + gs(y + 0.62, 0.055)); // môi
+      o += 0.04 * gs(x, 0.22) * gs(y + 0.86, 0.13);                       // cằm
+    }
+    z += o * f; p.setXYZ(i, x * 0.148 * k, y * 0.182 * k, z * 0.158 * k);
+  }
+  g.computeVertexNormals();
+  // pháp tuyến pha với hình cầu: bóng trên mặt chuyển mịn, không loang lổ theo từng nét nhỏ
+  const n = g.attributes.normal, v = new THREE.Vector3(), w = new THREE.Vector3();
+  for (let i = 0; i < n.count; i++) { v.fromBufferAttribute(n, i); w.set(p.getX(i) / 0.0219, p.getY(i) / 0.0331, p.getZ(i) / 0.025).normalize(); w.z += 0.25; w.normalize(); v.lerp(w, 0.78).normalize(); n.setXYZ(i, v.x, v.y, v.z); }
+  return g;
 }
 function faceTex(V, shut) {
   const c = document.createElement('canvas'), z = D < 1 ? 512 : 1024; c.width = c.height = z; const x = c.getContext('2d'); x.scale(z / 1024, z / 1024);
   for (const s of [-1, 1]) {
-    x.save(); x.translate(512 + s * 178, 470); x.scale(s, 1); // mắt: đuôi mắt hướng ra ngoài
+    x.save(); x.translate(512 + s * 178, 470); x.scale(s * (FX ? 1.04 : 0.98), FX ? 1.04 : 0.86); // mắt: đuôi mắt hướng ra ngoài
     if (shut) { // nhắm mắt nhập định: mi cong xuống, hàng mi dài
       x.strokeStyle = '#17121a'; x.lineCap = 'round'; x.lineWidth = 15; x.beginPath(); x.moveTo(-86, 14); x.quadraticCurveTo(10, 62, 108, 8); x.stroke();
       x.lineWidth = 7; for (const [a, b, d, e] of [[60, 34, 78, 56], [84, 24, 106, 42], [104, 10, 130, 22]]) { x.beginPath(); x.moveTo(a, b); x.lineTo(d, e); x.stroke(); }
@@ -48,11 +68,15 @@ function faceTex(V, shut) {
     x.strokeStyle = '#17121a'; x.lineCap = 'round'; x.lineWidth = 17; x.beginPath(); x.moveTo(-90, 12); x.quadraticCurveTo(-30, -70, 60, -50); x.quadraticCurveTo(100, -34, 124, -18); x.stroke();
     x.lineWidth = 5; x.beginPath(); x.moveTo(-10, 56); x.quadraticCurveTo(60, 54, 100, 2); x.stroke(); x.lineWidth = 4; x.strokeStyle = 'rgba(90,50,50,.55)'; x.beginPath(); x.moveTo(-50, -62); x.quadraticCurveTo(20, -92, 92, -56); x.stroke();
     }
-    x.fillStyle = V.brow; x.beginPath(); x.moveTo(-86, -104 + V.stern * 26); x.quadraticCurveTo(10, -156, 128, -118 - V.stern * 14); x.quadraticCurveTo(20, -130, -84, -84 + V.stern * 26); x.fill();
-    const b = x.createRadialGradient(20, 110, 5, 20, 110, 90); b.addColorStop(0, 'rgba(235,110,100,.26)'); b.addColorStop(1, 'rgba(235,110,100,0)'); x.fillStyle = b; x.fillRect(-100, 20, 240, 190); x.restore();
+    x.fillStyle = V.brow; x.beginPath(); x.moveTo(-88, -108 + V.stern * 26); x.quadraticCurveTo(10, -160, 130, -120 - V.stern * 14); x.quadraticCurveTo(20, FX ? -136 : -122, -86, (FX ? -92 : -76) + V.stern * 26); x.fill();
+    const b = x.createRadialGradient(20, 110, 5, 20, 110, 90); b.addColorStop(0, `rgba(235,110,100,${FX ? 0.34 : 0.2})`); b.addColorStop(1, 'rgba(235,110,100,0)'); x.fillStyle = b; x.fillRect(-100, 20, 240, 190); x.restore();
   }
-  x.strokeStyle = 'rgba(150,80,66,.6)'; x.lineWidth = 6; x.lineCap = 'round'; x.beginPath(); x.moveTo(506, 628); x.lineTo(524, 634); x.stroke();
-  x.strokeStyle = '#8a3f3c'; x.lineWidth = 8; x.beginPath(); x.moveTo(452, 742); x.quadraticCurveTo(512, 742 + V.smile, 574, 738); x.stroke(); x.fillStyle = 'rgba(200,100,90,.35)'; x.beginPath(); x.ellipse(512, 768, 34, 8, 0, 0, 7); x.fill();
+  // bóng dưới chóp mũi, hai môi
+  x.fillStyle = 'rgba(150,80,66,.28)'; x.beginPath(); x.ellipse(512, 640, 40, 12, 0, 0, 7); x.fill();
+  const lip = FX ? '#c9525a' : '#b0685c', m = V.smile;
+  x.fillStyle = lip; x.globalAlpha = FX ? 0.95 : 0.7; x.beginPath(); x.moveTo(444, 738 - m * 0.35); x.quadraticCurveTo(486, 716, 512, 726); x.quadraticCurveTo(538, 716, 580, 738 - m * 0.35); x.quadraticCurveTo(512, 748 + m * 0.6, 444, 738 - m * 0.35); x.fill();
+  x.globalAlpha = FX ? 0.8 : 0.5; x.beginPath(); x.moveTo(456, 742 - m * 0.2); x.quadraticCurveTo(512, 750 + m * 0.6, 568, 742 - m * 0.2); x.quadraticCurveTo(512, 788 + m * 0.4, 456, 742 - m * 0.2); x.fill(); x.globalAlpha = 1;
+  x.strokeStyle = '#6e2f30'; x.lineWidth = 6; x.lineCap = 'round'; x.beginPath(); x.moveTo(440, 736 - m * 0.4); x.quadraticCurveTo(512, 746 + m * 0.65, 584, 736 - m * 0.4); x.stroke();
   if (V.mark) { x.fillStyle = V.mark; x.beginPath(); x.moveTo(512, 210); x.quadraticCurveTo(536, 262, 512, 322); x.quadraticCurveTo(488, 262, 512, 210); x.fill(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
@@ -61,56 +85,98 @@ const TIEN = { eye0: '#1d4a5a', eye1: '#6fe0d0', brow: '#2a2228', stern: 0, smil
 const mix = (a, b, k) => new THREE.Color(a).lerp(new THREE.Color(b), k).getHex();
 const hx = n => '#' + n.toString(16).padStart(6, '0');
 // vẻ ngoài từ bảng màu áo: robe, robe2, hair + tùy chọn wide (tay áo rộng), long (tóc xõa), stern, eye
+export const HAIRS = ['Nửa búi buông dài', 'Đuôi ngựa cao', 'Tóc ngắn', 'Búi đạo sĩ', 'Song hoàn kế'];
 function styleOf(L) {
-  if (L.robe === undefined) return TIEN;
-  const r = L.robe, q = L.robe2 ?? 0x2f8a7e, hr = L.hair ?? 0x1b1820, light = new THREE.Color(r).getHSL({}).l > 0.45, eye = L.eye ?? 0x8a5a3a;
-  return { eye0: hx(mix(eye, 0x120a10, 0.7)), eye1: hx(eye), brow: hx(mix(hr, 0x1a1216, 0.35)), stern: L.stern ?? 0, smile: L.stern ? -2 : 14, mark: L.mark ? hx(L.mark) : null, hair: hr, hi: mix(hr, 0x9aa0c0, 0.22),
-    robe: r, robe2: mix(r, q, 0.62), inner: light ? mix(r, 0xffffff, 0.45) : mix(r, 0x0c0e16, 0.45), hem: mix(r, q, 0.35), trim: q, belt: mix(q, 0x101418, 0.35), metal: 0xe0b860, skin: L.skin ?? 0xfbdac0, wide: L.wide ?? 1, long: L.long ?? 1, armor: L.armor, cape: L.cape };
+  let V;
+  if (L.robe === undefined) V = { ...TIEN };
+  else {
+    const r = L.robe, q = L.robe2 ?? 0x2f8a7e, light = new THREE.Color(r).getHSL({}).l > 0.45;
+    V = { ...TIEN, eye0: hx(mix(0x8a5a3a, 0x120a10, 0.7)), eye1: hx(0x8a5a3a), mark: null, hair: 0x1b1820, robe: r, robe2: mix(r, q, 0.62), inner: light ? mix(r, 0xffffff, 0.45) : mix(r, 0x0c0e16, 0.45), hem: mix(r, q, 0.35), trim: q, belt: mix(q, 0x101418, 0.35), metal: 0xe0b860, skin: 0xfbdac0 };
+  }
+  if (L.eye !== undefined) { V.eye0 = hx(mix(L.eye, 0x120a10, 0.7)); V.eye1 = hx(L.eye); }
+  if (L.hair !== undefined) V.hair = L.hair;
+  if (L.skin !== undefined) V.skin = L.skin;
+  if (L.mark !== undefined) V.mark = L.mark ? hx(L.mark) : null;
+  if (L.stern) { V.stern = L.stern === 1 ? 1 : 0; V.smile = L.stern === 1 ? -4 : 34; } // 1 lạnh lùng · 2 tươi cười
+  if (L.hair !== undefined || L.robe !== undefined) { V.hi = mix(V.hair, 0x9aa0c0, 0.22); V.brow = hx(mix(V.hair, 0x1a1216, 0.35)); }
+  V.wide = L.wide ?? 1; V.sex = L.sex ? 1 : 0; V.hs = L.hs ?? (L.long ?? 1 ? 0 : 1); V.long = V.hs !== 1; V.armor = L.armor; V.cape = L.cape;
+  return V;
 }
 function build(h, V, M, part) {
-  const A = !!V.wide, DS = { side: THREE.DoubleSide };
+  FX = V.sex;
+  const A = !!V.wide, F = V.sex, DS = { side: THREE.DoubleSide };
   const vc = M.get(0xffffff, { vertexColors: true, ...DS }), skin = M.get(V.skin, { emissive: 0x33231c }), hair = M.get(V.hair, DS), hi = M.get(V.hi, DS), robe = M.get(V.robe, DS), robe2 = M.get(V.robe2, DS), inner = M.get(V.inner, DS), trim = M.get(V.trim, DS), belt = M.get(V.belt, DS), metal = M.get(V.metal, { emissive: 0x4a3000 }), dark = M.get(0x1c1a22);
   const S = new THREE.SphereGeometry(1, D < 1 ? 12 : 18, D < 1 ? 8 : 12), O = [0, 0, 0], I = [1, 1, 1];
+  // bàn tay: tay phải nắm chuôi kiếm (trục z), tay trái buông, các ngón hơi cong
+  const hand = (g, s, grip, z) => {
+    const f = (p, w) => part(g, strand(p.map(q => q.map(v => v * z)), w.map(v => v * z), 1, [0, 0, 1], 9), skin, O, I), Z = [0.031, 0.011, -0.009, -0.028], Ln = [0.92, 1.06, 1, 0.8];
+    if (grip) {
+      part(g, S, skin, [0.02 * s * z, -0.004, 0.002], [0.017 * z, 0.034 * z, 0.04 * z]);
+      Z.forEach(q => f([[0.024 * s, -0.022, q], [0.012 * s, -0.045, q], [-0.014 * s, -0.041, q], [-0.026 * s, -0.014, q], [-0.012 * s, 0.006, q]], [0.0105, 0.0112, 0.0108, 0.01, 0.007]));
+      f([[0.016 * s, 0.028, 0.02], [-0.008 * s, 0.026, 0.038], [-0.026 * s, 0.004, 0.036]], [0.013, 0.012, 0.007]);
+    } else {
+      part(g, S, skin, [0, -0.012, 0], [0.018 * z, 0.043 * z, 0.038 * z]);
+      Z.forEach((q, i) => { const l = Ln[i]; f([[0, -0.04, q * 0.9], [-0.004 * s, -0.04 - 0.03 * l, q], [-0.014 * s, -0.04 - 0.054 * l, q * 0.96], [-0.028 * s, -0.04 - 0.072 * l, q * 0.92]], [0.0108, 0.0106, 0.0096, 0.006]); });
+      f([[-0.004 * s, 0.004, 0.028], [-0.012 * s, -0.026, 0.047], [-0.02 * s, -0.056, 0.05]], [0.013, 0.0118, 0.007]);
+    }
+  };
   // chân & ủng
-  h.legs.forEach(g => { part(g, lathe([[0.075, 0.02], [0.085, -0.2], [0.066, -0.5], [0.07, -0.55]]), inner, O, I); part(g, lathe([[0.078, -0.45], [0.072, -0.5], [0.06, -0.72], [0.056, -0.86]]), A ? robe : dark, O, I); part(g, S, A ? robe : dark, [0, -0.86, 0.045], [0.06, 0.05, 0.13]); part(g, S, trim, [0, -0.892, 0.045], [0.062, 0.02, 0.134]); });
+  const boot = A ? robe : dark;
+  h.legs.forEach(g => {
+    part(g, lathe([[0.078, 0.03], [0.086, -0.12], [0.074, -0.3], [0.06, -0.44]]), inner, O, I); part(g.kn, S, inner, [0, 0, 0.004], [0.062, 0.062, 0.064]);
+    part(g.kn, lathe(A ? [[0.06, 0], [0.068, -0.12], [0.05, -0.34], [0.05, -0.4]] : [[0.074, -0.02], [0.08, -0.05], [0.076, -0.14], [0.056, -0.34], [0.056, -0.4]]), boot, O, I);
+    // bàn chân: gót, mu, mũi hơi vểnh, đế
+    part(g.ft, S, boot, [0, -0.005, -0.012], [0.05, 0.05, 0.058]); part(g.ft, S, boot, [0, -0.018, 0.075], [0.052, 0.04, 0.09]); part(g.ft, S, boot, [0, -0.012, 0.145], [0.036, 0.03, 0.04]); part(g.ft, S, trim, [0, -0.046, 0.05], [0.054, 0.013, 0.125]);
+  });
   // vạt áo: lớp trong + áo khoác mở trước
   part(h.skirt, cloth({ y1: A ? -0.8 : -0.62, r0: 0.15, r1: A ? 0.33 : 0.27, pl: 18, amp: 0.016, c0: V.inner, c1: A ? V.hem : V.robe2, trim: V.trim }), vc, O, I);
   part(h.skirt, cloth({ y0: 0.03, y1: A ? -0.79 : -0.72, r0: 0.168, r1: A ? 0.42 : 0.37, pl: 11, amp: 0.028, open: A ? 0.5 : 0.62, c0: V.robe, c1: V.robe2, trim: V.trim, back: A ? 0.12 : 0.08, drop: 0.04 }), vc, O, I);
   // thân trên: eo thon, vai xuôi
-  const c = h.chest; part(c, lathe([[0.158, -0.02], [0.15, 0.08], [0.168, 0.2], [0.196, 0.34], [0.2, 0.43], [0.18, 0.51], [0.12, 0.565], [0.06, 0.585]]), robe, O, [1, 1, 0.76]);
-  part(c, lathe([[0.05, 0], [0.047, 0.16]]), skin, [0, 0.52, 0], I);
+  const BODY = F ? [[-0.02, 0.156], [0.08, 0.134], [0.2, 0.15], [0.34, 0.176], [0.43, 0.176], [0.49, 0.155], [0.53, 0.124], [0.565, 0.088], [0.585, 0.052]] : [[-0.02, 0.16], [0.08, 0.154], [0.2, 0.174], [0.34, 0.206], [0.43, 0.212], [0.49, 0.19], [0.53, 0.15], [0.565, 0.105], [0.585, 0.062]];
+  const bz = (x, y) => (F ? 0.016 * gs(Math.abs(x) - 0.066, 0.06) * gs(y - 0.33, 0.075) : 0.01 * gs(Math.abs(x) - 0.08, 0.07) * gs(y - 0.4, 0.07)), W = F ? 0.89 : 1; // ngực
+  const c = h.chest, tg = lathe(BODY.map(([y, r]) => [r, y])), tp = tg.attributes.position; for (let i = 0; i < tp.count; i++) { const x = tp.getX(i), z = tp.getZ(i); if (z > 0.02) tp.setZ(i, z + bz(x, tp.getY(i)) / 0.76); } tg.computeVertexNormals(); part(c, tg, robe, O, [1, 1, 0.76]);
+  part(c, lathe(F ? [[0.05, 0], [0.041, 0.06], [0.042, 0.16]] : [[0.062, 0], [0.053, 0.06], [0.053, 0.16]]), skin, [0, 0.52, 0], I);
   // cổ áo chéo ba lớp
-  const PR = [[-0.02, 0.158], [0.08, 0.15], [0.2, 0.168], [0.34, 0.196], [0.43, 0.2], [0.51, 0.18], [0.565, 0.12], [0.585, 0.075], [0.63, 0.066]];
-  const surf = (x, y, o) => { let r = 0.06; for (let k = 0; k < PR.length - 1; k++) if (y >= PR[k][0] && y <= PR[k + 1][0]) r = PR[k][1] + (PR[k + 1][1] - PR[k][1]) * (y - PR[k][0]) / (PR[k + 1][0] - PR[k][0]); return [x, y, 0.76 * Math.sqrt(Math.max(0, r * r - x * x)) + o]; };
+  const PR = [...BODY.slice(0, -1), [0.585, 0.075], [0.63, 0.066]];
+  const surf = (x, y, o) => { let r = 0.06; for (let k = 0; k < PR.length - 1; k++) if (y >= PR[k][0] && y <= PR[k + 1][0]) r = PR[k][1] + (PR[k + 1][1] - PR[k][1]) * (y - PR[k][0]) / (PR[k + 1][0] - PR[k][0]); return [x, y, 0.76 * Math.sqrt(Math.max(0, r * r - x * x)) + bz(x, y) + o]; };
   const wrap = (s, w, m, o, end, dx = 0) => { const P = [[0.05 * s, 0.625, -0.045]]; for (let k = 0; k <= 9; k++) { const q = k / 9, y = 0.6 + (end - 0.6) * q, x = s * (0.064 + dx - (0.6 - y) * 0.36); P.push(surf(x, y, o)); } part(c, strand(P, [w * 0.7, w, w, w], 0.2, [0, 0.25, 1], 34), m, O, I); };
   wrap(-1, 0.022, inner, 0.001, 0.42); wrap(1, 0.022, inner, 0.003, 0.4); wrap(-1, 0.022, trim, 0.012, 0.36, 0.03); wrap(1, 0.024, trim, 0.018, 0.1, 0.024); wrap(1, 0.006, metal, 0.022, 0.1, 0.055);
   // đai lưng, ngọc bội, dải buông
-  part(c, lathe([[0.158, 0.0], [0.166, 0.01], [0.164, 0.1], [0.156, 0.11]]), belt, O, [1, 1, 0.8]); part(c, lathe([[0.168, 0.045], [0.171, 0.055], [0.168, 0.065]]), metal, O, [1, 1, 0.8]); part(c, S, A ? M.get(0x7fe8c8, { emissive: 0x1a5a4a }) : metal, [0, 0.055, 0.135], [0.034, 0.034, 0.014]);
+  part(c, lathe([[0.158, 0.0], [0.166, 0.01], [0.164, 0.1], [0.156, 0.11]]), belt, O, [W + 0.02, 1, 0.8]); part(c, lathe([[0.168, 0.045], [0.171, 0.055], [0.168, 0.065]]), metal, O, [W + 0.02, 1, 0.8]); part(c, S, A ? M.get(0x7fe8c8, { emissive: 0x1a5a4a }) : metal, [0, 0.055, 0.135], [0.034, 0.034, 0.014]);
   const sk = h.skirt; for (const [x, l, m] of [[0.03, 0.55, belt], [-0.025, 0.46, trim]]) part(sk, strand([[x, 0.02, 0.136], [x * 1.6, -0.14, 0.2], [x * 2.2, -0.3, 0.245], [x * 2.4, -l, 0.29]], [0.014, 0.026, 0.03, 0.036], 0.14, [0, 0.3, 1]), m, O, I);
   part(sk, S, M.get(0x8ff0d0, { emissive: 0x1a5a4a }), [-0.13, -0.17, 0.165], [0.03, 0.036, 0.012]); part(sk, strand([[-0.13, -0.2, 0.17], [-0.135, -0.28, 0.2], [-0.13, -0.38, 0.22]], [0.006, 0.013, 0.004], 0.8), M.get(0xe0524a), O, I);
   // tay áo rộng
   h.arms.forEach((a, i) => {
-    const s = i ? 1 : -1; a.sh.position.set(0.2 * s, 0.485, 0);
-    part(a.sh, lathe([[0.01, 0.075], [0.05, 0.066], [0.078, 0.02], [0.078, -0.12], [0.088, -0.31]]), robe, O, I);
-    if (A) { const g = lathe([[0.088, 0.02], [0.105, -0.08], [0.14, -0.2], [0.17, -0.27]]), p = g.attributes.position; for (let k = 0; k < p.count; k++) { const d = Math.max(0, -p.getY(k)) / 0.27, z = p.getZ(k); if (z < 0) { p.setZ(k, z * (1 + d * 0.75)); p.setY(k, p.getY(k) - d * d * 0.09 * Math.min(1, -z * 9)); } p.setX(k, p.getX(k) * (1 - d * 0.35)); } g.computeVertexNormals(); part(a.el, g, robe, O, I);
+    const s = i ? 1 : -1; a.sh.position.set((F ? 0.172 : 0.207) * s, 0.462, 0);
+    part(a.sh, lathe([[0.008, 0.08], [0.036, 0.072], [0.062, 0.05], [0.077, 0.01], [0.078, -0.12], [0.088, -0.31]]), robe, O, I);
+    if (A) { const g = lathe([[0.088, 0.02], [0.105, -0.08], [0.14, -0.2], [0.17, -0.27]]), p = g.attributes.position; for (let k = 0; k < p.count; k++) { const d = Math.max(0, -p.getY(k)) / 0.27, z = p.getZ(k); if (z < 0) { p.setZ(k, z * (1 + d * 0.75)); p.setY(k, p.getY(k) - d * d * 0.09 * Math.min(1, -z * 9)); } p.setX(k, p.getX(k) * (1 - d * 0.35)); } g.computeVertexNormals();
       const e = g.clone(); part(a.el, e, trim, [0, -0.008, 0], [1.012, 1.02, 1.012]); part(a.el, g, robe, [0, 0.012, 0], [1.03, 0.97, 1.03]); }
     else { part(a.el, lathe([[0.086, 0.03], [0.074, -0.06], [0.056, -0.09]]), robe, O, I); part(a.el, lathe([[0.058, -0.06], [0.066, -0.08], [0.052, -0.25], [0.058, -0.265]]), dark, O, I); for (const y of [-0.08, -0.165, -0.25]) part(a.el, new THREE.TorusGeometry(0.058, 0.008, 6, 20), metal, [0, y, 0], I, [Math.PI / 2, 0, 0]);
       if (V.armor) for (let k = 0; k < 3; k++) { const pl = new THREE.SphereGeometry(1, 22, 8, 0, Math.PI * 2, 0, 1.15); part(a.sh, pl, dark, [0.018 * s + 0.012 * k * s, 0.035 - k * 0.055, 0], [0.108 + k * 0.006, 0.09, 0.118], [0, 0, -0.45 * s]); part(a.sh, new THREE.TorusGeometry(1, 0.05, 6, 28), metal, [0.018 * s + 0.012 * k * s + 0.016 * s, 0.07 - k * 0.055, 0], [0.1 + k * 0.006, 0.108, 0.12], [Math.PI / 2, 0.45 * s, 0]); } }
-    part(a.hand, S, skin, [0, 0.01, 0], [0.03, 0.045, 0.038]); part(a.hand, strand([[-0.012 * s, 0.0, 0.03], [-0.02 * s, -0.03, 0.035], [-0.018 * s, -0.055, 0.02]], [0.012, 0.012, 0.007], 1), skin, O, I); part(a.hand, S, skin, [0, -0.035, 0.012], [0.026, 0.034, 0.03]); part(a.el, lathe([[0.04, -0.1], [0.03, -0.29]]), skin, O, I);
+    hand(a.hand, s, i === 1, F ? 0.94 : 1.1); part(a.el, lathe([[0.04, -0.1], [0.03, -0.29]]), skin, O, I);
   });
   if (V.cape) part(c, cloth({ y0: 0.5, y1: -0.62, r0: 0.17, r1: 0.4, pl: 9, amp: 0.03, open: 1.75, c0: 0xa82432, c1: 0x5a0f1a, trim: V.trim, back: 0.22, flat: 0.8 }), vc, [0, 0, -0.03], I); // áo choàng
   // đầu
-  const e = h.head; e.position.y = 0.755; e.scale.setScalar(1.12); part(e, headGeo(), skin, O, I);
-  part(e, headGeo(Math.PI / 2 - 1.05, 2.1, Math.PI * 0.24, Math.PI * 0.56, 1.012), h.faceM, O, I);
-  part(e, S, skin, [0, -0.036, 0.158], [0.011, 0.014, 0.012]); for (const s of [-1, 1]) { part(e, S, skin, [0.143 * s, -0.015, -0.005], [0.016, 0.038, 0.026]); part(e, S, metal, [0.148 * s, -0.062, 0], 0.008); }
+  const e = h.head; e.position.y = F ? 0.742 : 0.748; e.scale.setScalar(F ? 1.05 : 1.04); part(e, headGeo(), skin, O, I);
+  part(e, headGeo(Math.PI / 2 - 1.05, 2.1, Math.PI * 0.24, Math.PI * 0.56, 1.006), h.faceM, O, I);
+  for (const s of [-1, 1]) { part(e, S, skin, [0.143 * s, -0.015, -0.005], [0.016, 0.038, 0.026]); part(e, S, metal, [0.148 * s, -0.062, 0], 0.008); }
   // tóc: lớp ôm đầu, mái, tóc mai, sau gáy
   const cap = new THREE.SphereGeometry(1, 32, 18, 0, Math.PI * 2, 0, Math.PI * 0.55); part(e, cap, hair, [0, 0.022, -0.016], [0.158, 0.18, 0.168], [-0.62, 0, 0]); part(e, S, hair, [0, 0.0, -0.05], [0.15, 0.17, 0.125]);
   const L = (p, w, m = hair, th = 0.4, f = [0, 0.2, 1]) => part(e, strand(p, w, th, f), m, O, I);
   const bang = V.long ? [[-1, 0.02, 0.118, 0.0], [-1, 0.05, 0.15, -0.09], [1, 0.02, 0.11, 0.01], [1, 0.05, 0.148, -0.08], [1, 0.0, 0.045, 0.075]] : [[-1, 0.0, 0.05, 0.05], [-1, 0.04, 0.11, 0.0], [-1, 0.07, 0.148, -0.07], [1, 0.02, 0.095, 0.035], [1, 0.06, 0.148, -0.05]];
   for (const [s, x0, x1, y1] of bang) L([[s * x0 * 0.6, 0.198, 0.02], [s * (x0 * 0.9 + x1 * 0.25), 0.175, 0.115], [s * x1 * 0.8, 0.1, 0.158 - x1 * 0.25], [s * x1 * 1.04, y1, 0.158 - x1 * 0.5]], [0.024, 0.038, 0.026, 0.002]);
-  for (const s of [-1, 1]) { L([[s * 0.13, 0.1, 0.06], [s * 0.156, -0.04, 0.062], [s * 0.15, -0.2, 0.075], [s * 0.128, V.long ? -0.4 : -0.26, 0.085]], [0.024, 0.026, 0.02, 0.002]); L([[s * 0.06, 0.196, 0.045], [s * 0.112, 0.155, 0.083], [s * 0.144, 0.07, 0.06]], [0.004, 0.009, 0.002], hi, 0.5); }
+  for (const s of [-1, 1]) { L([[s * 0.13, 0.1, 0.06], [s * 0.156, -0.04, 0.062], [s * 0.15, [-0.2, -0.2, -0.1, -0.14, -0.2][V.hs], 0.075], [s * 0.128, [-0.4, -0.26, -0.13, -0.24, -0.34][V.hs], 0.085]], [0.024, 0.026, 0.02, 0.002]); L([[s * 0.06, 0.196, 0.045], [s * 0.112, 0.155, 0.083], [s * 0.144, 0.07, 0.06]], [0.004, 0.009, 0.002], hi, 0.5); }
   const t0 = h.tail[0], T = (p, w, m = hair) => part(t0, strand(p, w, 0.5, [0, 0, 1], 22), m, O, I);
-  if (V.long) { // búi nửa đầu + tóc xõa dài
+  if (V.hs === 2) { // tóc ngắn tỉa lớp
+    for (let k = 0; k < 13; k++) { const a = Math.PI * (0.16 + 0.68 * k / 12) + Math.PI, x = Math.cos(a), z = Math.sin(a), q = k % 3; L([[x * 0.1, 0.17 - q * 0.02, z * 0.1], [x * 0.17, 0.07, z * 0.17 - 0.01], [x * 0.166, -0.05 - q * 0.02, z * 0.16], [x * 0.14 + (q - 1) * 0.01, -0.125 - q * 0.02, z * 0.15 - 0.01]], [0.03, 0.044, 0.036, 0.003], q === 1 ? hi : hair, 0.4, [x, 0.1, z]); }
+    for (const [r, l] of [[-0.5, 0.075], [-0.1, 0.1], [0.35, 0.085]]) L([[0, 0.17, -0.05], [Math.sin(r) * l * 0.7, 0.17 + l * 0.6, -0.06], [Math.sin(r) * l * 1.5, 0.165 + l * 0.75, -0.1]], [0.03, 0.018, 0.002]);
+  } else if (V.hs === 3) { // búi cao gọn trên đỉnh, cài trâm ngang
+    part(e, S, hair, [0, 0.235, -0.03], [0.068, 0.066, 0.068]); part(e, strand([[0.02, 0.19, -0.03], [0.07, 0.22, -0.02], [0.03, 0.28, -0.02], [-0.05, 0.26, -0.02], [-0.06, 0.2, -0.04]], [0.02, 0.03, 0.028, 0.026, 0.004], 0.6), hi, O, I);
+    part(e, lathe([[0.056, -0.018], [0.062, 0], [0.056, 0.018]]), belt, [0, 0.196, -0.03], I); part(e, strand([[-0.14, 0.236, -0.03], [0, 0.236, -0.03], [0.14, 0.236, -0.03]], [0.004, 0.007, 0.012], 1), metal, O, I);
+  } else if (V.hs === 4) { // hai búi vòng, tóc xõa ngang lưng
+    for (const s of [-1, 1]) { part(e, new THREE.TorusGeometry(0.052, 0.023, 8, 20), hair, [0.105 * s, 0.205, -0.03], I, [0.1, 0.5 * s, 0]); part(e, S, metal, [0.085 * s, 0.165, 0.045], 0.016); part(e, S, trim, [0.105 * s, 0.158, 0.03], [0.02, 0.013, 0.013]); T([[0.1 * s, 0.24, 0.02], [0.17 * s, 0.05, 0.0], [0.17 * s, -0.2, -0.02], [0.19 * s, -0.4, -0.03]], [0.008, 0.012, 0.013, 0.01], robe2); }
+    t0.position.set(0, -0.12, 0.03); for (let k = -3; k <= 3; k++) T([[k * 0.03, 0.06, 0.02 - Math.abs(k) * 0.01], [k * 0.038, -0.16, -0.05], [k * 0.046, -0.36, -0.05], [k * 0.05, -0.58 + Math.abs(k) * 0.03, -0.09]], [0.04, 0.05, 0.043, 0.006], k % 3 === 1 ? hi : hair);
+  } else if (V.long) { // búi nửa đầu + tóc xõa dài
     part(e, S, hair, [0, 0.222, -0.04], [0.058, 0.052, 0.058]); part(e, lathe([[0.05, -0.02], [0.056, 0.0], [0.05, 0.02]]), metal, [0, 0.205, -0.04], I); for (let k = -2; k <= 2; k++) part(e, new THREE.ConeGeometry(0.012, 0.07 - Math.abs(k) * 0.014, 5), metal, [k * 0.02, 0.236 - Math.abs(k) * 0.004, 0.012 - Math.abs(k) * 0.006], I, [0.1, 0, -k * 0.22]); part(e, strand([[-0.12, 0.226, -0.04], [0, 0.222, -0.04], [0.12, 0.226, -0.04]], [0.003, 0.006, 0.009], 1), metal, O, I);
     t0.position.set(0, -0.12, 0.03); for (let k = -3; k <= 3; k++) T([[k * 0.03, 0.06, 0.02 - Math.abs(k) * 0.01], [k * 0.038, -0.18, -0.055], [k * 0.05, -0.45, -0.05], [k * 0.045 + (k % 2) * 0.02, -0.82 + Math.abs(k) * 0.05, -0.13]], [0.04, 0.05, 0.043, 0.004], k % 3 === 1 ? hi : hair);
     for (const s of [-1, 1]) T([[s * 0.02, 0.2, 0.05], [s * 0.07, 0.0, -0.07], [s * 0.09, -0.32, -0.13], [s * 0.13, -0.62, -0.13]], [0.01, 0.014, 0.017, 0.012], robe2);
@@ -155,7 +221,13 @@ function join(list) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2));
   g.setIndex(new THREE.BufferAttribute(nv > 65535 ? I : new Uint16Array(I), 1)); g.computeBoundingSphere(); return g;
 }
-const bones = h => [h.skirt, h.chest, h.head, h.sword, ...h.legs, h.tail[0], ...h.arms.flatMap(a => [a.sh, a.el, a.hand])];
+// vạt áo mềm: nửa trái theo chân trái, nửa phải theo chân phải, càng xuống gấu càng theo sát
+function skin2(g) {
+  const p = g.attributes.position, n = p.count, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  for (let i = 0; i < n; i++) { const d = sm(0.02, -0.34, p.getY(i)) * 0.96, r = sm(-0.13, 0.13, p.getX(i)); si.set([0, 1, 2, 0], i * 4); sw.set([1 - d, d * (1 - r), d * r, 0], i * 4); }
+  g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); return g;
+}
+const bones = h => [h.skirt, h.chest, h.head, h.sword, ...h.legs.flatMap(g => [g, g.kn, g.ft]), h.tail[0], ...h.arms.flatMap(a => [a.sh, a.el, a.hand])];
 const TPL = new Map();
 function template(h, L, M, part) {
   const key = JSON.stringify(L); let T = TPL.get(key);
@@ -166,7 +238,7 @@ function template(h, L, M, part) {
   bones(h).forEach(b => {
     const by = new Map();
     for (const o of b.children.slice()) if (o.isMesh) { const m = o.material, k = m === h.faceM ? 'face' : m === h.bladeM ? 'blade' : m.emissive.getHex(); if (!by.has(k)) by.set(k, []); by.get(k).push(o); b.remove(o); src.add(o.geometry); }
-    T.bones.push({ p: b.position.clone(), s: b.scale.x, l: [...by].map(([k, l]) => [k, join(l)]) });
+    T.bones.push({ p: b.position.clone(), s: b.scale.x, l: [...by].map(([k, l]) => [k, b === h.skirt ? skin2(join(l)) : join(l)]) });
   });
   src.forEach(g => g.dispose()); T.face = faceTex(V);
   TPL.set(key, T);
@@ -180,6 +252,10 @@ export function dressHero(h, L, part) {
   const face = h.faceM = M.get(0xffffff, { map: T.face, transparent: true, depthWrite: false }); face.userData.plate = true;
   bones(h).forEach((b, i) => {
     const t = T.bones[i]; b.position.copy(t.p); b.scale.setScalar(t.s);
+    if (b === h.skirt && !L.lite) { // vải theo chân
+      const B = [0, 1, 2].map(() => new THREE.Bone()); B[1].position.x = -0.1; B[2].position.x = 0.1; B[0].add(B[1], B[2]); b.add(B[0]); b.updateMatrixWorld(true); const sk = new THREE.Skeleton(B); h.cloth = [B[1], B[2]];
+      for (const [k, g] of t.l) { const m = new THREE.SkinnedMesh(g, mat(k)); m.castShadow = true; m.frustumCulled = false; b.add(m); m.updateMatrixWorld(true); m.bind(sk); } h.skel = sk; return;
+    }
     for (const [k, g] of t.l) { const m = part(b, g, k === 'face' ? face : mat(k)); if (k === 'face') { m.renderOrder = 1; m.castShadow = false; m.name = 'face'; h.faceMesh = m; } }
   });
   h.seat = () => { D = T.d; T.seat ||= seatGeo(T.V); return part(h.hips, T.seat, mat(0)); };

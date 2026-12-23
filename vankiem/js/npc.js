@@ -72,7 +72,8 @@ function sprite(c, w, h) {
   return s;
 }
 
-function person(D) {
+// dựng người có đồ nghề; tay giữ theo dáng nghề nghiệp
+function rig(D) {
   const h = buildHero(D.look.kit ? D.look : { ...D.look, lite: 1 });
   h.sword.visible = false;
   h.pose({ mode: 'idle', t: 0.4, spd: 0 }, 9);
@@ -105,11 +106,17 @@ function person(D) {
     L.sh.rotation.set(-0.6, 0, -0.25); L.el.rotation.x = -0.9;
     const c = buildCreature('quad', { body: 0xf4f1ea, acc: 0xffb3c6, ear: 'long', size: 0.6, legs: 0.5 }); c.root.position.set(0.8, 0, 0.35); c.root.rotation.y = -0.4; h.root.add(c.root);
   }
+  const arms = [L.sh, L.el, R.sh, R.el].map(o => o.rotation.clone());
+  return { h, arms, geos: [box, cyl, cone] };
+}
+// bản tĩnh gộp một lưới: dùng khi đứng xa
+function person(D) {
+  const { h, geos } = rig(D);
   // mặt vẽ là một tấm trong suốt riêng, phần còn lại gộp thành một lưới
   let face; if (h.faceMesh) { h.root.updateMatrixWorld(true); face = new THREE.Mesh(h.faceMesh.geometry, h.faceM); h.root.matrixWorld.clone().invert().multiply(h.faceMesh.matrixWorld).decompose(face.position, face.quaternion, face.scale); face.renderOrder = 1; h.faceMesh.visible = false; }
   const mesh = bake(h.root); for (const m of h.M.list) if (m !== h.faceM) m.dispose();
   if (face) mesh.add(face);
-  [box, cyl, cone].forEach(g => g.dispose());
+  geos.forEach(g => g.dispose());
   return mesh;
 }
 
@@ -122,10 +129,23 @@ export function buildNpcs(world, G, heightAt) {
     const N = { D, pos: g.position, root: g, mesh, lb };
     if (D.quest) { N.m1 = mark('!', '#ffd23a'); N.m2 = mark('?', '#8affc0'); for (const m of [N.m1, N.m2]) { m.position.y = 3.0; m.visible = false; g.add(m); } }
     world.colliders.push({ x: D.x, z: D.z, r: 0.45 });
+    // lại gần thì đổi sang người thật: thở, chớp mắt, chuyển trọng tâm, đưa mắt nhìn theo khách
+    const live = (on, t, dt, face) => {
+      if (on && !N.live) { N.live = rig(D); g.add(N.live.h.root); }
+      if (N.live) N.live.h.root.visible = on; mesh.visible = !on; if (!on) return;
+      const { h, arms } = N.live, A = [h.arms[0].sh, h.arms[0].el, h.arms[1].sh, h.arms[1].el], b = Math.sin(t * 2.2 + i), w = Math.sin(t * 0.7 + i * 1.7);
+      h.gaze = face === null ? undefined : (h.gaze || 0) + (Math.max(-0.75, Math.min(0.75, face)) - (h.gaze || 0)) * Math.min(1, dt * 4);
+      h.pose({ mode: 'idle', t: t + i * 9, spd: 0 }, dt);
+      A.forEach((o, k) => o.rotation.copy(arms[k])); A[0].rotation.x += b * 0.015 + w * 0.02; A[1].rotation.x += w * 0.04; A[2].rotation.x += b * 0.015;
+      if (D.prop === 'student') { A[2].rotation.z += Math.sin(t * 5) * 0.16; A[3].rotation.z = Math.sin(t * 5 - 0.6) * 0.22; } // vẫy tay
+      if (D.prop === 'smith') { const q = (t * 0.7) % 1, k = q < 0.6 ? Math.sin(q / 0.6 * 1.57) : 1 - Math.pow((q - 0.6) / 0.4, 0.6); A[2].rotation.x -= k * 0.55; A[3].rotation.x -= k * 0.35; } // nện búa
+      if (D.prop === 'pet') A[0].rotation.x += Math.max(0, w) * 0.2;
+    };
     world.anim.push({ o: g, f: (o, t, dt, c) => {
       const dx = c.x - D.x, dz = c.z - D.z, d = Math.hypot(dx, dz);
       const want = d < 6 ? Math.atan2(dx, dz) : D.yaw, df = Math.atan2(Math.sin(want - o.rotation.y), Math.cos(want - o.rotation.y));
       o.rotation.y += df * Math.min(1, dt * 4);
+      const near = d < 13 && !world.lowNpc && (d < 7 || world.npcs?.filter(n => n.d < d).length < 3); N.d = d; live(near, t, dt, d < 9 ? Math.atan2(Math.sin(want - o.rotation.y), Math.cos(want - o.rotation.y)) : null);
       mesh.scale.y = 1 + Math.sin(t * 2 + i) * 0.008; mesh.rotation.z = Math.sin(t * 0.9 + i * 2) * 0.012;
       lb.visible = d < 16;
       if (N.m1) { N.m1.position.y = N.m2.position.y = 3.05 + Math.sin(t * 3) * 0.1; }

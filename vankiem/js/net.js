@@ -144,8 +144,11 @@ export class Net {
     if (fx.thunder) st.fx.thunder = num(fx.thunder, 0, 30); if (fx.wave) st.fx.wave = 1;
     const beasts = Array.isArray(f.b) ? f.b.slice(0, 3).filter(x => Array.isArray(x) && BEAST_BY[x[0]]).map(x => [String(x[0]), num(x[1], 1, 6, 1)]) : [];
     const look = {};
-    if (f.look && typeof f.look === 'object') for (const k of ['robe', 'robe2', 'hair', 'ribbon']) if (Number.isInteger(f.look[k])) look[k] = num(f.look[k], 0, 0xffffff);
-    if (look.robe === undefined) Object.assign(look, { robe: 0x3a4a78, robe2: 0xa8c4f0, eye: 0x7ab0ff }); // cùng vẻ mặc định thì đổi áo lam cho dễ phân biệt
+    if (f.look && typeof f.look === 'object') {
+      for (const k of ['robe', 'robe2', 'hair', 'eye', 'skin', 'mark']) if (Number.isInteger(f.look[k])) look[k] = num(f.look[k], 0, 0xffffff);
+      for (const [k, m] of [['sex', 1], ['hs', 4], ['wide', 1], ['stern', 2]]) if (Number.isInteger(f.look[k])) look[k] = num(f.look[k], 0, m);
+    }
+    if (look.robe === undefined) Object.assign(look, { robe: 0x3a4a78, robe2: 0xa8c4f0 }); // cùng vẻ mặc định thì đổi áo lam cho dễ phân biệt
     return { ...p, name: p.n, st, beasts, look, glow: Number.isInteger(f.glow) ? num(f.glow, 0, 0xffffff) : 0x9fdcff };
   }
   sendState(g) { this.duelRoom?.presence({ g }).catch(() => {}); }

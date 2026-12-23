@@ -70,7 +70,8 @@ const GRIN = () => geo('grin', () => { const s = new THREE.Shape(); s.moveTo(-1,
 const GRIN2 = () => geo('grin2', () => { const s = new THREE.Shape(); s.moveTo(-0.86, 0.13); s.quadraticCurveTo(0, -0.18, 0.86, 0.13); s.quadraticCurveTo(0.55, -0.42, 0, -0.42); s.quadraticCurveTo(-0.55, -0.42, -0.86, 0.13); return new THREE.ShapeGeometry(s, 12); });
 function dressStudent(h) {
   const M = h.M, DS = { side: THREE.DoubleSide }, strip = g => { for (const c of g.children.slice()) if (c.isMesh) g.remove(c); };
-  h.tail[0].removeFromParent();
+  h.tail[0].removeFromParent(); h.rigid = true; // chân liền khối, không gập gối
+  for (const g of h.legs) g.kn.removeFromParent();
   for (const g of [h.skirt, h.chest, h.head, ...h.legs, ...h.arms.flatMap(a => [a.sh, a.el, a.hand])]) strip(g);
   const skin = M.get(0xf0c49e), hair = M.get(0x211d20), white = M.get(0xf7f6fb, DS), blue = M.get(0x3344cc, DS), pants = M.get(0x20222e, DS),
     shoe = M.get(0xeceef2), dark = M.get(0x1a161c), teeth = M.get(0xffffff, DS), mouth = M.get(0x8a3a3a, DS);
@@ -120,7 +121,7 @@ function dressStudent(h) {
 }
 export function buildHero(o = {}) {
   const M = new Mats(), root = new THREE.Group(), body = grp(root);
-  const hips = grp(body, [0, 0.92, 0]), legs = [-1, 1].map(s => grp(hips, [0.1 * s, 0, 0])), skirt = grp(hips, [0, 0.02, 0]);
+  const hips = grp(body, [0, 0.92, 0]), legs = [-1, 1].map(s => { const g = grp(hips, [0.1 * s, 0, 0]); g.kn = grp(g, [0, -0.44, 0]); g.ft = grp(g.kn, [0, -0.42, 0]); return g; }), skirt = grp(hips, [0, 0.02, 0]);
   const chest = grp(hips, [0, 0.02, 0]), head = grp(chest, [0, 0.72, 0]);
   const tail = [grp(head, [0, 0.16, -0.14])]; // tóc dài sau lưng
   const arms = [-1, 1].map(s => { const sh = grp(chest, [0.27 * s, 0.53, 0]), el = grp(sh, [0, -0.3, 0]); return { sh, el, hand: grp(el, [0, -0.3, 0]) }; });
@@ -131,9 +132,9 @@ export function buildHero(o = {}) {
   const J = {
     hipsY: 0.92, bodyX: 0, chestY: 0, chestX: 0, chestZ: 0, headX: 0,
     lsx: 0, lsz: 0.12, lsy: 0, lex: 0, rsx: 0, rsz: -0.12, rsy: 0, rex: 0, swx: Math.PI / 2, swz: 0,
-    llx: 0, rlx: 0, lkx: 0, skirtX: 0, sit: 0,
+    llx: 0, rlx: 0, lk: 0.06, rk: 0.06, lf: 0, rf: 0, lly: 0, rly: 0, hipX: 0, hipZ: 0, hipYaw: 0, headY: 0, lift: 0, foot: 1, skirtX: 0, sit: 0,
   };
-  const cur = { ...J }; let sitOn = 0, lap = null, shut = false;
+  const cur = { ...J }, sd = Math.random() * 50; let blink = 1 + Math.random() * 3, lid = false; let sitOn = 0, lap = null, shut = false;
   const h = {
     root, M, bladeM, tip, base, sword, arms, legs, chest, head, hips, skirt, tail, body,
     height: 1.9, radius: 0.45,
@@ -145,13 +146,22 @@ export function buildHero(o = {}) {
       T.hipsY = 0.92 + Math.sin(t * 2.2) * 0.012;
       T.chestX = 0.04 + Math.sin(t * 2.2) * 0.015;
       T.rsx = -0.35; T.rex = -0.55; T.lsx = 0.1; T.lex = -0.2; T.swx = Math.PI / 2 - 0.25;
+      if (s.mode === 'idle' && sp <= 0.5) { // đứng nghỉ: dồn trọng tâm qua lại, một gối chùng, đầu ngó nghiêng chậm rãi
+        const w = Math.sin((t + sd) * 0.42), k = Math.max(-1, Math.min(1, w * 2.4)), b = Math.sin(t * 2.2);
+        T.hipX = k * 0.028; T.hipZ = k * 0.045; T.chestZ = -k * 0.055; T.hipYaw = -k * 0.07; T.chestY = k * 0.09;
+        T.llx = -0.03 - 0.12 * Math.max(0, k); T.lk = 0.06 + 0.3 * Math.max(0, k); T.rlx = -0.03 - 0.12 * Math.max(0, -k); T.rk = 0.06 + 0.3 * Math.max(0, -k); T.lly = -0.16 - 0.1 * Math.max(0, k); T.rly = 0.16 + 0.1 * Math.max(0, -k);
+        T.headY = Math.sin((t + sd) * 0.31) * 0.3 * Math.max(0, Math.sin((t + sd) * 0.13)) - k * 0.05; T.headX = -0.02 + Math.sin((t + sd) * 0.23) * 0.05;
+        T.lsz = 0.13 + b * 0.012; T.lsx = 0.08 + k * 0.03; T.lex = -0.24 - b * 0.02; T.rsz = -0.2 - b * 0.012; T.rsx = -0.02 - k * 0.03; T.rex = -0.28 - b * 0.02; T.swx = Math.PI / 2 + 0.72; T.swz = -0.12; // kiếm hạ thấp, mũi chếch ra trước
+      }
       if (s.mode === 'run' || (s.mode === 'idle' && sp > 0.5)) {
         const c = t * (6 + sp * 0.9), a = Math.min(1, sp / 5);
-        T.llx = Math.sin(c) * 0.9 * a; T.rlx = -Math.sin(c) * 0.9 * a;
-        T.lkx = 0; T.hipsY = 0.92 + Math.abs(Math.cos(c)) * 0.06 * a - 0.03 * a;
-        T.chestX = 0.28 * a; T.lsx = -Math.sin(c) * 0.7 * a; T.lex = -0.5;
-        T.rsx = 0.75 * a; T.rsz = -0.35; T.rex = -0.25; T.swx = Math.PI / 2 + 0.9 * a; T.skirtX = 0.25 * a;
-        T.chestY = Math.sin(c) * 0.12 * a;
+        // một chu kỳ chạy: đùi đưa trước, gối gập khi chân bay qua, duỗi khi chạm đất, mũi chân đẩy đi
+        const leg = f => { const S = Math.sin(f), C = Math.cos(f), th = -(0.22 + S * 0.78) * a, kn = 0.12 + a * (0.2 + 1.35 * Math.pow(Math.max(0, Math.cos(f + 0.35)), 1.3) + 0.12 * Math.max(0, -C)); return [th, kn, Math.max(-0.35, Math.min(0.75, -(th + kn) * 0.55 + (S < -0.4 ? 0.5 * a * (-S - 0.4) : 0)))]; };
+        [T.llx, T.lk, T.lf] = leg(c); [T.rlx, T.rk, T.rf] = leg(c + Math.PI);
+        T.lift = 0.05 * a * Math.pow(Math.abs(Math.sin(c + 0.5)), 2); T.hipYaw = -Math.sin(c) * 0.16 * a; T.hipZ = Math.cos(c) * 0.05 * a;
+        T.chestX = 0.27 * a; T.chestY = Math.sin(c) * 0.3 * a; T.chestZ = -Math.cos(c) * 0.035 * a; T.headY = -Math.sin(c) * 0.12 * a;
+        T.lsx = (Math.sin(c) * 0.85 + 0.1) * a; T.lex = -0.45 - 0.85 * a - Math.sin(c) * 0.2 * a; T.lsz = 0.16; T.lsy = 0.2 * a;
+        T.rsx = (0.62 - Math.sin(c) * 0.22) * a; T.rsz = -0.35; T.rex = -0.35 - Math.max(0, Math.sin(c)) * 0.15; T.swx = Math.PI / 2 + 2.1 * a; T.skirtX = 0.2 * a;
       }
       if (s.mode === 'atk') {
         const p = s.p, w = 0.28; // chuẩn bị -> chém -> thu
@@ -163,7 +173,7 @@ export function buildHero(o = {}) {
           T.rsy = lerp(0, 0.6 * d, k); T.rsy = lerp(T.rsy, -0.7 * d, kk);
           T.rex = -0.1; T.swx = 0.3; T.swz = 0;
           T.lsx = -0.6; T.lsz = 0.5; T.lex = -1.2;
-          T.llx = -0.35; T.rlx = 0.35; T.hipsY = 0.86; T.chestX = 0.2;
+          T.llx = d > 0 ? -0.62 : 0.3; T.rlx = d > 0 ? 0.3 : -0.62; T.lk = d > 0 ? 0.62 : 0.28; T.rk = d > 0 ? 0.28 : 0.62; T.hipYaw = lerp(0.2 * d * k, -0.24 * d, kk); T.chestX = 0.2; T.headY = -T.chestY * 0.55;
         } else {
           // đâm tới: rút kiếm về sau hông -> duỗi thẳng tay, trụ chân trước, ngả người về trước
           const ks = p < w ? 0 : Math.min(1, (p - w) / 0.16), back = p > 0.75 ? ease((p - 0.75) / 0.25) : 0;
@@ -174,46 +184,55 @@ export function buildHero(o = {}) {
           T.chestX = lerp(lerp(0.05, -0.1, k), 0.42, ks) * (1 - back * 0.5);
           T.hipsY = lerp(lerp(0.92, 0.86, k), 0.76, ks);
           T.lsx = lerp(-0.5, 0.7, ks); T.lsz = lerp(0.5, 0.25, ks); T.lex = -0.5;
-          T.llx = lerp(lerp(0, 0.15, k), -0.85, ks); T.rlx = lerp(0, 0.7, ks); T.skirtX = 0.3 * ks;
+          T.llx = lerp(lerp(0, -0.5, k), -1.02, ks); T.lk = lerp(lerp(0.06, 1.0, k), 0.98, ks); T.rlx = lerp(lerp(0, -0.2, k), 0.72, ks); T.rk = lerp(lerp(0.06, 0.5, k), 0.12, ks); T.rf = 0.35 * ks; T.skirtX = 0.2 * ks; T.headY = -T.chestY * 0.6;
         }
       }
       if (s.mode === 'cast') {
         const k = ease(Math.min(1, s.p * 3));
         T.rsx = -2.2 * k; T.lsx = -1.6 * k; T.lsz = 0.35; T.rex = -0.1; T.lex = -0.6; T.swx = Math.PI / 2 - 0.1;
-        T.chestX = -0.15 * k; T.headX = -0.2 * k;
+        T.chestX = -0.15 * k; T.headX = -0.2 * k; T.llx = -0.3 * k; T.lk = 0.42 * k; T.rlx = 0.16 * k; T.rk = 0.1;
       }
       if (s.mode === 'dodge') {
-        T.chestX = 0.75; T.llx = -0.9; T.rlx = 0.6; T.lsx = 0.9; T.rsx = 1.1; T.swx = Math.PI / 2 + 1.0; T.hipsY = 0.7; T.skirtX = 0.5;
+        T.chestX = 0.72; T.headX = -0.35; T.llx = -1.15; T.lk = 1.25; T.rlx = 0.75; T.rk = 0.35; T.rf = 0.6; T.lsx = 0.9; T.lex = -0.5; T.rsx = 1.1; T.swx = Math.PI / 2 + 1.0; T.skirtX = 0.3;
       }
-      if (s.mode === 'hit') { T.chestX = -0.35; T.headX = -0.2; }
-      if (s.mode === 'dead') { T.hipsY = 0.35; T.chestX = -0.4; T.llx = -1.2; T.rlx = -1.4; T.lsx = -0.5; T.rsx = -0.4; }
+      if (s.mode === 'hit') { T.chestX = -0.35; T.headX = -0.2; T.llx = -0.35; T.lk = 0.55; T.rlx = 0.1; T.rk = 0.35; T.lsx = -0.5; T.lsz = 0.5; T.lex = -0.9; }
+      if (s.mode === 'dead') { T.foot = 0; T.hipsY = 0.44; T.chestX = 0.6; T.headX = 0.45; T.llx = 0.1; T.lk = 1.55; T.rlx = -0.05; T.rk = 1.6; T.lf = T.rf = 0.7; T.lsx = -0.5; T.lsz = 0.25; T.rsx = -0.5; T.rex = -0.2; T.swx = Math.PI / 2 + 0.9; }
       if (s.mode === 'med') { // xếp bằng: hông hạ sát đất, hai chân gập ra hai bên, tay đặt trước đan điền
         const b = Math.sin(t * 1.96);
-        T.sit = 1; T.hipsY = 0.31 + b * 0.008; T.chestX = 0.02 + b * 0.02; T.headX = 0.1;
+        T.sit = 1; T.foot = 0; T.hipsY = 0.31 + b * 0.008; T.chestX = 0.02 + b * 0.02; T.headX = 0.1;
         T.llx = T.rlx = -1.45; T.lsx = T.rsx = -0.62 + b * 0.03; T.lsz = 0.2; T.rsz = -0.2; T.lsy = 0.55; T.rsy = -0.55; T.lex = T.rex = -1.05;
       }
+      if (h.rigid) { T.foot = 0; T.hipX = T.hipZ = T.hipYaw = T.lly = T.rly = 0; if (sp <= 0.5) T.llx = T.rlx = 0; }
       const kq = 1 - Math.exp(-dt * (s.mode === 'atk' ? 32 : 14));
       for (const kk in T) cur[kk] = lerp(cur[kk], T[kk], kq);
-      hips.position.y = cur.hipsY;
-      chest.rotation.set(cur.chestX, cur.chestY, cur.chestZ);
-      head.rotation.x = cur.headX - cur.chestX * 0.5;
+      // hông cao vừa đủ để bàn chân trụ chạm đất, nên chân không lơ lửng cũng không lún
+      const L1 = 0.44, L2 = 0.42, reach = (a, k) => L1 * Math.cos(a) + L2 * Math.cos(a + k), gy = Math.max(reach(cur.llx, cur.lk), reach(cur.rlx, cur.rk)) + 0.062;
+      hips.position.set(cur.hipX, lerp(cur.hipsY, gy + cur.lift, cur.foot), 0); hips.rotation.set(0, cur.hipYaw, cur.hipZ);
+      chest.rotation.set(cur.chestX, cur.chestY - cur.hipYaw, cur.chestZ - cur.hipZ * 0.6);
+      head.rotation.set(cur.headX - cur.chestX * 0.62, h.gaze ?? cur.headY, -cur.chestZ * 0.6);
+      if (h.shut && !shut) { // chớp mắt; bị đánh thì nhắm nghiền
+        if ((blink -= dt) < 0) blink = 2 + Math.random() * 3.6; const v = blink < 0.13 || s.mode === 'hit' || s.mode === 'dead'; if (v !== lid) { lid = v; h.shut(v); }
+      }
       arms[0].sh.rotation.set(cur.lsx, cur.lsy, cur.lsz); arms[0].el.rotation.x = cur.lex;
       arms[1].sh.rotation.set(cur.rsx, cur.rsy, cur.rsz); arms[1].el.rotation.x = cur.rex;
       sword.rotation.set(cur.swx, 0, cur.swz);
-      legs[0].rotation.x = cur.llx; legs[1].rotation.x = cur.rlx;
+      legs[0].rotation.set(cur.llx, cur.lly, -cur.hipZ); legs[1].rotation.set(cur.rlx, cur.rly, -cur.hipZ);
+      legs[0].kn.rotation.x = cur.lk; legs[1].kn.rotation.x = cur.rk; legs[0].ft.rotation.x = cur.lf; legs[1].ft.rotation.x = cur.rf;
       skirt.rotation.x = cur.skirtX * 0.3;
+      if (h.cloth) { const q = 1 - cur.sit, f = (a, k) => (a * 0.72 + Math.max(0, k - 0.3) * 0.16) * q; h.cloth[0].rotation.x = f(cur.llx, cur.lk); h.cloth[1].rotation.x = f(cur.rlx, cur.rk); }
       if (cur.sit > 0.001 || sitOn) {
         const q = sitOn = cur.sit > 0.001 ? cur.sit : 0;
         skirt.scale.set(1 + 0.5 * q, 1 - 0.5 * q, 1 + 0.5 * q);
         // xếp bằng: áo xòe và mắt nhắm, chỉ dựng khi ngồi lần đầu
         if (!lap && h.seat) lap = h.seat();
         const on = q > 0.45; if (lap) lap.visible = on; skirt.visible = !on; for (const g of legs) g.visible = !on;
-        if (on !== shut) { shut = on; h.shut?.(on); }
-      } else skirt.scale.set(1, 1, 1 + 1.15 * Math.max(0, Math.abs(cur.llx) - 0.2)); // sải bước: vạt áo phồng theo chân
+        if (on !== shut) { shut = on; lid = on; h.shut?.(on); }
+      } else skirt.scale.set(1, 1, h.cloth ? 1 : 1 + 0.9 * Math.max(0, Math.abs(cur.llx) - 0.2));
       // tóc đung đưa, chạy nhanh thì bay về sau
       tail[0].rotation.x = 0.33 + Math.sin(t * 2.4) * 0.05 + sp * 0.045; tail[0].rotation.z = Math.sin(t * 1.7) * 0.03 - cur.chestY * 0.12;
     },
   };
+  if (o.sex) body.scale.setScalar(0.965);
   if (o.kit === 'student') dressStudent(h); else dressHero(h, o, part);
   return h;
 }

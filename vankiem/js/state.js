@@ -149,7 +149,7 @@ export function calcStats(o = {}) {
     if (it.dv) for (const [k, v] of Object.entries(DIVINE_BY[it.dv].fx)) { if (k in st && typeof st[k] === 'number') st[k] += v; else st.fx[k] = v; }
   }
   for (const [k, n] of Object.entries(setCount(eq))) for (const [need, b] of [[2, SETS[k].b2], [4, SETS[k].b4]]) if (n >= need) for (const x in b) st[x] += b[x];
-  { const t = Math.min(MED.max, Math.max(0, S.med?.t | 0)); st.hpP += medHp(t); st.defP += medDef(t); }
+  if (!o.noMed) { const t = Math.min(MED.max, Math.max(0, S.med?.t | 0)); st.hpP += medHp(t); st.defP += medDef(t); }
   if (!o.noGacha) {
     // bộ sưu tập: mỗi sao +0,6% Công và Sinh lực
     let stars = 0;

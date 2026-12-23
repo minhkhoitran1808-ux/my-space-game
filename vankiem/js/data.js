@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — dữ liệu game (cảnh giới, vùng đất, yêu thú, trang bị, linh thú, thần binh)
 
-export const VERSION = '0.12.0';
+export const VERSION = '0.13.0';
 
 // ---------- Cảnh giới tu luyện: mỗi cảnh giới 10 tầng (10 cấp) ----------
 export const REALMS = [
@@ -368,15 +368,15 @@ export const MED = {
 export const medHp = t => t * MED.hp + Math.floor(t / 10) * MED.hpGate;
 export const medDef = t => Math.floor(t / 10) * MED.defGate;
 export const NPCS = [
-  { id: 'truong', n: 'Lão Mộc', job: 'Trưởng thôn', x: -3.1, z: -8.6, yaw: 0.6, prop: 'elder', quest: 1, look: { robe: 0xe8e2d2, robe2: 0x5a7a52, hair: 0xe6e6e0, eye: 0x7a6a50 },
+  { id: 'truong', n: 'Lão Mộc', job: 'Trưởng thôn', x: -3.1, z: -8.6, yaw: 0.6, prop: 'elder', quest: 1, look: { robe: 0xe8e2d2, robe2: 0x5a7a52, hair: 0xe6e6e0, eye: 0x7a6a50, hs: 3 },
     say: ['Thôn này nhỏ, nhưng kiếm tu nào cũng khởi đầu từ một nơi như thế.', 'Yêu khí ngoài cổng ngày một nặng. Ta trông cả vào ngươi.'] },
-  { id: 'phuong', n: 'Tiểu Phúc', job: 'Thương nhân', x: 4.9, z: -6.9, yaw: -1.2, prop: 'hat', look: { robe: 0xd8a24a, robe2: 0x8a3a2a, long: 0 }, btn: 'Mở Thương hội', act: ['char', 'shop'],
+  { id: 'phuong', n: 'Tiểu Phúc', job: 'Thương nhân', x: 4.9, z: -6.9, yaw: -1.2, prop: 'hat', look: { robe: 0xd8a24a, robe2: 0x8a3a2a, hs: 2, stern: 2 }, btn: 'Mở Thương hội', act: ['char', 'shop'],
     say: ['Hàng mới về, đạo hữu xem thử đi!', 'Bạc để trong túi thì có sinh ra bạc đâu.'] },
-  { id: 'ren', n: 'Thiết Ngưu', job: 'Thợ rèn', x: 6.6, z: -1.6, yaw: -1.6, prop: 'smith', look: { robe: 0x8a7a68, robe2: 0x4a3022, hair: 0x2a1c14, skin: 0xe8b48c, long: 0, wide: 0, stern: 1 }, btn: 'Trang bị & cường hóa', act: ['char', 'eq'],
+  { id: 'ren', n: 'Thiết Ngưu', job: 'Thợ rèn', x: 6.6, z: -1.6, yaw: -1.6, prop: 'smith', look: { robe: 0x8a7a68, robe2: 0x4a3022, hair: 0x2a1c14, skin: 0xe8b48c, hs: 3, wide: 0, stern: 1 }, btn: 'Trang bị & cường hóa', act: ['char', 'eq'],
     say: ['Kiếm không mài thì cùn. Đưa đây ta xem.', 'Đồ thừa cứ phân giải lấy Tinh thiết, đừng tiếc.'] },
-  { id: 'nguthu', n: 'Vân Nhi', job: 'Ngự thú sư', x: -5.6, z: -3.6, yaw: 1.5, prop: 'pet', look: { robe: 0xf6d8e0, robe2: 0xc86a8a, hair: 0x3a2420, eye: 0xd87a9a, mark: 0xe0607a }, btn: 'Xem linh thú', act: ['beast'], btn2: 'Triệu hồi', act2: ['gacha', 'beast'],
+  { id: 'nguthu', n: 'Vân Nhi', job: 'Ngự thú sư', x: -5.6, z: -3.6, yaw: 1.5, prop: 'pet', look: { robe: 0xf6d8e0, robe2: 0xc86a8a, hair: 0x3a2420, eye: 0xd87a9a, mark: 0xe0607a, sex: 1, hs: 4, stern: 2 }, btn: 'Xem linh thú', act: ['beast'], btn2: 'Triệu hồi', act2: ['gacha', 'beast'],
     say: ['Linh thú cũng biết chọn chủ đấy nhé.', 'Có bốn mươi sáu loài tất cả, ta vẫn chưa gặp đủ.'] },
-  { id: 'duoc', n: 'Bạch Chỉ', job: 'Dược sư', x: -3.6, z: 4.6, yaw: 1.4, prop: 'gourd', look: { robe: 0xdcecd8, robe2: 0x4a8a5a, eye: 0x6ab87a }, btn: 'Xin chữa thương', act: 'heal',
+  { id: 'duoc', n: 'Bạch Chỉ', job: 'Dược sư', x: -3.6, z: 4.6, yaw: 1.4, prop: 'gourd', look: { robe: 0xdcecd8, robe2: 0x4a8a5a, eye: 0x6ab87a, sex: 1, hs: 0 }, btn: 'Xin chữa thương', act: 'heal',
     say: ['Bị thương thì ghé ta, không lấy tiền đâu.', 'Đan dược chỉ cứu người biết né đòn.'] },
   { id: 'kiemsu', n: 'Hàn Tử', job: 'Kiếm sư', x: 4.5, z: 6.8, yaw: -1.6, prop: 'sword', look: { robe: 0x3a4a6a, robe2: 0xc8d4e8, eye: 0x6a9ae0, long: 0, wide: 0, stern: 1 }, btn: 'Luận kiếm', act: ['duel'], btn2: 'Học tâm pháp', act2: ['skill', 'kit'],
     say: ['Ba nhát: trái, phải, rồi đâm. Nhát thứ ba mới là nhát giết người.', 'Hai hệ khác nhau chạm vào nhau ắt sinh phản ứng. Hãy thử.'] },

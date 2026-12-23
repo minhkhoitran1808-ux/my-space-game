@@ -207,7 +207,7 @@ export function initAudio() {
   const go = () => unlock();
   for (const ev of ['pointerdown', 'keydown', 'touchstart']) addEventListener(ev, go, { capture: true, passive: true });
   addEventListener('visibilitychange', () => { if (!ctx) return; document.hidden ? ctx.suspend() : ctx.resume(); });
-  document.addEventListener('click', e => { if (e.target.closest?.('#panel button, #modal button, #nav button, #start button')) sfx('click'); }, true);
+  document.addEventListener('click', e => { if (e.target.closest?.('#panel button, #modal button, #nav button, #start button, #trb button, #lk button')) sfx('click'); }, true);
   on('hurt', () => { sfx('hurt'); vib('hurt'); });
   on('perfect', () => { sfx('perfect'); vib('perfect'); });
   on('levelup', () => { sfx('level'); vib('level'); });
