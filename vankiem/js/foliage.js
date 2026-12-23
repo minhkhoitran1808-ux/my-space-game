@@ -85,6 +85,15 @@ const KIND = {
   },
   tea(B, near, r) { B.puff([0, 0.3, 0, 0.72, 0.5], V(0, -0.5, 0), near ? 15 : 5, near ? 0.34 : 0.5, CELL.round, r, { y0: -0.1, y1: 0.8, lo: 0.6, hi: 1.15, core: near ? 0.78 : 1 }); }, // luống trà cắt tròn
   crown(B, near, r) { B.puff([0, 0, 0, 2.3, 1.55], V(0, -3, 0), near ? 46 : 12, near ? 1.15 : 1.9, CELL.round, r, { y0: -1.5, y1: 1.7, lo: 0.58, hi: 1.12, core: near ? 0.74 : 0.95 }); }, // một khối tán của Cổ Thụ
+  fir(B, near, r) { // linh sam phủ tuyết: tầng tán nhọn dần, mỗi tầng đội một lớp tuyết
+    const T = 0x4a3a34, n = 6; B.limb(V(0, -0.5, 0), V(0.05, 7.6, 0), 0.34, 0.08, T, near ? 7 : 5);
+    for (let k = 0; k < n; k++) { const t = k / (n - 1), y = 1.7 + t * 5.6, w = 2.3 - t * 1.75, h = 2.5 - t * 0.7, seg = near ? 9 : 7, a0 = k * 0.9, tone = v => 0.42 + t * 0.2 + 0.2 * Math.max(0, v.y - y + 0.4);
+      const jag = (g, q0, dy) => { const P = g.attributes.position; for (let i = 0; i < P.count; i++) if (P.getY(i) < 0) { const a = Math.atan2(P.getZ(i), P.getX(i)), q = 1 + Math.sin(a * 3 + k * 2) * 0.13 + Math.sin(a * 5 + k) * 0.08; P.setX(i, P.getX(i) * q); P.setZ(i, P.getZ(i) * q); P.setY(i, P.getY(i) - (q - 1) * q0 - dy); } g.rotateY(a0); g.computeVertexNormals(); return g; };
+      const g = jag(new THREE.ConeGeometry(w * 0.88, h, seg, 1, true), 1.2, 0); g.translate(0, y + h * 0.36, 0); B.add(g, 0xffffff, SOLID_L, V(0, y - 1.4, 0), tone);
+      const m = near ? Math.round(11 - t * 5) : 5; for (let i = 0; i < m; i++) { const a = i / m * 6.283 + k * 0.7 + r() * 0.3, d = w * (0.72 + r() * 0.16), p = V(Math.cos(a) * d, y - h * 0.02 - r() * 0.12, Math.sin(a) * d); B.card(p, V(Math.cos(a) * 0.8, 0.6, Math.sin(a) * 0.8).normalize(), (near ? 0.6 : 0.95) * (1.15 - t * 0.5), r() * 6.28, CELL.pine, V(Math.cos(a) * 0.7, 0.7, Math.sin(a) * 0.7), 0.6 + t * 0.3 + r() * 0.14, 0.1); }
+      if (near || k % 2 === 0 || k === n - 1) { const c = jag(new THREE.ConeGeometry(w * (near ? 0.62 : 0.7), h * 0.72, seg, 1, true), 2.6, 0); c.translate(0.02, y + h * 0.56, 0); B.add(c, 0xc9d8ec, SOLID_T, V(0, y - 1.2, 0)); } }
+  },
+  snowbush(B, near, r) { const cen = V(0, -0.2, 0); for (const b of [[0, 0.42, 0, 0.8, 0.6], [0.8, 0.3, 0.2, 0.55, 0.42], [-0.7, 0.32, -0.25, 0.6, 0.45]]) { B.puff(b, cen, near ? 9 : 4, near ? 0.42 : 0.7, CELL.pine, r, { y0: -0.1, y1: 1.2, lo: 0.55, core: 0.8 }); const g = new THREE.IcosahedronGeometry(1, 1); g.scale(b[3] * 0.86, b[4] * 0.55, b[3] * 0.86); g.translate(b[0], b[1] + b[4] * 0.52, b[2]); B.add(g, 0xc9d8ec, SOLID_T, V(b[0], b[1] - 0.6, b[2])); } },
   bush(B, near, r) { const cen = V(0, -0.2, 0); for (const b of [[0, 0.5, 0, 0.85, 0.7], [0.85, 0.35, 0.2, 0.6, 0.5], [-0.75, 0.38, -0.25, 0.65, 0.52]]) B.puff(b, cen, near ? Math.round(b[3] * b[3] * 24) : 7, near ? 0.5 : 0.8, CELL.round, r, { y0: -0.1, y1: 1.3, lo: 0.55, core: near ? 0.72 : 0.95 }); },
 };
 let mat, ramp; const cache = new Map();
@@ -106,7 +115,7 @@ export class Scatter {
       const far = new THREE.InstancedMesh(treeGeo(kind, false), leafMat(), l.length); far.instanceMatrix = near.instanceMatrix; far.instanceColor = near.instanceColor;
       near.castShadow = true; near.onBeforeShadow = (R, o, c, s, g) => { if (this.w.q !== 'high') g.drawRange.count = g.userData.solid; }; near.onAfterShadow = (R, o, c, s, g) => { g.drawRange.count = Infinity; }; // máy vừa: chỉ thân và lõi tán đổ bóng
       far.visible = false; for (const o of [near, far]) { o.userData.keep = true; this.G.add(o); }
-      this.L.push({ near, far, x: X / l.length, z: Z / l.length, k: kind === 'bush' || kind === 'tea' ? 0.62 : 1 });
+      this.L.push({ near, far, x: X / l.length, z: Z / l.length, k: kind === 'bush' || kind === 'snowbush' || kind === 'tea' ? 0.62 : 1 });
     }
     this.C.clear(); this.w.anim.push({ o: this, f: (s, t, dt, c) => s.lod(c, dt) }); return this;
   }

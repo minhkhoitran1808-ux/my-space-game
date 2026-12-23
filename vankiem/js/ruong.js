@@ -9,7 +9,7 @@ export class Chests {
   enter() {
     this.L = []; const g = this.g, M = g.mode === 'zone' && g.world.map; if (!M?.chests) return;
     const wood = mat(0x8a3a24), gold = mat(0xf0bf4a), box = (a, b, c) => new THREE.BoxGeometry(a, b, c);
-    this.L = M.chests.map(([x, z], i) => {
+    this.L = M.chests.map(([x, z], n) => { const i = n + (M.qs - 1) * 10; // mỗi map đếm riêng
       const o = new THREE.Group(), lid = new THREE.Group(), put = (p, geo, m, X, Y, Z) => { const k = new THREE.Mesh(geo, m); k.position.set(X, Y, Z); k.castShadow = true; p.add(k); };
       put(o, box(1.3, 0.6, 0.85), wood, 0, 0.3, 0); for (const s of [-0.5, 0.5]) put(o, box(0.12, 0.64, 0.9), gold, s, 0.31, 0);
       put(lid, new THREE.CylinderGeometry(0.43, 0.43, 1.3, 10, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2), wood, 0, 0, 0.42); put(lid, box(0.24, 0.28, 0.08), gold, 0, 0, 0.87); lid.position.set(0, 0.6, -0.42); o.add(lid);

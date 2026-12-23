@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { MOBS, ZONES, expNeed } from './data.js';
 import { QSET } from './quest2.js';
 import { S, emit, on, rnd, ri, pick, gainExp, saveLocal, maxedRealm } from './state.js';
-import { mergeByMat, rig } from './npc.js';
+import { mergeByMat, rig, skinJoin } from './npc.js';
 import { gradMap } from './models.js';
 
 const hyp = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -65,7 +65,7 @@ function prop(kind) {
 const HIDE = ['track', 'la', 'nhua', 'ken', 'cui', 'khach'];
 const leafAt = (i, t) => { const a = i * 2.4 + t * (0.05 + (i % 3) * 0.02), r = 3 + (i % 4) * 0.7; return [55.5 + Math.cos(a) * r * 1.15, -59.5 + Math.sin(a) * r * 0.8]; };
 const KH = [{ robe: 0xc8b088, robe2: 0x5a4632, hs: 3 }, { robe: 0x9ab0c8, robe2: 0x3a4a6a, sex: 1, hs: 4 }, { robe: 0xd8c0a0, robe2: 0x8a4a3a, hs: 2 }, { robe: 0xa8b890, robe2: 0x4a5a3a, hs: 1 }, { robe: 0xd8a8b0, robe2: 0x7a3a4a, sex: 1, hs: 0 }];
-function khach(i) { const { h } = rig({ look: KH[i % 5], prop: ['hat', 'gourd', 'hat', '', 'gourd'][i % 5] }), g = new THREE.Group(); g.add(h.root); g.userData.h = h; return g; }
+function khach(i) { const { h } = rig({ look: KH[i % 5], prop: ['hat', 'gourd', 'hat', '', 'gourd'][i % 5] }), g = new THREE.Group(); skinJoin(h.root); g.add(h.root); g.userData.h = h; return g; }
 
 export class MapQuests {
   constructor(g) {

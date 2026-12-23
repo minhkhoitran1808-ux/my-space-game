@@ -49,10 +49,29 @@ function joinGeo(list, inv, color) {
 function bake(root) {
   root.updateMatrixWorld(true);
   const l = []; const walk = o => { if (!o.visible) return; if (o.isMesh) l.push(o); o.children.forEach(walk); }; walk(root);
-  const mesh = new THREE.Mesh(joinGeo(l, root.matrixWorld.clone().invert(), true), patch(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: gradMap(), side: THREE.DoubleSide }), { rim: true }));
+  const mesh = new THREE.Mesh(joinGeo(l, root.matrixWorld.clone().invert(), true), bakeMat());
   mesh.castShadow = true;
   return mesh;
 }
+
+// Người sống gồm chừng ba chục mảnh, mỗi mảnh gắn cứng vào một khớp. Gộp hết vào MỘT lưới có xương:
+// mỗi mảnh cũ thành một "xương", nên tay chân vẫn cử động y như trước mà chỉ tốn một lệnh vẽ.
+export function skinJoin(root, h) { // h: nhân vật chơi được — kiếm để rời vì còn đổi theo đồ đang cầm
+  if (h?.joined) return h.joined; const keep = h?.sword;
+  root.updateMatrixWorld(true);
+  const l = [], walk = o => { if (!o.visible || o === keep) return; if (o.isMesh && !o.isSkinnedMesh && !o.material.transparent && !o.material.map && Math.abs(o.matrixWorld.determinant()) > 1e-12) l.push(o); o.children.forEach(walk); };
+  walk(root); if (l.length < 2) return null;
+  const inv = root.matrixWorld.clone().invert(), g = joinGeo(l, inv, true), n = g.attributes.position.count, I = new Uint16Array(n * 4), W = new Float32Array(n * 4);
+  let i = 0; l.forEach((o, b) => { const k = o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count; for (let j = 0; j < k; j++, i++) { I[i * 4] = b; W[i * 4] = 1; } });
+  g.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4));
+  const m = new THREE.SkinnedMesh(g, bakeMat()); m.castShadow = true;
+  root.add(m); m.updateMatrixWorld(true); m.bind(new THREE.Skeleton(l));
+  m.boundingSphere = g.boundingSphere.clone(); m.boundingSphere.radius *= 1.5; // tay vung ra ngoài vẫn không bị cắt mất
+  for (const o of l) o.layers.disableAll(); // mảnh cũ chỉ còn làm xương, không vẽ nữa
+  if (h) { m.material.userData.em = m.material.emissive.clone(); h.M.list.push(m.material); h.joined = m; }
+  return m;
+}
+const bakeMat = () => patch(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: gradMap(), side: THREE.DoubleSide }), { rim: true });
 
 function label(txt, sub) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 128;
@@ -126,7 +145,7 @@ function person(D) {
 
 // dựng cư dân; trả về danh sách để game dò khoảng cách. quest(id) -> 'done' | 'new' | ''
 export function buildNpcs(world, G, heightAt) {
-  if (world.map) for (const D of QSET[world.map.qs].N) if (D.x0) { D.x = D.x0; D.z = D.z0; }
+  if (world.map) for (const D of QSET[world.map.qs]?.N || []) if (D.x0) { D.x = D.x0; D.z = D.z0; }
   world.npcs = [...NPCS, ...(world.map?.q1 ? QSET[world.map.qs].N : [])].map((D, i) => {
     const g = new THREE.Group(); g.position.set(D.x, heightAt(D.x, D.z) + 0.03, D.z); g.rotation.y = D.yaw; G.add(g);
     const mesh = person(D); g.add(mesh);
@@ -136,7 +155,7 @@ export function buildNpcs(world, G, heightAt) {
     if (D.id !== 'ngu' && D.id !== 'cuu' && !D.from) world.colliders.push({ x: D.x, z: D.z, r: 0.45 });
     // lại gần thì đổi sang người thật: thở, chớp mắt, chuyển trọng tâm, đưa mắt nhìn theo khách
     const live = (on, t, dt, face) => {
-      if (on && !N.live) { N.live = rig(D); g.add(N.live.h.root); }
+      if (on && !N.live) { N.live = rig(D); skinJoin(N.live.h.root); g.add(N.live.h.root); }
       if (N.live) N.live.h.root.visible = on; mesh.visible = !on; if (!on) return;
       const { h, arms } = N.live, A = [h.arms[0].sh, h.arms[0].el, h.arms[1].sh, h.arms[1].el], b = Math.sin(t * 2.2 + i), w = Math.sin(t * 0.7 + i * 1.7);
       h.gaze = face === null ? undefined : (h.gaze || 0) + (Math.max(-0.75, Math.min(0.75, face)) - (h.gaze || 0)) * Math.min(1, dt * 4);

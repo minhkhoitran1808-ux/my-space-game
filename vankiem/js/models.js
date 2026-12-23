@@ -228,6 +228,7 @@ export function buildHero(o = {}) {
         // xếp bằng: áo xòe và mắt nhắm, chỉ dựng khi ngồi lần đầu
         if (!lap && h.seat) lap = h.seat();
         const on = q > 0.45; if (lap) lap.visible = on; skirt.visible = !on; for (const g of legs) g.visible = !on;
+        if (h.joined) { if (on) skirt.scale.setScalar(1e-4); for (const g of legs) g.scale.setScalar(on ? 1e-4 : 1); } // đã gộp lưới: ẩn bằng cách thu nhỏ khớp
         if (on !== shut) { shut = on; lid = on; h.shut?.(on); }
       } else skirt.scale.set(1, 1, h.cloth ? 1 : 1 + 0.9 * Math.max(0, Math.abs(cur.llx) - 0.2));
       // tóc đung đưa, chạy nhanh thì bay về sau

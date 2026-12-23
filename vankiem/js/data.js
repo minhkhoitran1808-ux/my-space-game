@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — dữ liệu game (cảnh giới, vùng đất, yêu thú, trang bị, linh thú, thần binh)
 
-export const VERSION = '0.21.0';
+export const VERSION = '0.22.0';
 
 // ---------- Cảnh giới tu luyện: mỗi cảnh giới 10 tầng (10 cấp) ----------
 export const REALMS = [
@@ -223,7 +223,7 @@ export const ZONES = [
     d: 'Mê cung khe núi dưới rừng phong đỏ. Cây Thần Thụ ở giữa chỉ đường cho kẻ lạc.' },
   { n: 'Hàn Băng Nguyên', res: 'bang', weak: 'hoa', lv: [20, 30], mobs: ['tuyetlang', 'bangtinh', 'tuyetnhan'], boss: 'banggiaoboss', flora: 'pine',
     pal: { sky: 0xc8dcef, fog: 0xe4eef7, ground: 0xe8eef4, ground2: 0xcfdbe6, rock: 0x8fa3b5, leaf: 0x3f6a5f, trunk: 0x4a3a30 },
-    d: 'Đồng tuyết vạn năm, hàn khí đủ đóng băng cả linh lực.' },
+    d: 'Vòng tròn quanh hồ băng. Đi đường bờ thì chắc chân, cắt ngang hồ thì nhanh mà trơn.' },
   { n: 'Hỏa Diệm Sơn', res: 'hoa', weak: 'bang', lv: [30, 40], mobs: ['hoalinh', 'dungnham', 'hoanhayeu'], boss: 'hoakylan', flora: 'dead',
     pal: { sky: 0x8a3a26, fog: 0x8a4430, ground: 0x4e3a32, ground2: 0x6a3a26, rock: 0x2e2422, leaf: 0xff6a2a, trunk: 0x1a1210 },
     d: 'Núi lửa cháy ngàn năm, dung nham chảy giữa những tảng đá đen.' },

@@ -5,6 +5,7 @@ import { gradMap } from './models.js';
 import { patch } from './look.js';
 import { decorate, PONDS, pondLevel, fallers, butterflies, groundMist, ZCFG } from './decor.js';
 import { buildMap2, field as field2, M2 } from './map2.js';
+import { buildMap3, field as field3, M3 } from './map3.js';
 import { buildMap1, field as field1, M1 } from './map1.js';
 import { buildVillage, villageDist, inVillage } from './village.js';
 export { inVillage };
@@ -121,7 +122,7 @@ export class World {
   }
 
   // mức thấp không có hậu kỳ chỉnh màu: bớt sáng nền để màu vẫn đậm
-  lit() { if (this.map) { const l = this.q === 'low'; this.sun.intensity = l ? 2.7 : 3.15; this.hemi.intensity = l ? 0.95 : 1.3; } }
+  lit() { if (this.map?.sun) { const [a, b] = this.map.sun, l = this.q === 'low' ? 0.86 : 1; this.sun.intensity = a * l; this.hemi.intensity = b * l; } else if (this.map) { const l = this.q === 'low'; this.sun.intensity = l ? 2.7 : 3.15; this.hemi.intensity = l ? 0.95 : 1.3; } }
   follow(p) {
     this.sun.position.set(p.x + this.sunDir.x * 40, p.y + this.sunDir.y * 40, p.z + this.sunDir.z * 40);
     this.sun.target.position.copy(p);
@@ -163,6 +164,12 @@ export class World {
     let L = null; this.anim.push({ o: G, f: (o, t, dt, c) => { const v = Math.hypot(c.x, c.z - 4) < 115; if (L && L.v === v) return; L ||= {}; L.v = v; for (const k of G.children) if ((k.isGroup || k.type === 'Object3D') && Math.abs(k.position.x) < 26 && k.position.z > -14 && k.position.z < 32 && k.position.y < 14) k.visible = v; } });
     return G;
   }
+  buildThird(pal, rand) {
+    const G = this.group; field = field3; this.map = M3; this.pathB = null; this.lava = []; pools = [];
+    this.scene.fog.near = 30; this.scene.fog.far = 250; this.sun.color.set(0xfff3e4); this.lit();
+    buildMap3(this, G, pal, { decor: () => { this.embers(G, 0xffffff, 1, 0.8, 420); this.embers(G, 0xbfe8ff, 3, 1.4, 90); groundMist(this, G, 0xe4f2ff, 0.16); } });
+    this.pavilion(G, pal); this.portal = this.circle(G, 0, 6, 0x9fe8ff); return G;
+  }
   buildFirst(pal, rand) {
     const G = this.group; field = field1; this.map = M1; this.pathB = null; this.lava = []; pools = [];
     this.scene.fog.near = 24; this.scene.fog.far = 215; this.lit();
@@ -198,6 +205,7 @@ export class World {
     const G = new THREE.Group(); this.group = G; this.scene.add(G);
     if (zi === 0) { this.farHills(G, pal, rand, 6, -84, 1.25); this.clouds(G, zi, night, rand); return this.buildFirst(pal, rand); }
     if (zi === 1) { this.clouds(G, zi, night, rand); return this.buildSecond(pal, rand); }
+    if (zi === 2) { this.farHills(G, pal, rand, 0, -98, 1.2); this.clouds(G, zi, night, rand); return this.buildThird(pal, rand); }
     this.makePaths(Z, rand);
     const PATHC = { bamboo: 0xc2a878, maple: 0x9a7650, pine: 0xaebcc6, dead: 0x251a16, grave: 0x4a4438, cloud: 0xe4d8bc };
     const cp = new THREE.Color(PATHC[Z.flora] || 0xc2a878);

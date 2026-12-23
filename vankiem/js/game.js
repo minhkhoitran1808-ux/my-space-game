@@ -1,4 +1,5 @@
 // Vân Kiếm Lục — lõi trò chơi: camera góc nhìn thứ ba, điều khiển, chiến đấu, AI, hiệu ứng
+import { skinJoin } from './npc.js';
 import * as THREE from 'three';
 import { yeuStep, dirtStep } from './yeuchieu.js';
 import { bongBoom } from './yeuchieu2.js';
@@ -277,7 +278,7 @@ export class Game {
     p.model.sword.visible = false; p.yaw = yaw; this.mir = { yaw: 0, near: 0, k: 0 }; return true;
   }
   setLook(look) {
-    const p = this.player; if (!p) return; const old = p.model, m = buildHero(look || {});
+    const p = this.player; if (!p) return; const old = p.model, m = buildHero(look || {}); skinJoin(m.root, m); old.joined?.geometry.dispose(); old.joined?.skeleton.dispose();
     this.scene.remove(p.root); old.skel?.dispose(); old.M.dispose(); p.model = m; p.root = m.root; p.root.position.copy(p.pos); p.root.rotation.y = p.yaw; this.scene.add(p.root); m.setGlow(this.weaponGlow()); this.arm(); m.sword.visible = !this.mir;
   }
   zoom(d) { const C = this.cam; if (this.mir) { this.mir.near = d < 0 ? 1 : 0; return; } if (this.med?.trib) return; if (this.med) { this.med.dist = clamp(this.med.dist + d * 0.5, 1.9, 9); this.med.glide = false; } else C.dist = clamp(C.dist + d, 3.5, 16); }
@@ -374,7 +375,7 @@ export class Game {
   }
 
   addHero(o) {
-    const m = buildHero(o.look || {});
+    const m = buildHero(o.look || {}); skinJoin(m.root, m);
     const u = {
       kind: 'hero', model: m, root: m.root, h: m.height, r: m.radius, pos: new V3(o.x || 0, 0, o.z || 0), yaw: o.yaw || 0,
       kb: new V3(), team: o.team, st: o.st, lv: o.lv, name: o.name || '', isPlayer: !!o.isPlayer, ai: !!o.ai, remote: !!o.remote,
@@ -1190,10 +1191,14 @@ export class Game {
     } else if (move && u.castT <= 0 && !held) {
       if (this.mode === 'zone' && this.world.map?.wet(u.pos.x, u.pos.z)) { u.slowT = Math.max(u.slowT, 0.05); if (Math.random() < dt * 9) this.parts.emit(u.pos.x, u.pos.y + 0.75, u.pos.z, { n: 4, col: 0xdff6ff, col2: 0xffffff, spd: 1.8, up: 2.4, life: 0.4, size: 0.16 }); }
       const sp = 6.2 * (u.atkT >= 0 ? 0.25 : 1) * (u.slowT > 0 ? 0.6 : 1) * (u.spinT > 0 ? 0.75 : 1) * (u.webbed ? 0.4 : 1);
-      u.pos.addScaledVector(move, sp * dt);
+      const ice = this.mode === 'zone' && this.world.map?.ice?.(u.pos.x, u.pos.z);
+      if (ice) { (u.iv ||= new V3()).lerp(_v.copy(move).multiplyScalar(sp * 1.28), Math.min(1, dt * 2.3)); u.pos.addScaledVector(u.iv, dt); if (Math.random() < dt * 14) this.parts.emit(u.pos.x, u.pos.y + 0.08, u.pos.z, { n: 2, col: 0xeaf8ff, spd: 0.9, up: 0.7, life: 0.4, size: 0.12 }); u.icy = 1; } // mặt băng: nhanh hơn, nhưng đổi hướng phải trượt một đoạn
+      else { u.pos.addScaledVector(move, sp * dt); if (u.icy) { u.icy = 0; u.iv.set(0, 0, 0); } else u.iv?.copy(move).multiplyScalar(sp); }
       spd = sp;
       if (u.atkT < 0) { const ty = Math.atan2(move.x, move.z); u.yaw += angDiff(u.yaw, ty) * Math.min(1, dt * 14); }
     }
+    if (u.iv && !spd && u.iv.lengthSq() > 0.04) { if (this.mode === 'zone' && this.world.map?.ice?.(u.pos.x, u.pos.z) && u.dodgeT <= 0) { u.pos.addScaledVector(u.iv, dt); u.iv.multiplyScalar(Math.exp(-dt * 2.4)); } else u.iv.set(0, 0, 0); }
+    if (u.isPlayer && this.mode === 'zone' && this.world.map?.warm?.(u.pos.x, u.pos.z) && u.hp < u.mhp && !u.dead) { u.hp = Math.min(u.mhp, u.hp + u.mhp * 0.04 * dt); if ((u.warmT = (u.warmT || 0) - dt) <= 0) { u.warmT = 1; this.text(u.pos, `+${Math.round(u.mhp * 0.04)}`, 'heal'); } } // ngâm suối nóng
     u.spd += (spd - u.spd) * Math.min(1, dt * 10);
     // bị đẩy lùi
     if (u.kb.lengthSq() > 0.01) { u.pos.addScaledVector(u.kb, dt); u.kb.multiplyScalar(Math.pow(0.02, dt)); }
