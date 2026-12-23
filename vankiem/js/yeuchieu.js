@@ -7,6 +7,7 @@ import { crescentGeo, crescentMat, warnFan } from './fxlib.js';
 import { eye, sight, autoSees, watch, hint, MOVE } from './nedon.js';
 import { softRamp } from './foliage.js';
 import { map2Sk } from './yeuchieu2.js';
+import { map3Sk } from './yeuchieu3.js';
 
 const V3 = THREE.Vector3, TAU = 6.2832, d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), cl = (v, a, b) => Math.min(b, Math.max(a, v)), sst = (a, b, x) => { x = cl((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 const angD = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
@@ -114,14 +115,14 @@ export const YSK = {
     // nổi cuồng: chỉ dùng một lần khi còn nửa máu
     { a: 'gam', dur: 2.4, lock: 0, cd: 999, min: 0, max: 99, w: 0, id: 'bien', ev: [[0.3, (g, u) => { snd(g, u, 'roar', 0.8); g.shake = Math.max(g.shake, 0.7); g.text(u.root.position, 'Hắc Hùng nổi cuồng!', 'sig', u.h + 1.2); g.shockRing(u, 0.1, 9, 12, 0.4, 0xff7a1e); g.pillar?.(u.pos, 0xff7a1e, 3, 1); g.parts.emit(u.pos.x, u.pos.y + 1.6, u.pos.z, { n: 80, col: 0xff7a1e, col2: 0xffe08a, spd: 9, up: 4, life: 1, size: 0.5 }); }]], tick: (g, u, t, a, p) => { if (p < 0.7) u.invul = Math.max(u.invul, 0.05); } }] },
 };
-const { after, ...SK2 } = map2Sk({ fan, sweep, claw, dust, roots, leap, aim, fwd, snd, near, begin: (...a) => begin(...a) }); Object.assign(YSK, SK2);
+const KIT = { fan, sweep, claw, dust, roots, leap, aim, fwd, snd, near, begin: (...a) => begin(...a) }, { after, ...SK2 } = map2Sk(KIT); Object.assign(YSK, SK2, map3Sk(KIT));
 for (const k in YSK) YSK[k].sk.forEach((s, i) => { s.id ||= s.a; });
 
 function begin(g, u, s, tgt) { g.caster = u; u.plan = null; u.act = { s, ev: 0 }; u.atkT = 0; u.atkDur = s.dur; u.atkKind = 'yeu'; u.hitDone = true; (u.scd ||= {})[s.id] = s.cd * (u.elite ? 0.75 : u.rage ? 0.75 : 1) * rnd(0.85, 1.2); if (s.n) mix(g, u, s.n); s.start?.(g, u, tgt, u.act); if (s.w && eye(u) >= 3) foresee(g, u, s, tgt); }
 // mũi tên đón hướng: hiện từ lúc lấy đà (Nhạy bén) hoặc trước cả lúc đó (Đón trước), tắt khi hướng đã khoá
 function foresee(g, u, s, tgt) { const early = !u.act; hint(g, u, early ? MOVE[u.key]?.[s.id] : '', cl(Math.max(s.max, d2(tgt.pos, u.pos) + 1), 3, 14), () => u.act ? u.act.s === s && u.atkT / u.atkDur < Math.max(0.3, s.lock) + 0.06 : u.plan?.s === s, ZONE[u.key]?.[s.id]); }
 // vùng trúng đòn để vẽ vòng đỏ đón trước: [bán kính, cách thân mấy mét], không ghi khoảng cách là rơi ngay chỗ người chơi
-const ZONE = { tho: { nhay: [1.5], dao: [1.8] }, moclinh: { re: [1.4] }, gau: { dam: [4.6, 2.6], troi: [5] }, nhendoc: { tha: [2.3] }, mocyeu: { dap: [3, 2.6] }, huyetho: { vo3: [2.1] } };
+const ZONE = { tho: { nhay: [1.5], dao: [1.8] }, moclinh: { re: [1.4] }, gau: { dam: [4.6, 2.6], troi: [5] }, nhendoc: { tha: [2.3] }, mocyeu: { dap: [3, 2.6] }, huyetho: { vo3: [2.1] }, bangtinh: { gai: [1.5] }, tuyetnhan: { nen: [2.9, 1.9], nem: [2.2] }, banggiaoboss: { lan: [4.4], goi: [1.7] } };
 
 export { begin as yeuCast }; // để phòng thử gọi thẳng một chiêu
 

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { forge, hideMat, noise3, mix3, sst } from './nan.js';
 import { YEU2 } from './yeuthu2.js';
+import { YEU3, tuyetLang } from './yeuthu3.js';
 
 const N = noise3, rgb = c => { const k = new THREE.Color(c); return [k.r, k.g, k.b]; }, SD = [1, -1];
 // chân: [hông/vai, khuỷu/gối, cổ chân, đầu mút] cho bên phải; tự lật sang bên trái
@@ -175,7 +176,7 @@ const moc = {
     quat: { t: [0, 0.38, 0.55, 0.66, 1], chestY: [0, -0.95, 0.75, 0.85, 0], spine: [0, 0.05, -0.2, -0.15, 0], r0x: [0, -0.7, -1.25, -1.1, 0], r0z: [0, 1.0, 0.7, 0.2, 0], r1x: [0, -0.3, 0, 0, 0], yaw: [0, -0.2, 0.2, 0.2, 0], jaw: [0, 0.3, 0.6, 0.3, 0] },
   },
 };
-export const YEU = { lang, tho, hung, moc, ...YEU2 };
+export const YEU = { lang, tho, hung, moc, ...YEU2, ...YEU3, tuyet: tuyetLang(lang) };
 
 // ---------- vân sáng ôm sát da, hạt bám cổ ----------
 const HX = { onto(p, off = 0) { const S = this.S; let [x, y, z] = p; for (let i = 0; i < 24; i++) { const d = S.f(x, y, z, S.P, 0); if (Math.abs(d) < 0.002) break; const e = 0.01, g = [S.f(x + e, y, z, S.P, 0) - d, S.f(x, y + e, z, S.P, 0) - d, S.f(x, y, z + e, S.P, 0) - d], l = Math.hypot(...g) || 1; x -= g[0] / l * d * 0.8; y -= g[1] / l * d * 0.8; z -= g[2] / l * d * 0.8; } if (off) { const e = 0.01, d = S.f(x, y, z, S.P, 0), g = [S.f(x + e, y, z, S.P, 0) - d, S.f(x, y + e, z, S.P, 0) - d, S.f(x, y, z + e, S.P, 0) - d], l = Math.hypot(...g) || 1; x += g[0] / l * off; y += g[1] / l * off; z += g[2] / l * off; } return [x, y, z]; },
@@ -218,6 +219,7 @@ export function buildYeu(key, M) {
       const q = i / (D.tails - 1) * 2 - 1, w = t * 1.9 + i * 1.7, hit = c.beat > 0.05 ? c.beat * Math.max(0, Math.sin(t * 9 - i * 0.7)) : 0, fan = q * c.fan * 0.42;
       rot(`t${i}a`, c.tail * 0.7 - run * 0.45 + Math.sin(w) * 0.05 - hit * 1.1, c.tailY * 0.6 + fan * 0.6 + Math.sin(w * 0.8) * 0.07, -fan); rot(`t${i}b`, c.tail * 0.35 - run * 0.3 + Math.sin(w - 0.9) * 0.1 - hit * 0.5, c.tailY * 0.55 + Math.sin(w * 0.8 - 0.9) * 0.1, 0); rot(`t${i}c`, c.tail * 0.2 - run * 0.2 + Math.sin(w - 1.8) * 0.15, c.tailY * 0.5 + Math.sin(w * 0.8 - 1.8) * 0.14, 0); }
     if (B.r0) { rot('r0', c.r0x + br * 0.03, 0, c.r0z); rot('r1', c.r1x - 0.12); rot('q0', c.q0x - br * 0.03, 0, c.q0z); rot('q1', c.q1x - 0.18); rot('top', Math.sin(t * 1.3) * 0.03 + sh * 3, 0, Math.sin(t * 1.05) * 0.04 + sh * 3); }
+    D.extra?.(B, c, t, st, sp, dt);
     // chân bám đất: tính ngược khớp từ vị trí bàn chân
     hp.updateMatrix(); B.chest.updateMatrix(); const mC = _a.multiplyMatrices(hp.matrix, B.chest.matrix), run2 = A && c.run > 0.5;
     if (D.spider) { _m.copy(hp.matrix).invert(); D.spider.forEach((l, q) => { // tám chân: tính gối trong mặt phẳng đứng đi qua chân

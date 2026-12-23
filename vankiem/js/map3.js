@@ -60,7 +60,7 @@ export const M3 = {
   ok: (x, z) => rim(x, z) < 0.93 && vilD(x, z) > 8 && holeD(x, z) > 2 && Math.hypot(x - SPA[0], z - SPA[1]) > 11 && !KEEP.some(([c, r]) => Math.hypot(x - c[0], z - c[1]) < r + 1.5),
   mob(x, z) { const w = tri(B.W, x, z) < 0 ? [0.2, 0.7, 0.1] : x > 30 ? [0.5, 0.15, 0.35] : [0.35, 0.25, 0.4]; let r = Math.random(); for (let i = 0; i < 3; i++) if ((r -= w[i]) < 0) return i; return 0; },
   depth: z => Math.min(1, Math.max(0, (-30 - z) / 165)),
-  ice: (x, z) => tri(B.W, x, z) < -0.6 && holeD(x, z) > 0.2, // đang đứng trên mặt băng: chạy nhanh hơn nhưng trượt theo quán tính
+  ice: (x, z) => tri(B.W, x, z) < -0.6 && holeD(x, z) > 0.2 || !!M3.fz && Math.hypot(x - M3.fz.x, z - M3.fz.z) < M3.fz.r, // đang đứng trên mặt băng: chạy nhanh hơn nhưng trượt theo quán tính
   warm: (x, z) => spa(x, z), wet, places: PLACES,
 };
 const GLSL = `uniform sampler2D tN, tM, tH; uniform vec4 uB; uniform float uSh;

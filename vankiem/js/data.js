@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — dữ liệu game (cảnh giới, vùng đất, yêu thú, trang bị, linh thú, thần binh)
 
-export const VERSION = '0.23.0';
+export const VERSION = '0.24.0';
 
 // ---------- Cảnh giới tu luyện: mỗi cảnh giới 10 tầng (10 cấp) ----------
 export const REALMS = [
@@ -192,10 +192,10 @@ export const MOBS = {
   huyetho: { n: 'Huyết Hồ Mẫu', arch: 'yeu', at: 'charge', spd: 4.6, hp: 1.5, atk: 1, boss: 1, yeu: 1, look: { yeu: 'homau', body: 0x8f1f2a, acc: 0xffd0d0, ear: 'fox', tails: 6, size: 2.0, eye: 0xffee55, glow: 0xff3355 } },
 
   cotbang: { n: 'Cột băng có người', arch: 'cot', at: 'melee', spd: 0, hp: 1, atk: 0, look: {} },
-  tuyetlang: { n: 'Tuyết Lang', arch: 'quad', at: 'charge', spd: 4.4, hp: 1.0, atk: 1.15, look: { body: 0xeef3f8, acc: 0x9cc4e8, ear: 'wolf', tails: 1, size: 0.9, eye: 0x4ad0ff } },
-  bangtinh: { n: 'Băng Tinh', arch: 'blob', at: 'ranged', spd: 2.2, hp: 0.9, atk: 1.1, look: { body: 0x9fdcff, acc: 0xffffff, size: 0.8, crystal: 1, glow: 0xb8ecff, eye: 0x1a4a8a } },
-  tuyetnhan: { n: 'Tuyết Nhân', arch: 'biped', at: 'melee', spd: 2.0, hp: 1.8, atk: 1.3, look: { body: 0xf2f2f2, acc: 0x9aa9b8, size: 1.4, furry: 1, eye: 0x2a6aff } },
-  banggiaoboss: { n: 'Băng Giao Vương', arch: 'serpent', at: 'ranged', spd: 3.0, hp: 1, atk: 1, boss: 1, look: { body: 0x6fb8e8, acc: 0xeaf8ff, size: 2.0, horns: 1, glow: 0x9be8ff, eye: 0xffffff } },
+  tuyetlang: { n: 'Tuyết Lang', arch: 'yeu', at: 'charge', spd: 4.4, hp: 1.0, atk: 1.15, yeu: 1, look: { yeu: 'tuyet', body: 0xeef3f8, acc: 0x9cc4e8, ear: 'wolf', tails: 1, size: 1.12, eye: 0x4ad0ff } },
+  bangtinh: { n: 'Băng Tinh', arch: 'yeu', at: 'ranged', spd: 2.2, hp: 0.9, atk: 1.1, yeu: 1, look: { yeu: 'tinh', body: 0x9fdcff, acc: 0xffffff, size: 1.1, crystal: 1, glow: 0xb8ecff, eye: 0x1a4a8a } },
+  tuyetnhan: { n: 'Tuyết Nhân', arch: 'yeu', at: 'melee', spd: 2.0, hp: 1.8, atk: 1.3, yeu: 1, look: { yeu: 'nhan', body: 0xf2f2f2, acc: 0x9aa9b8, size: 1.12, furry: 1, eye: 0x2a6aff } },
+  banggiaoboss: { n: 'Băng Giao Vương', arch: 'yeu', at: 'ranged', spd: 3.0, hp: 1, atk: 1, boss: 1, yeu: 1, look: { yeu: 'giao', body: 0x6fb8e8, acc: 0xeaf8ff, size: 1.25, horns: 1, glow: 0x9be8ff, eye: 0xffffff } },
 
   hoalinh: { n: 'Hỏa Linh', arch: 'blob', at: 'ranged', spd: 2.8, hp: 0.8, atk: 1.2, look: { body: 0xff6a2a, acc: 0xffd24a, size: 0.7, flame: 1, glow: 0xff8a3a, eye: 0x2a0a00 } },
   dungnham: { n: 'Dung Nham Thạch Nhân', arch: 'biped', at: 'melee', spd: 1.7, hp: 2.0, atk: 1.3, look: { body: 0x3a3030, acc: 0xff5a1a, size: 1.5, rocky: 1, eye: 0xffaa2a, glow: 0xff5a1a } },
