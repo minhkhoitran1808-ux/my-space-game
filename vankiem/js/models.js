@@ -3,6 +3,7 @@ import { buildYeu } from './yeuthu.js';
 import * as THREE from 'three';
 import { patch } from './look.js';
 import { dressHero } from './hero.js';
+import { buildItem, isSword } from './weapon.js';
 
 // ---------- vật liệu & hình khối dùng chung ----------
 let gradTex;
@@ -693,7 +694,7 @@ export function buildCreature(arch, L, scale = 1) {
 
 // Ảnh chân dung cho giao diện (vẽ một lần vào canvas 2D)
 let pr;
-export function portrait(arch, L, size = 160, angle = 0.6) {
+function studio() {
   if (!pr) {
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
     renderer.setPixelRatio(1);
@@ -703,6 +704,10 @@ export function portrait(arch, L, size = 160, angle = 0.6) {
     const cam = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
     pr = { renderer, scene, cam };
   }
+  return pr;
+}
+export function portrait(arch, L, size = 160, angle = 0.6) {
+  studio();
   pr.renderer.setSize(size, size, false);
   const c = arch === 'hero' ? buildHero(L) : buildCreature(arch, L, 1);
   const root = c.root;
@@ -723,4 +728,12 @@ export function portrait(arch, L, size = 160, angle = 0.6) {
   pr.scene.remove(root);
   c.M.dispose();
   return url;
+}
+
+// Hình một món trang bị: kiếm nằm chéo, món khác nhìn hơi nghiêng
+export function itemShot(key, size = 144, o = {}) {
+  studio(); pr.renderer.setSize(size, size, false); const M = new Mats(), sw = isSword(key), g = buildItem(key, M, undefined, 0.22), root = new THREE.Group(); root.add(g);
+  if (sw) { g.scale.set(o.up ? 1 : 1.75, 1, o.up ? 1 : 1.5); g.position.y = -0.46; g.rotation.y = -0.42; const t = new THREE.Group(); root.add(t); t.add(g); t.rotation.z = o.up ? 0 : -0.76; } else g.rotation.set(0.12, -0.38, 0);
+  pr.scene.add(root); root.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(root), c = b.getCenter(new THREE.Vector3()), z = b.getSize(new THREE.Vector3()), d = Math.max(z.x, z.y) * 0.5 / Math.tan(16 * Math.PI / 180) * 1.06 + z.z / 2;
+  pr.cam.position.set(c.x, c.y, c.z + d); pr.cam.lookAt(c); pr.renderer.render(pr.scene, pr.cam); const url = pr.renderer.domElement.toDataURL('image/png'); pr.scene.remove(root); M.dispose(); return url;
 }

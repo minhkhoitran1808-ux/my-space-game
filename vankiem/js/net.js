@@ -2,6 +2,7 @@
 // Mọi dữ liệu nhận được từ người khác đều là dữ liệu không tin cậy: được kiểm tra và giới hạn trước khi dùng.
 import { S, emit, calcStats, power, saveLocal, setState } from './state.js';
 import { BEAST_BY } from './data.js';
+import { lookKey, okLook } from './weapon.js';
 
 const num = (v, a, b, d = 0) => { v = +v; return Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d; };
 const str = (v, n = 16) => String(v ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').slice(0, n);
@@ -48,7 +49,7 @@ export class Net {
     const st = calcStats();
     const s = {};
     for (const k of ['atk', 'hp', 'def', 'crit', 'cdmg', 'aspd', 'ls', 'skill', 'cdr', 'team']) s[k] = Math.round(st[k] * 10) / 10;
-    return { ...this.profile(), st: s, fx: st.fx, glow: this.game.weaponGlow(), look: S.look || null, b: S.team.map(id => [id, S.beasts[id]?.s || 1]) };
+    return { ...this.profile(), st: s, fx: st.fx, glow: this.game.weaponGlow(), w: S.eq.wpn ? lookKey(S.eq.wpn) : '', look: S.look || null, b: S.team.map(id => [id, S.beasts[id]?.s || 1]) };
   }
   setupLobby() {
     const R = this.room;
@@ -149,7 +150,7 @@ export class Net {
       for (const [k, m] of [['sex', 1], ['hs', 4], ['wide', 1], ['stern', 2]]) if (Number.isInteger(f.look[k])) look[k] = num(f.look[k], 0, m);
     }
     if (look.robe === undefined) Object.assign(look, { robe: 0x3a4a78, robe2: 0xa8c4f0 }); // cùng vẻ mặc định thì đổi áo lam cho dễ phân biệt
-    return { ...p, name: p.n, st, beasts, look, glow: Number.isInteger(f.glow) ? num(f.glow, 0, 0xffffff) : 0x9fdcff };
+    return { ...p, name: p.n, st, beasts, look, w: okLook(f.w) ? String(f.w) : '', glow: Number.isInteger(f.glow) ? num(f.glow, 0, 0xffffff) : 0x9fdcff };
   }
   sendState(g) { this.duelRoom?.presence({ g }).catch(() => {}); }
   sendHit(h) { this.duelRoom?.emit('hit', h).catch(() => {}); }

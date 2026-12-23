@@ -4,7 +4,7 @@ import { breathe, breathR, medRate } from './med.js';
 import { initTribUi, openTribPrep, closeTribPrep, tribHud } from './tribui.js';
 import {
   ZONES, MOBS, SKILLS, SKILL_BY, ELEM, LINKS, LINK_WHEN, GUARDS, ULTS, REACTIONS, QI_MAX, BOOK_DROPS, PAGES_LEARN, TIER_MAX, tierCost, STORY, Q1, NPC1, SLOTS, SLOT_BY, GRADES, STAT_NAMES, PCT_STATS, DIVINE, DIVINE_BY, BEASTS, BEAST_BY, CRAR,
-  ROLE_NAMES, BSTAT_NAMES, SHIELD, TOWER_UNLOCK, towerFloor, DUNGEONS, DUN_FREE, SETS, MED, medHp, medDef, GACHA, PILLS, REALMS, realmOf, ACH, DAILY, RANKS, rankOf, DAO_NAMES, LEVEL_CAP, VERSION,
+  ITEM_NAMES, ROLE_NAMES, BSTAT_NAMES, SHIELD, TOWER_UNLOCK, towerFloor, DUNGEONS, DUN_FREE, SETS, MED, medHp, medDef, GACHA, PILLS, REALMS, realmOf, ACH, DAILY, RANKS, rankOf, DAO_NAMES, LEVEL_CAP, VERSION,
 } from './data.js';
 import {
   S, on, emit, calcStats, power, powerSplit, powerWith, itemMain, itemName, equip, unequip, bestEquip, enhance, enhCost,
@@ -12,8 +12,10 @@ import {
   claimDaily, claimLogin, readyCount, ensureDaily, canBreak, foundation, maxedRealm, pillFor, expNeed, saveLocal, wipe,
   setState, rnd, ri, pick, track, beastMult, BAG_CAP, skillTier, canUpgrade, upgradeSkill, setSlot, storyState, claimStory, setCount, dunLeft, medState, rewardText,
 } from './state.js';
-import { neState, nePower, tierOf, EYES, NE_MAX } from './nedon.js';
-import { defaultKit, ultOf } from './skills.js';
+import { itemShot } from './models.js';
+import { lookKey } from './weapon.js';
+import { neState, nePower, tierOf, EYES, NE_MAX, fastAt } from './nedon.js';
+import { defaultKit, ultOf, quickOf } from './skills.js';
 import { portrait } from './models.js';
 import { sfx, vib, applyVol } from './audio.js';
 import { DUEL_HP } from './game.js';
@@ -498,8 +500,13 @@ function go(k) {
 function slotBtn(it, k, label) {
   if (!it) return `<button class="slot" data-k="${k}"><span class="sn">${label}</span><span class="it muted">Trống</span><span></span></button>`;
   const g = GRADES[it.g];
-  return `<button class="slot" data-id="${it.id}" style="border-color:${g.c}"><span class="sn">${label}</span><span class="it" style="color:${g.c}">${esc(itemName(it))}</span><span class="lv">Cấp ${it.il}</span>${it.e ? `<span class="e">+${it.e}</span>` : ''}${it.lock ? '<span class="lock-i">Khóa</span>' : ''}</button>`;
+  return `<button class="slot" data-id="${it.id}" style="border-color:${g.c}"><span class="sn">${label}</span>${itemImg(it)}<span class="it" style="color:${g.c}">${esc(itemName(it))}</span><span class="lv">Cấp ${it.il}</span>${it.e ? `<span class="e">+${it.e}</span>` : ''}${it.lock ? '<span class="lock-i">Khóa</span>' : ''}</button>`;
 }
+// hình trang bị: vẽ dần từng món ở nhịp rảnh, món nào vẽ rồi thì giữ lại dùng
+const ICO = {}, icoQ = []; let icoT = 0;
+function icoPump() { const t0 = performance.now(); icoT = 0; while (icoQ.length && performance.now() - t0 < 10) { const k = icoQ.shift(); try { ICO[k] = itemShot(k, 144); } catch (e) { ICO[k] = ''; } for (const i of document.querySelectorAll('img.ic')) if (i.dataset.k === k) i.src = ICO[k]; } if (icoQ.length) icoT = setTimeout(icoPump, 16); }
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+function itemImg(it, cls = '') { const k = typeof it === 'string' ? it : lookKey(it); if (ICO[k] === undefined && !icoQ.includes(k)) { icoQ.push(k); icoT ||= setTimeout(icoPump, 0); } return `<img class="ic ${cls}" data-k="${esc(k)}" src="${ICO[k] || BLANK}" alt="">`; }
 let bagFilter = 'all';
 function pChar(pb, t) {
   if (t === 'eq') {
@@ -517,7 +524,7 @@ function pChar(pb, t) {
     let items = S.bag.filter(it => bagFilter === 'all' || it.s === bagFilter);
     items = items.map(it => ({ it, d: powerWith(it) - cur })).sort((a, b) => b.it.g - a.it.g || b.d - a.d);
     pb.innerHTML = `<div class="chips">${[['all', 'Tất cả'], ...SLOTS.map(s => [s.k, s.n])].map(([k, n]) => `<button data-f="${k}" class="${bagFilter === k ? 'on' : ''}">${n}</button>`).join('')}</div>
-      <div class="bag">${items.map(({ it, d }) => { const g = GRADES[it.g]; return `<button class="slot" data-id="${it.id}" style="border-color:${g.c}"><span class="sn">${SLOT_BY[it.s].n} · ${it.il}</span><span class="it" style="color:${g.c}">${esc(itemName(it))}</span><span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲ ' + fmt(d) : d < 0 ? '▼ ' + fmt(-d) : '='}</span>${it.e ? `<span class="e">+${it.e}</span>` : ''}${it.lock ? '<span class="lock-i">Khóa</span>' : ''}</button>`; }).join('') || '<p class="muted">Túi trống. Đánh yêu thú để nhặt trang bị.</p>'}</div>
+      <div class="bag">${items.map(({ it, d }) => { const g = GRADES[it.g]; return `<button class="slot" data-id="${it.id}" style="border-color:${g.c}"><span class="sn">${SLOT_BY[it.s].n} · ${it.il}</span>${itemImg(it)}<span class="it" style="color:${g.c}">${esc(itemName(it))}</span><span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲ ' + fmt(d) : d < 0 ? '▼ ' + fmt(-d) : '='}</span>${it.e ? `<span class="e">+${it.e}</span>` : ''}${it.lock ? '<span class="lock-i">Khóa</span>' : ''}</button>`; }).join('') || '<p class="muted">Túi trống. Đánh yêu thú để nhặt trang bị.</p>'}</div>
       <h3>Phân giải hàng loạt</h3><div class="card"><div class="row" style="flex-wrap:wrap"><span class="grow">Phân giải mọi món không khóa, không phải thần binh hay đồ bộ, từ phẩm</span>
       <select id="salvG">${GRADES.slice(0, 4).map((g, i) => `<option value="${i}" ${i === 1 ? 'selected' : ''}>${g.n} trở xuống</option>`).join('')}</select>
       <button class="btn sm red" id="salvBtn">Phân giải</button></div><p class="tip">Nhận Tinh thiết và Bạc để cường hóa.</p></div>`;
@@ -560,7 +567,7 @@ function itemModal(it) {
   const c = enhCost(it);
   const draw = msg => {
     const c = enhCost(it);
-    modal(`<h2 style="color:${g.c}">${esc(itemName(it))}${it.e ? ` +${it.e}` : ''}</h2>
+    modal(`<div class="ibig" style="--g:${g.c}">${itemImg(it)}</div><h2 style="color:${g.c}">${esc(itemName(it))}${it.e ? ` +${it.e}` : ''}</h2>
       <div class="muted">${g.n} · ${sl.n} · Cấp ${it.il}${it.src === 'gacha' ? ' · Từ Thần Binh Các' : ''}${equipped ? ' · Đang mặc' : ''}</div>
       <div class="card" style="margin-top:10px"><div class="stats" style="grid-template-columns:1fr">
         <div><span>${STAT_NAMES[sl.main]}</span><b>${sv(sl.main, itemMain(it))}</b></div>
@@ -728,16 +735,15 @@ function pGacha(pb, t) {
         <h3 class="serif">Thần Binh Các</h3><p>Trang bị Huyền phẩm trở lên. Thiên phẩm và Tiên phẩm có thể là thần binh mang thần thông.</p></div>
       <div class="rates">${['Huyền', 'Địa', 'Thiên', 'Tiên'].map((n, i) => `<div><b style="color:${GRADES[i + 2].c}">${n}</b>${(g.rates[i] * 100).toFixed(1)}%</div>`).join('')}</div>
       <div class="card"><div>Bảo hiểm Thiên phẩm trở lên: <b>${g.pityHi - P.wHi}</b> lượt nữa</div><div>Bảo hiểm Tiên phẩm: <b>${g.pityTop - P.wTop}</b> lượt nữa</div><div class="muted">Cấp trang bị theo cấp của bạn (tối thiểu 5).</div></div>
-      <h3>Thần binh</h3><div class="list">${DIVINE.map(d => `<div class="li"><div class="t"><b style="color:${GRADES[d.g].c}">${d.n}</b><span class="muted">${d.d}</span></div></div>`).join('')}</div>
+      <h3>Thần binh</h3><div class="list">${DIVINE.map(d => `<div class="li">${itemImg('wpn:' + d.id, 'li-ic')}<div class="t"><b style="color:${GRADES[d.g].c}">${d.n}</b><span class="muted">${d.d}</span></div></div>`).join('')}</div>
       <p class="muted">Có ${fmt(S.stones)} Linh thạch${S.tickets.weapon ? ` · ${S.tickets.weapon} vé Thần Binh` : ''}</p>
       <div class="pull"><button class="btn" data-n="1">Triệu hồi 1<small>${S.tickets.weapon ? '1 vé' : g.cost + ' Linh thạch'}</small></button><button class="btn gold" data-n="10">Triệu hồi 10<small>${S.tickets.weapon >= 10 ? '10 vé' : g.cost * Math.max(0, 10 - S.tickets.weapon) + ' Linh thạch'}</small></button></div>`;
-    pb.onclick = e => { const b = e.target.closest('[data-n]'); if (!b) return; const r = pullWeapon(+b.dataset.n); if (!r) return toast('Không đủ Linh thạch'); showPull(r.map(it => ({ sword: it.s === 'wpn', n: itemName(it), c: GRADES[it.g].c, r: it.g - 2, hi: it.g >= 4, tag: it.dv ? 'Thần binh' : SLOT_BY[it.s].n }))); render(); };
+    pb.onclick = e => { const b = e.target.closest('[data-n]'); if (!b) return; const r = pullWeapon(+b.dataset.n); if (!r) return toast('Không đủ Linh thạch'); showPull(r.map(it => ({ item: itemImg(it), n: itemName(it), c: GRADES[it.g].c, r: it.g - 2, hi: it.g >= 4, tag: it.dv ? 'Thần binh' : SLOT_BY[it.s].n }))); render(); };
   }
 }
-function swordSvg(c) { return `<svg viewBox="0 0 60 80" style="flex:1;width:100%"><g transform="rotate(20 30 40)"><rect x="28" y="6" width="4" height="48" fill="#eaf6ff"/><polygon points="28,6 32,6 30,0" fill="#eaf6ff"/><rect x="29" y="8" width="2" height="44" fill="${c}"/><rect x="21" y="53" width="18" height="3" fill="#e6c068"/><rect x="28.5" y="56" width="3" height="12" fill="#2a3a3a"/></g></svg>`; }
 function showPull(cards) {
   saveLocal();
-  modal(`<h2>Kết quả triệu hồi</h2><div class="res">${cards.map((c, i) => `<div class="rc ${c.hi ? 'hi' : ''}" style="--glow:${c.c}" data-i="${i}"><div class="in"><div class="f"></div><div class="b" style="border-color:${c.c}">${c.img ? `<img src="${c.img}" alt="">` : swordSvg(c.c)}<span style="color:${c.c}">${esc(c.n)}</span><em>${esc(c.tag)}</em></div></div></div>`).join('')}</div>
+  modal(`<h2>Kết quả triệu hồi</h2><div class="res">${cards.map((c, i) => `<div class="rc ${c.hi ? 'hi' : ''}" style="--glow:${c.c}" data-i="${i}"><div class="in"><div class="f"></div><div class="b" style="border-color:${c.c}">${c.img ? `<img src="${c.img}" alt="">` : c.item || ''}<span style="color:${c.c}">${esc(c.n)}</span><em>${esc(c.tag)}</em></div></div></div>`).join('')}</div>
     <div class="acts"><button class="btn ghost" data-a="all">Lật hết</button><button class="btn" data-a="close">Xong</button></div>`, false);
   const els = [...$('mb').querySelectorAll('.rc')];
   let i = 0;
@@ -790,14 +796,14 @@ function dunResult({ win, dun, wave, loot, rewarded, left }) {
 }
 // Né Đòn: bậc hiện tại, cách luyện, và đang nhìn thấu yêu thú vùng này tới đâu
 function neCard() {
-  const s = neState(), Z = ZONES[S.zone], P = nePower(), row = (n, d) => { const t = EYES[tierOf(P - d)]; return `<div class="row" style="padding:5px 0;border-top:1px solid var(--line)"><div class="grow">${n}</div><b style="color:${t.c}">${t.n}</b></div>`; };
+  const s = neState(), Z = ZONES[S.zone], P = nePower(), row = (n, d) => { const t = EYES[tierOf(P - d)], f = fastAt(P - d); return `<div class="row" style="padding:5px 0;border-top:1px solid var(--line)"><div class="grow">${n}</div><span class="muted">${f > 1 ? `Đòn nhanh ${f.toFixed(2).replace('.', ',')}×` : ''}</span><b style="color:${t.c}">${t.n}</b></div>`; };
   const top = Math.min(Z.lv[1], Math.max(Z.lv[0], S.lv));
   return `<h3>Né Đòn</h3><div class="card"><div class="row"><div class="grow"><b style="color:#7fe6ff;font-size:17px">Né Đòn bậc ${s.n}</b><span class="muted"> / ${NE_MAX}</span></div><span>Thân pháp <b>${P}</b></span></div>
     <div class="pg" style="height:10px;margin-top:8px"><i style="width:${s.full ? 100 : Math.min(100, s.x / s.need * 100)}%;background:linear-gradient(90deg,#2f8fae,#7fe6ff)"></i></div>
     <div class="muted">${s.full ? 'Đã đạt bậc cao nhất' : `${Math.floor(s.x)} / ${s.need} điểm. Né trúng lúc một đòn sắp đánh vào người thì được điểm, quái càng mạnh điểm càng nhiều.`}</div>
     ${s.capped ? `<p style="margin:8px 0 0;color:var(--gold)">Bậc Né Đòn đã chạm mức tu vi cho phép. Lên cấp ${S.lv + 1} để luyện tiếp.</p>` : ''}
     <div style="margin-top:10px">${row(`Yêu thú cấp ${top}`, top)}${row(`Tinh anh cấp ${top}`, top + 3)}${row(`Yêu vương cấp ${Z.lv[1]}`, Z.lv[1] + 6)}</div>
-    <p class="tip">Thân pháp bằng cấp nhân vật cộng bậc Né Đòn. Kém con quái thì dấu đỏ không hiện. Hơn nó càng nhiều, dấu hiện càng sớm. Hơn từ 12 điểm thì thấy trước cả tên chiêu lẫn hướng đánh.</p></div>`;
+    <p class="tip">Thân pháp bằng cấp nhân vật cộng bậc Né Đòn. Mỗi con quái mạnh yếu khác nhau. Kém nó thì dấu đỏ không hiện, và nó càng mạnh thì ra đòn càng nhanh. Hơn nó càng nhiều, dấu hiện càng sớm. Hơn từ 12 điểm thì thấy trước cả tên chiêu lẫn hướng đánh.</p></div>`;
 }
 function medCard() {
   const s = medState(), t = s.t, n = t + 1;
@@ -872,10 +878,10 @@ function makeBot(f) {
   const robes = [[0x2a2a34, 0x8a1f2a, 0x6a2a2a], [0xf2e9d8, 0x3a5a9a, 0x9fc0ff], [0x3a2a4a, 0xc98fe0, 0xe0c0ff], [0x1f3a2a, 0xe6c068, 0xfff0b0], [0xe8e8ee, 0xd9463b, 0xffb0a0]];
   const rb = pick(robes);
   const lvl = S.lv;
-  return { name: pick(DAO_NAMES), lv: lvl, st: o, cp: power(o), r: Math.max(800, Math.round(S.pvp.rating + (f - 1) * 400 + ri(-30, 30))), beasts, look: { lite: 1, sex: ri(0, 1), hs: ri(0, 4), robe: rb[0], robe2: rb[1], eye: rb[2], wide: ri(0, 1), stern: ri(0, 2), hair: pick([0x1b1820, 0xd8d8e0, 0x5a3a2a]) }, glow: pick([0xff6a5a, 0xb07cff, 0x6ff0c0, 0xffd76a]), kit: defaultKit(lvl, true), wel: pick(['kiem', 'loi', 'bang', 'hoa', 'phong']) };
+  return { name: pick(DAO_NAMES), lv: lvl, st: o, cp: power(o), r: Math.max(800, Math.round(S.pvp.rating + (f - 1) * 400 + ri(-30, 30))), beasts, look: { lite: 1, sex: ri(0, 1), hs: ri(0, 4), robe: rb[0], robe2: rb[1], eye: rb[2], wide: ri(0, 1), stern: ri(0, 2), hair: pick([0x1b1820, 0xd8d8e0, 0x5a3a2a]) }, glow: pick([0xff6a5a, 0xb07cff, 0x6ff0c0, 0xffd76a]), w: lookKey(f > 1.1 ? { s: 'wpn', dv: pick(DIVINE).id } : { s: 'wpn', nm: pick(ITEM_NAMES.wpn), g: f < 1 ? ri(1, 2) : ri(2, 4) }), kit: defaultKit(lvl, true), wel: pick(['kiem', 'loi', 'bang', 'hoa', 'phong']) };
 }
 let bots = null;
-const duelTip = '<p class="tip">Trong luận kiếm, mỗi chiêu thức có một nhịp vận công. Vùng đỏ dưới đất là nơi chiêu của đối thủ sắp đánh vào, luôn hiện rõ dù bậc Né Đòn cao hay thấp. Vùng xanh là chiêu của bạn. Lướt giữa lúc vận công thì huỷ chiêu.</p>';
+const duelTip = '<p class="tip">Trong luận kiếm, mỗi chiêu thức có một nhịp vận công. Vùng đỏ dưới đất là nơi chiêu của đối thủ sắp đánh vào, luôn hiện dù bậc Né Đòn cao hay thấp. Ai có lực chiến cao hơn thì vận công nhanh hơn, nên gặp đối thủ mạnh hơn nhiều, vùng đỏ chỉ loé lên là trúng. Vùng xanh là chiêu của bạn. Lướt giữa lúc vận công thì huỷ chiêu.</p>';
 function pDuel(pb, t) {
   ensureDaily();
   if (t === 'live') {
@@ -892,7 +898,7 @@ function pDuel(pb, t) {
     const used = S.daily.prog.aiWin || 0;
     bots ||= [0.85, 1, 1.18].map(makeBot);
     pb.innerHTML = rankCard() + `<h3>Luyện kiếm với bóng</h3><p class="muted" style="margin-top:0">Đối thủ là bóng kiếm do máy điều khiển, mạnh xấp xỉ bạn. Phần thưởng cho 5 trận thắng mỗi ngày (${Math.min(5, used)}/5).</p>
-      <div class="list">${bots.map((b, i) => `<div class="li"><img src="${port('bot' + i + b.name + b.look.robe, 'hero', b.look, 120, 0.4)}" width="56" height="56" alt=""><div class="t"><b>${esc(b.name)}</b><span class="muted">Cấp ${b.lv} · Lực chiến ${fmt(b.cp)} · ${b.r} điểm</span></div><button class="btn sm red" data-b="${i}">Luận kiếm</button></div>`).join('')}</div>
+      <div class="list">${bots.map((b, i) => `<div class="li"><img src="${port('bot' + i + b.name + b.look.robe, 'hero', b.look, 120, 0.4)}" width="56" height="56" alt=""><div class="t"><b>${esc(b.name)}</b><span class="muted">Cấp ${b.lv} · Lực chiến ${fmt(b.cp)} · ${b.r} điểm${(q => q < 0.9 ? ` · <span class="down">Ra chiêu nhanh gấp ${(1 / q).toFixed(1).replace('.', ',')}</span>` : q > 1.1 ? ' · <span class="up">Ra chiêu chậm hơn thường</span>' : '')(quickOf(power({ ...b.st, team: 0 }) / power({ ...calcStats(), team: 0 })))}</span></div><button class="btn sm red" data-b="${i}">Luận kiếm</button></div>`).join('')}</div>
       <div class="row" style="margin-top:10px"><button class="btn sm ghost" id="reroll">Đổi đối thủ</button></div>${duelTip}`;
     pb.onclick = e => {
       const b = e.target.closest('[data-b]');

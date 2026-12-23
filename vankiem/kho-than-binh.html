@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kho Thần Binh</title>
+<meta name="claude:search" content="Kho vũ khí và trang bị 3D của game tiên hiệp Vân Kiếm Lục: mười bốn thanh kiếm, gồm sáu kiểu kiếm thường ở sáu phẩm và tám thần binh, cùng mũ, áo, hộ uyển, giày, ngọc bội. Người xem chạm một món để xoay xem 3D, đổi phẩm, hoặc cho nhân vật cầm thử rồi vung kiếm. Còn gọi là bộ sưu tập kiếm, weapon viewer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Noto+Serif:wght@700;900&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+<style>
+:root{--bg:#122a2c;--pan:#1a383a;--ink:#f3efe2;--dim:#b3c9c2;--gold:#f0d48a;--line:#ffffff24;--g:#b9bfb6}
+*{box-sizing:border-box}html,body{margin:0;height:100%}body{background:var(--bg);color:var(--ink);font:16px/1.45 'Be Vietnam Pro','DejaVu Sans',sans-serif;display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,420px);height:100dvh;overflow:hidden}
+button{font:600 15px 'Be Vietnam Pro',sans-serif;color:inherit;background:var(--pan);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer;touch-action:manipulation}button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}button.on{background:var(--gold);border-color:var(--gold);color:#241a08}
+#stage{position:relative;min-width:0;min-height:0;background:radial-gradient(ellipse at 50% 56%,color-mix(in srgb,var(--g) 38%,var(--bg)),var(--bg) 66%);transition:--g .2s}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#cap{position:absolute;inset-inline:20px;top:calc(16px + env(safe-area-inset-top));pointer-events:none}h1{font:900 34px/1.1 'Noto Serif','DejaVu Serif',serif;margin:0;color:var(--g);text-shadow:0 2px 8px #0008;text-wrap:balance}#cap p{margin:4px 0 0;color:var(--dim)}
+#ctl{position:absolute;inset-inline:16px;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:8px;justify-content:center}#gr{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}#gr button{padding:0 12px;color:var(--c)}#gr button.on{background:var(--c);border-color:var(--c);color:#14201f}
+#side{overflow:auto;padding:14px 14px calc(20px + env(safe-area-inset-bottom));border-inline-start:1px solid var(--line)}#tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}#tabs button{padding:0 12px;min-height:44px}h2{font:700 19px 'Noto Serif','DejaVu Serif',serif;margin:14px 0 8px}
+.gd{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}.gd button{padding:6px 5px 8px;display:flex;flex-direction:column;align-items:center;font-size:13px;font-weight:600;line-height:1.25;color:var(--ink);background:var(--pan)}.gd button.on{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}.gd img{width:84px;height:84px;object-fit:contain}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);font:700 22px 'Noto Serif',serif;text-align:center;padding:24px}[hidden]{display:none!important}
+@media(max-width:760px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,54fr) minmax(0,46fr)}#side{border-inline-start:0;border-top:1px solid var(--line)}h1{font-size:26px}#cap{inset-inline:16px;top:calc(10px + env(safe-area-inset-top))}#gr button{padding:0 9px;font-size:13px}.gd{grid-template-columns:repeat(auto-fill,minmax(92px,1fr))}.gd img{width:70px;height:70px}}
+</style>
+</head>
+<body>
+<main id="stage"><canvas id="cv" aria-label="Mô hình 3D của món đang xem, kéo để xoay"></canvas><div id="cap"><h1 id="nm"></h1><p id="ds"></p></div><div id="ctl"><div id="gr"></div><button id="hold">Cầm thử</button><button id="swing" hidden>Vung kiếm</button></div></main>
+<aside id="side"><div id="tabs"></div><div id="list"></div></aside>
+<div id="load">Đang mở kho…</div>
+<script type="module">
+const $ = i => document.getElementById(i), start = async st => {
+  let THREE, D, M, W; try { [THREE, D, M, W] = await Promise.all([import('three'), import('./js/data.js'), import('./js/models.js'), import('./js/weapon.js')]); } catch (e) { console.error(e); $('load').textContent = 'Không tải được. Hãy kiểm tra mạng rồi mở lại trang.'; return; }
+  let R; try { R = new THREE.WebGLRenderer({ canvas: $('cv'), antialias: true, alpha: true }); } catch (e) { $('load').textContent = 'Máy này chưa bật WebGL nên không vẽ được 3D.'; return; }
+  R.setPixelRatio(Math.min(2, devicePixelRatio)); const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.1, 60); sc.add(new THREE.HemisphereLight(0xffffff, 0x4a6a70, 1.7)); const dl = new THREE.DirectionalLight(0xffffff, 2.3); dl.position.set(2, 4, 4); sc.add(dl);
+  const TB = [['wpn', 'Kiếm'], ...D.SLOTS.filter(s => s.k !== 'wpn').map(s => [s.k, s.n])], DV = D.DIVINE;
+  let tab = TB.some(t => t[0] === st.tab) ? st.tab : 'wpn', key = W.okLook(st.key) ? st.key : 'wpn:thaihu', gr = 3, hold = false, obj = null, mats = null, hero = null, yaw = -0.4, tilt = 0.1, spin = true, atk = -1, combo = 0;
+  const parse = k => { const [s, n, g] = k.split(':'), d = D.DIVINE_BY[n]; return { s, n, g: d ? d.g : +g, d }; };
+  // ảnh nhỏ vẽ dần để trang mở nhanh
+  const IC = {}, q = []; let busy = 0; const pump = () => { busy = 0; const k = q.shift(); if (!k) return; IC[k] = M.itemShot(k, 168); for (const i of document.querySelectorAll('img[data-k]')) if (i.dataset.k === k) i.src = IC[k]; if (q.length) busy = setTimeout(pump, 12); };
+  const img = k => { if (!IC[k] && !q.includes(k)) { q.push(k); busy ||= setTimeout(pump, 0); } return `<img data-k="${k}" src="${IC[k] || 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'}" alt="">`; };
+  const show = () => {
+    const p = parse(key), G = D.GRADES[p.g]; document.body.style.setProperty('--g', G.c); $('nm').textContent = p.d ? p.d.n : D.GRADE_PREFIX[p.g] + p.n; $('ds').textContent = p.d ? `${G.n}. ${p.d.d}` : G.n;
+    if (obj) { sc.remove(obj); mats.dispose(); obj = null; } if (hero) hero.root.visible = false; const sw = p.s === 'wpn'; $('hold').hidden = !sw; $('hold').className = hold && sw ? 'on' : ''; $('swing').hidden = !(hold && sw);
+    if (hold && sw) { if (!hero) { hero = M.buildHero({}); sc.add(hero.root); } hero.root.visible = true; hero.setGlow(W.glowOf(key)); W.wield(hero, key); }
+    else { mats = new M.Mats(); obj = new THREE.Group(); const g = W.buildItem(key, mats, undefined, 0.24); if (sw) g.position.y = -0.42; obj.add(g); sc.add(obj); }
+    $('gr').innerHTML = p.d ? '' : D.GRADES.map((x, i) => `<button data-g="${i}" style="--c:${x.c}" class="${i === p.g ? 'on' : ''}">${x.n.replace(' phẩm', '')}</button>`).join('');
+    for (const b of document.querySelectorAll('.gd button')) b.className = b.dataset.k === key ? 'on' : ''; window.claude?.hot?.snapshot(() => ({ tab, key }));
+  };
+  const list = () => { $('tabs').innerHTML = TB.map(([k, n]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${n}</button>`).join(''); const cell = (k, n, c) => `<button data-k="${k}" class="${k === key ? 'on' : ''}">${img(k)}<span${c ? ` style="color:${c}"` : ''}>${n}</span></button>`;
+    $('list').innerHTML = (tab === 'wpn' ? `<h2>Thần binh</h2><div class="gd">${DV.map(d => cell('wpn:' + d.id, d.n, D.GRADES[d.g].c)).join('')}</div><h2>Kiếm thường</h2>` : '') + `<div class="gd">${D.ITEM_NAMES[tab].map(n => cell(`${tab}:${n}:${gr}`, n)).join('')}</div>`; };
+  $('tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; tab = b.dataset.t; key = tab === 'wpn' ? 'wpn:thaihu' : `${tab}:${D.ITEM_NAMES[tab][0]}:${gr}`; list(); show(); };
+  $('list').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { key = b.dataset.k; show(); } };
+  $('gr').onclick = e => { const b = e.target.closest('[data-g]'); if (!b) return; gr = +b.dataset.g; const p = parse(key); key = `${p.s}:${p.n}:${gr}`; list(); show(); };
+  $('hold').onclick = () => { hold = !hold; yaw = hold ? 0.5 : -0.4; show(); }; $('swing').onclick = () => { if (atk < 0) { atk = 0; combo = combo % 3 + 1; } };
+  let drag = null; const cv = $('cv'); cv.onpointerdown = e => { drag = [e.clientX, e.clientY]; spin = false; cv.setPointerCapture(e.pointerId); }; cv.onpointermove = e => { if (!drag) return; yaw += (e.clientX - drag[0]) * 0.01; tilt = Math.max(-0.6, Math.min(0.7, tilt + (e.clientY - drag[1]) * 0.006)); drag = [e.clientX, e.clientY]; }; cv.onpointerup = cv.onpointercancel = () => { drag = null; };
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) spin = false;
+  let last = performance.now(), W0 = 0, H0 = 0; const frame = now => { const dt = Math.min(0.05, (now - last) / 1000); last = now; const w = $('stage').clientWidth, h = $('stage').clientHeight; if (w !== W0 || h !== H0) { W0 = w; H0 = h; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+    if (spin) yaw += dt * 0.6; const inHand = hero?.root.visible; const sword = key.startsWith('wpn'), free = h - 150, tall = inHand ? 2.15 : sword ? 1.75 : 1.15, wide = inHand ? 1.7 : sword ? 0.6 : 1.25, T = Math.tan(15 * Math.PI / 180) * 2, z = Math.max(tall * h / Math.max(140, free) / T, wide / T / cam.aspect);
+    cam.position.set(0, inHand ? 1.05 : 0, z); cam.lookAt(0, inHand ? 0.98 : 0, 0);
+    if (inHand) { hero.root.rotation.y = yaw; const s = { mode: 'idle', p: 0, t: now / 1000, spd: 0, combo: combo || 1 }; if (atk >= 0) { atk += dt; s.mode = 'atk'; s.p = atk / (combo === 3 ? 0.6 : 0.45); if (s.p >= 1) atk = -1; } hero.pose(s, dt); } else if (obj) obj.rotation.set(tilt, yaw, sword ? -0.32 : 0, 'ZXY');
+    R.render(sc, cam); requestAnimationFrame(frame); };
+  list(); show(); window.__kho = { show, set: k => { key = k; show(); } }; requestAnimationFrame(frame); $('load').hidden = true;
+};
+window.claude?.hot?.ready ? window.claude.hot.ready(d => start(d || {})) : start(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>

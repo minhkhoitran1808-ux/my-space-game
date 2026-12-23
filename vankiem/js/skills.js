@@ -130,6 +130,8 @@ const ZONES_D = {
   'ult:kiem': ['self', 7.4, 0, 0.8], 'ult:loi': ['at', 2.6], 'ult:bang': ['self', 8, 0, 0.6], 'ult:hoa': ['line', 17, 5.4, 0.3], 'ult:phong': ['self', 5.2, 0, 0.6], tia: ['at', 2.6],
 };
 export const windOf = id => id === 'ult:loi' ? 0.2 : id.startsWith('ult:') ? 0.6 : 0.42;
+// thời gian vận công nhân với hệ số này: q = lực chiến của mình chia cho đối thủ
+export const quickOf = q => Math.min(1.35, Math.max(0.28, Math.pow(q > 0 ? q : 1, -1.6)));
 export function duelMark(g, u, id, c, yaw, T, W) {
   const Z = Object.prototype.hasOwnProperty.call(ZONES_D, id) && ZONES_D[id]; if (!Z) return; const [kind, a, b, ex = 0, off = 0.24] = Z, mine = u.isPlayer, col = mine ? 0x2fb4e0 : 0xf01818, gy = g.gy, all = T + ex, sideOf = o => o.team === u.team;
   const L = kind === 'line' || kind === 'fan', yaws = kind === 'fan' ? [yaw - off, yaw, yaw + off] : [yaw], from = () => kind === 'at' ? c : u.pos;
@@ -143,10 +145,10 @@ export function duelMark(g, u, id, c, yaw, T, W) {
   });
 }
 function wind(g, u, slot, id, range) {
-  if (!g.duel || u.remote || u.wound) return false; aim(g, u, range); const ctx = mkCtx(g, u, 0, null, range), T = windOf(id);
+  if (!g.duel || u.remote || u.wound) return false; aim(g, u, range); const ctx = mkCtx(g, u, 0, null, range), T = windOf(id) * (u.quick || 1);
   const w = u.wind = { slot, id, t: T, c: ctx.c, yaw: u.yaw, tgt: ctx.t }; u.castT = T + 0.05; u.atkT = -1;
   if (id !== 'ult:loi') duelMark(g, u, id, w.c, w.yaw, T, w); // sét tuyệt kỹ tự báo từng tia
-  if (u.isPlayer) { g.netFx('warn', { id, x: +w.c.x.toFixed(2), z: +w.c.z.toFixed(2), y: +w.yaw.toFixed(2) }); sfx('whoosh', 0.7); } else if (d2(u.pos, g.player.pos) < 22) sfx('whoosh', 0.8);
+  if (u.isPlayer) { g.netFx('warn', { id, x: +w.c.x.toFixed(2), z: +w.c.z.toFixed(2), y: +w.yaw.toFixed(2), t: +T.toFixed(2) }); sfx('whoosh', 0.7); } else if (d2(u.pos, g.player.pos) < 22) sfx('whoosh', 0.8);
   return true;
 }
 // lướt giữa lúc vận công thì huỷ chiêu, chiêu đó phải chờ một nhịp mới dùng lại được

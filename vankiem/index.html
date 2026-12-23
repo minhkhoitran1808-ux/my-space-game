@@ -222,6 +222,11 @@ h1,h2,h3,.serif{font-family:'Noto Serif',Georgia,serif}
 .bag{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .bag .slot{min-height:64px;padding:6px}
 .bag .slot .it{font-size:12px}
+.slot .ic{display:block;width:100%;height:64px;object-fit:contain;margin:2px 0 4px;pointer-events:none;filter:drop-shadow(0 2px 2px #0008)}
+.bag .slot .ic{height:58px}.bag .slot{justify-content:flex-start;gap:1px}
+.li-ic{width:58px;height:58px;object-fit:contain;flex:none}
+.ibig{height:132px;margin:-2px 0 8px;border-radius:8px;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 60%,color-mix(in srgb,var(--g) 34%,transparent),transparent 68%)}.ibig .ic{height:128px;width:128px;object-fit:contain}
+.rc .b .ic{width:100%;flex:1;object-fit:contain;min-height:0}
 .up{color:#7aff9a;font-weight:700;font-size:12px}.down{color:#ff8a7a;font-size:12px}
 .lock-i{position:absolute;bottom:5px;right:7px;font-size:11px;color:var(--gold)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
@@ -462,7 +467,7 @@ body.lk #hud,body.lk #ov{display:none!important}#lk{position:absolute;inset:0;z-
       <input type="text" id="nameIn" maxlength="16" placeholder="Đạo hiệu của bạn" autocomplete="off" aria-label="Đạo hiệu">
       <button class="btn gold" id="startBtn">Nhập thế</button>
       <button class="btn ghost" id="startLogin" hidden style="margin-top:10px">Đã có tài khoản? Đăng nhập</button>
-      <div class="note">Tiến trình được lưu trên trình duyệt này. Bản thử nghiệm 0.17.</div>
+      <div class="note">Tiến trình được lưu trên trình duyệt này. Bản thử nghiệm 0.18.</div>
     </div>
   </div>
   <div id="load">Đang tụ linh khí…</div>

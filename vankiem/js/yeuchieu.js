@@ -127,7 +127,7 @@ export { begin as yeuCast }; // để phòng thử gọi thẳng một chiêu
 export function yeuStep(g, u, tgt, dist, spd, dt) {
   const K = YSK[u.key], st = u.state, face = Math.atan2(tgt.pos.x - u.pos.x, tgt.pos.z - u.pos.z); u.scd ||= {}; for (const k in u.scd) u.scd[k] -= dt; if (u.howlT > 0) { u.howlT -= dt; spd *= 1.25; } if (u.rage) spd *= 1.15; st.alert = 1; st.glow = (u.rage ? 1.1 : 0) + (u.howlT > 0 ? 0.8 : 0) + (u.elite ? 0.35 : 0);
   if (u.atkT >= 0 && u.act) {
-    const a = u.act, s = a.s; u.atkT += dt; const p = u.atkT / u.atkDur; st.mode = 'atk'; st.k = s.a; st.p = p; a.sp = 0; u.openT = s.open && p > s.open ? 0.1 : 0; if (u.openT && !a.op) { a.op = 1; if ((u.boss || u.elite) && near(g, u.pos, 9)) g.text(u.root.position, 'Sơ hở!', 'link', u.h + 0.5, '#ffe08a'); }
+    dt *= u.fast || 1; const a = u.act, s = a.s; u.atkT += dt; const p = u.atkT / u.atkDur; st.mode = 'atk'; st.k = s.a; st.p = p; a.sp = 0; u.openT = s.open && p > s.open ? 0.1 : 0; if (u.openT && !a.op) { a.op = 1; if ((u.boss || u.elite) && near(g, u.pos, 9)) g.text(u.root.position, 'Sơ hở!', 'link', u.h + 0.5, '#ffe08a'); }
     if (p < s.lock || (s.lock2 && p > s.lock2[0] && p < s.lock2[1])) u.yaw += angD(u.yaw, face) * Math.min(1, dt * (u.boss ? 5 : 7));
     s.tick?.(g, u, tgt, a, p, dt); while (u.act === a && a.ev < (s.ev?.length || 0) && p >= s.ev[a.ev][0]) s.ev[a.ev++][1](g, u, tgt, a);
     if (p >= 1) { u.atkT = -1; u.act = null; u.hop = 0; u.openT = 0; u.cd = rnd(...K.gap) * (u.elite ? 0.8 : 1) * (u.rage ? 0.6 : 1) * (u.howlT > 0 ? 0.7 : 1); } return a.sp || 0;

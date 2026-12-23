@@ -209,7 +209,7 @@ function seatGeo(V) {
   for (const o of l) { o.geometry.dispose(); o.material.dispose(); } return out;
 }
 // gộp các khối con của một khớp theo loại vật liệu; màu nằm trong đỉnh
-function join(list) {
+export function join(list) {
   let nv = 0, ni = 0; for (const o of list) { nv += o.geometry.attributes.position.count; ni += o.geometry.index.count; }
   const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), C = new Float32Array(nv * 3), U = new Float32Array(nv * 2), I = new Uint32Array(ni); let v = 0, q = 0;
   for (const o of list) {

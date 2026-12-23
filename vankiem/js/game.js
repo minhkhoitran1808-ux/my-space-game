@@ -4,9 +4,10 @@ import { yeuStep, dirtStep } from './yeuchieu.js';
 import { MapQuests } from './quest1.js';
 import { ZONES, MOBS, SKILL_BY, BEAST_BY, CRAR, GRADES, PILLS, LEVEL_CAP, WPN_EL, BOOK_DROPS, AFFINITY, SHIELD, BOSS_SIG, ELEM, towerFloor, DUNGEONS, dungeonFloor, BLESS } from './data.js';
 import {
-  S, emit, on, rnd, ri, pick, calcStats, gainExp, rollDrop, addItem, track, itemName, beastMult, saveLocal, addPages, storyState, dunLeft, rollSet,
+  S, emit, on, rnd, ri, pick, calcStats, gainExp, rollDrop, addItem, track, itemName, beastMult, saveLocal, addPages, storyState, dunLeft, rollSet, power,
 } from './state.js';
 import * as SK from './skills.js';
+import { wield, lookKey, okLook } from './weapon.js';
 import { buildHero, buildCreature } from './models.js';
 import { World, heightAt, BOUND, inVillage } from './world.js';
 import { Post, U as LOOK } from './look.js';
@@ -14,7 +15,7 @@ import { sfx, vib } from './audio.js';
 import { startMed, stopMed, tickMed, breathe, breathR } from './med.js';
 import { TVIEW } from './trib.js';
 import { VIEWS, VFOV } from './void.js';
-import { eye, sight, autoSees, dodged, watch, hint } from './nedon.js';
+import { eye, sight, autoSees, dodged, watch, hint, fastOf } from './nedon.js';
 import { crescentGeo, crescentMat, sigilMesh, shieldMat, flyingSword, setOpacity, FXK, warnDisc, warnLine, warnWave } from './fxlib.js';
 
 const V3 = THREE.Vector3;
@@ -271,7 +272,7 @@ export class Game {
   }
   setLook(look) {
     const p = this.player; if (!p) return; const old = p.model, m = buildHero(look || {});
-    this.scene.remove(p.root); old.skel?.dispose(); old.M.dispose(); p.model = m; p.root = m.root; p.root.position.copy(p.pos); p.root.rotation.y = p.yaw; this.scene.add(p.root); m.setGlow(this.weaponGlow()); m.sword.visible = !this.mir;
+    this.scene.remove(p.root); old.skel?.dispose(); old.M.dispose(); p.model = m; p.root = m.root; p.root.position.copy(p.pos); p.root.rotation.y = p.yaw; this.scene.add(p.root); m.setGlow(this.weaponGlow()); this.arm(); m.sword.visible = !this.mir;
   }
   zoom(d) { const C = this.cam; if (this.mir) { this.mir.near = d < 0 ? 1 : 0; return; } if (this.med?.trib) return; if (this.med) { this.med.dist = clamp(this.med.dist + d * 0.5, 1.9, 9); this.med.glide = false; } else C.dist = clamp(C.dist + d, 3.5, 16); }
   joyShow(x, y) { const j = this.joyEl; j.style.display = 'block'; j.style.left = x + 'px'; j.style.top = y + 'px'; this.joyKnob(0, 0); }
@@ -380,10 +381,12 @@ export class Game {
     u.pos.y = this.ground(u.pos.x, u.pos.z);
     this.scene.add(u.root);
     this.units.push(u);
-    if (o.glow) m.setGlow(o.glow);
+    if (o.glow) m.setGlow(o.glow); if (o.isPlayer) wield(m, S.eq.wpn ? lookKey(S.eq.wpn) : ''); else if (o.wpn && okLook(o.wpn)) wield(m, String(o.wpn));
     if (o.team !== undefined && o.beasts) this.attachPets(u, o.beasts);
     return u;
   }
+  // kiếm trên tay đổi theo kiếm đang trang bị
+  arm() { const p = this.player; if (p?.model) wield(p.model, S.eq.wpn ? lookKey(S.eq.wpn) : ''); }
   weaponGlow() {
     const w = S.eq.wpn;
     if (!w) return 0x6a8090;
@@ -395,7 +398,7 @@ export class Game {
     const ratio = p.hp / p.mhp;
     p.st = calcStats(); p.lv = S.lv;
     p.mhp = p.st.hp; p.hp = Math.min(p.mhp, Math.max(1, ratio * p.mhp)); p.ghp = Math.min(p.ghp, p.mhp);
-    p.model.setGlow(this.weaponGlow());
+    p.model.setGlow(this.weaponGlow()); this.arm();
     this.trail.mat.uniforms.col.value.set(this.weaponGlow());
   }
   attachPets(owner, list) {
@@ -512,8 +515,10 @@ export class Game {
     this.player = this.addHero({ isPlayer: true, team: 0, st, lv: S.lv, name: S.name, x: 0, z: -7, yaw: 0, look: this.heroLook(S), beasts: S.team.map(id => [id, S.beasts[id].s]), hpMul: DUEL_HP, glow: this.weaponGlow() });
     this.trail.mat.uniforms.col.value.set(this.weaponGlow());
     const e = o.opp;
-    this.enemyHero = this.addHero({ team: 1, st: e.st, lv: e.lv, name: e.name, x: 0, z: 7, yaw: Math.PI, look: e.look, beasts: e.beasts || [], hpMul: DUEL_HP, ai: !o.online, remote: !!o.online, glow: e.glow, kit: e.kit ? { ...e.kit, tier: () => 1 } : null, wel: e.wel });
+    this.enemyHero = this.addHero({ team: 1, st: e.st, lv: e.lv, name: e.name, x: 0, z: 7, yaw: Math.PI, look: e.look, beasts: e.beasts || [], hpMul: DUEL_HP, ai: !o.online, remote: !!o.online, glow: e.glow, wpn: e.w, kit: e.kit ? { ...e.kit, tier: () => 1 } : null, wel: e.wel });
     if (o.online) { this.enemyHero.netPos = this.enemyHero.pos.clone(); this.enemyHero.netYaw = Math.PI; }
+    // bên nào mạnh hơn thì vận công nhanh hơn: mạnh gấp đôi thì chiêu ra chỉ sau chừng 0,14 giây, vùng đỏ loé lên là trúng
+    const q = power({ team: 0, ...e.st }) / Math.max(1, power({ team: 0, ...st })) || 1; this.enemyHero.quick = SK.quickOf(q); this.player.quick = SK.quickOf(1 / q);
     this.cam.yaw = 0; this.cam.init = false;
     emit('duelStart', this.duel);
   }
@@ -806,7 +811,7 @@ export class Game {
   }
   gy = (x, z) => this.ground(x, z);
   telegraph(x, z, r, dur, cb, col = 0xff3a3a) {
-    const mesh = warnDisc(col, this.gy, x, z, r), t = { x, z, r, t: 0, dur, cb, mesh, src: this.caster };
+    dur /= this.caster?.fast || 1; const mesh = warnDisc(col, this.gy, x, z, r), t = { x, z, r, t: 0, dur, cb, mesh, src: this.caster };
     this.scene.add(mesh); this.teles.push(t);
     return t;
   }
@@ -1079,7 +1084,7 @@ export class Game {
   netFxRecv(m) {
     const e = this.enemyHero; if (!e || !e.remote) return;
     if (m.k === 'sk') SK.castFx(this, e, m);
-    else if (m.k === 'warn') { const y = +m.y; if (Number.isFinite(y)) SK.duelMark(this, e, String(m.id || ''), new V3(+m.x || 0, 0, +m.z || 0), y, Math.max(0.3, SK.windOf(String(m.id || '')) - 0.05), e.windNet = {}); }
+    else if (m.k === 'warn') { const y = +m.y; if (Number.isFinite(y)) SK.duelMark(this, e, String(m.id || ''), new V3(+m.x || 0, 0, +m.z || 0), y, clamp((Number.isFinite(+m.t) ? +m.t : SK.windOf(String(m.id || ''))) - 0.05, 0.08, 0.9), e.windNet = {}); }
     else if (m.k === 'warnoff') { if (e.windNet) e.windNet.off = true; }
     else if (m.k === 's1') this.wave(e, 0, 1, true);
     else if (m.k === 's2') this.swordRain(e, new V3(+m.x || e.pos.x, 0, +m.z || e.pos.z), 0, true);
@@ -1310,7 +1315,7 @@ export class Game {
   }
 
   updateMob(u, dt) {
-    this.caster = u;
+    this.caster = u; if (u.atkT < 0) u.fast = fastOf(u); // mạnh hơn người chơi thì ra đòn nhanh hơn, tính lại trước mỗi đòn
     const st = u.state;
     u.flash = Math.max(0, u.flash - dt * 6);
     u.model.M.flash(u.flash * (u.model.rig ? 0.5 : 0.8)); st.hurt = u.flash; if (u.flash > 0.95) st.hs = Math.random() < 0.5 ? 1 : -1;
@@ -1348,14 +1353,14 @@ export class Game {
     // tọa thiền trong làng thì được yên: yêu thú không để ý
     const tgt = p && !p.dead && !(this.med && this.mode === 'zone' && (this.med.trib || inVillage(p.pos.x, p.pos.z))) ? p : null; // đang độ kiếp thì yêu thú không dám lại gần
     const dist = tgt ? d2(u.pos, tgt.pos) : 999;
-    if (!u.aggro && tgt && (dist < (u.elite ? 14 : 11) || u.hp < u.mhp)) { u.aggro = true; if (!S.ne.tip && !eye(u)) { S.ne.tip = 1; emit('toast', `${u.name} mạnh hơn thân pháp của bạn nên không hiện dấu đỏ. Nhìn tư thế lấy đà mà né, né trúng thì lên bậc Né Đòn.`); } }
+    if (!u.aggro && tgt && (dist < (u.elite ? 14 : 11) || u.hp < u.mhp)) { u.aggro = true; if (!S.ne.tip && !eye(u)) { S.ne.tip = 1; emit('toast', `${u.name} mạnh hơn thân pháp của bạn: ra đòn nhanh và không hiện dấu đỏ. Nhìn tư thế lấy đà mà né, né trúng thì lên bậc Né Đòn.`); } }
     if (u.aggro && (!tgt || (!u.boss && d2(u.pos, u.home) > 34))) { u.aggro = false; u.hp = Math.min(u.mhp, u.hp + u.mhp * 0.3); }
     const spd = u.spd * (u.slowT > 0 ? 0.6 : 1) * (u.boss && u.hp < u.mhp * 0.3 ? 1.25 : 1);
     let mv = 0;
     if (u.model.rig && u.D.yeu && ((u.aggro && tgt) || (u.act && u.atkT >= 0))) mv = yeuStep(this, u, tgt || p, tgt ? dist : 9, spd, dt);
     else if (u.atkT >= 0) {
       // đang ra đòn
-      u.atkT += dt;
+      dt *= u.fast || 1; u.atkT += dt;
       const dur = u.atkDur;
       st.mode = u.atkKind === 'cast' ? 'cast' : 'atk'; st.p = u.atkT / dur;
       if (u.atkKind === 'charge' && u.atkT > 0.55 && u.atkT < 1.05) {
@@ -1487,7 +1492,7 @@ export class Game {
   }
   // ---------- chiêu đặc trưng của yêu vương ----------
   lineAttack(u, ox, oz, yaw, len, w, delay, mul, col, after) {
-    const mesh = warnLine(col, this.gy, ox, oz, yaw, len, w), LU = mesh.material.uniforms;
+    delay /= u.fast || 1; const mesh = warnLine(col, this.gy, ox, oz, yaw, len, w), LU = mesh.material.uniforms;
     this.scene.add(mesh);
     const dir = new V3(Math.sin(yaw), 0, Math.cos(yaw));
     const danger = function (o) {
@@ -1576,7 +1581,7 @@ export class Game {
     }
   }
   shockRing(u, delay, rMax, spd, mul, col) {
-    const c = u.pos.clone(), mesh = warnWave(col, this.gy, c.x, c.z); mesh.visible = false; mesh.userData.wave = 1; // sóng đất là đòn thật nên lúc nào cũng thấy
+    delay /= u.fast || 1; const c = u.pos.clone(), mesh = warnWave(col, this.gy, c.x, c.z); mesh.visible = false; mesh.userData.wave = 1; // sóng đất là đòn thật nên lúc nào cũng thấy
     this.scene.add(mesh);
     const hitS = new Set();
     const danger = function (o) {
@@ -1609,6 +1614,7 @@ export class Game {
     } });
   }
   telegraphLine(u, len, w = 1.4, dur = 0.6) {
+    dur /= u.fast || 1;
     const x = u.pos.x, z = u.pos.z, sn = Math.sin(u.yaw), cs = Math.cos(u.yaw), inside = o => { const dx = o.pos.x - x, dz = o.pos.z - z, a = dx * sn + dz * cs; return a > 0 && a < len && Math.abs(dx * cs - dz * sn) < w / 2 + o.r; };
     const mesh = warnLine(0xff3a3a, this.gy, u.pos.x, u.pos.z, u.yaw, len, w), U = mesh.material.uniforms; this.scene.add(mesh);
     // Tự động: đứng trong dải mà nhìn thấy thì lướt ngang ra

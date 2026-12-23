@@ -20,6 +20,9 @@ export const neCap = (lv = S.lv) => Math.min(NE_MAX, 4 + lv); // tu vi cao thì 
 export const neDiff = u => u.lv + (u.boss ? 6 : u.elite ? 3 : 0);
 export const nePower = () => S.lv + S.ne.n;
 export const neMargin = u => nePower() - neDiff(u);
+// con nào mạnh hơn mình thì ra đòn nhanh hơn: hơn 1 điểm nhanh thêm 5%, tối đa nhanh gấp 1,7
+export const fastAt = m => cl(1 - m * 0.05, 1, 1.7);
+export const fastOf = u => !u || u.kind !== 'mob' ? 1 : fastAt(neMargin(u));
 export const tierOf = m => { let t = 0; for (let i = 1; i < EYES.length; i++) if (m >= EYES[i].at) t = i; return t; };
 export const eye = u => !u || u.kind !== 'mob' ? 4 : tierOf(neMargin(u));
 export function neState() { const n = S.ne.n, cap = neCap(); return { n, x: S.ne.x, need: neNeed(n), cap, capped: n >= cap && n < NE_MAX, full: n >= NE_MAX }; }
