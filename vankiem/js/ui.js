@@ -59,6 +59,7 @@ function port(key, arch, look, size = 160, ang) {
   return PORT[key];
 }
 const beastImg = b => port('b_' + b.id, b.arch, b.look, 160, b.arch === 'serpent' ? 0.9 : 0.6);
+const LOOKS = [['Kiếm Tu', null], ['Học Sinh', { kit: 'student' }]];
 const heroImg = () => port('hero_' + JSON.stringify(S.look || {}), 'hero', S.look || {}, 200, 0.4);
 
 // ======================================================================
@@ -212,7 +213,7 @@ function slowHud() {
   $('expBar').firstChild.style.background = maxedRealm() ? '#c9a8ff' : '';
   $('cLS').textContent = fmt(S.stones); $('cSV').textContent = fmt(S.silver); $('cIR').textContent = fmt(S.iron);
   $('potN').textContent = S.potions;
-  const av = $('av'); const img = heroImg(); if (img && av.dataset.img !== img.length + '') { av.style.backgroundImage = `url(${img})`; av.dataset.img = img.length + ''; }
+  const av = $('av'); const img = heroImg(); if (img && av._img !== img) { av.style.backgroundImage = `url(${img})`; av._img = img; }
   if (G.mode === 'zone' || G.mode === 'tower') {
     const b = G.boss, tw = G.mode === 'tower';
     $('bossG').hidden = !!b;
@@ -402,9 +403,11 @@ function pChar(pb, t) {
   if (t === 'eq') {
     pb.innerHTML = splitCard() + `<h3>Trang bị</h3><div class="eqg">${SLOTS.map(s => slotBtn(S.eq[s.k], s.k, s.n)).join('')}</div>
       <div class="row" style="margin-top:10px"><button class="btn sm" id="bestBtn">Mặc đồ tốt nhất</button><span class="muted grow">Túi: ${S.bag.length}/${BAG_CAP}</span></div>
+      <h3>Nhân vật</h3><div class="looks">${LOOKS.map(([n, l], i) => `<button data-look="${i}" class="${(S.look?.kit || '') === (l?.kit || '') ? 'on' : ''}"><img src="${port('hero_' + JSON.stringify(l || {}), 'hero', l || {}, 200, 0.4)}" alt="">${n}</button>`).join('')}</div>
       <h3>Chỉ số</h3>${statRows(calcStats())}
       <p class="tip">Linh thú xuất chiến và bộ sưu tập linh thú cộng % chỉ số; thần binh từ Thần Binh Các có hiệu ứng riêng.</p>`;
     pb.querySelector('#bestBtn').onclick = () => { const n = bestEquip(); toast(n ? `Đã thay ${n} món` : 'Đang mặc đồ tốt nhất rồi'); };
+    pb.querySelector('.looks').onclick = e => { const b = e.target.closest('button'); if (!b) return; const [n, l] = LOOKS[+b.dataset.look]; G.setLook(l && { ...l }); saveLocal(); toast(`Đã đổi sang ${n}`); render(); };
     pb.querySelector('.eqg').onclick = e => { const b = e.target.closest('.slot'); if (b?.dataset.id) itemModal(S.eq[Object.keys(S.eq).find(k => S.eq[k].id === +b.dataset.id)]); else if (b) { bagFilter = b.dataset.k; tab.char = 'bag'; render(true); } };
   } else if (t === 'bag') {
     const cur = power(calcStats());
