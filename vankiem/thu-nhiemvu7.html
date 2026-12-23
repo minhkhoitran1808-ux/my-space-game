@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Thử Nhiệm Vụ Map 7</title>
+<meta name="claude:search" content="Trang thử nhiệm vụ map 7 Thương Hải Long Cung của game tiên hiệp Vân Kiếm Lục: mò ngọc khi triều rút, xếp phiến đá thành kênh dẫn triều, và chạy cả chuỗi 14 việc.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Noto+Serif:wght@700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#13284a;--pan:rgba(18,42,80,.88);--ink:#ecf0ff;--dim:#b4c0e4;--gold:#ffd873;--red:#e2513f;--line:rgba(150,190,240,.26);--t:max(10px,env(safe-area-inset-top,0px));--b:max(14px,env(safe-area-inset-bottom,0px));--l:max(14px,env(safe-area-inset-left,0px));--r:max(14px,env(safe-area-inset-right,0px))}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.45 'Be Vietnam Pro','DejaVu Sans',sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px}button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#cv,#ov{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0}#ov{pointer-events:none;overflow:hidden}
+#ui{position:fixed;inset:0;pointer-events:none}#ui>*{pointer-events:auto}
+#top{position:absolute;top:var(--t);left:var(--l);right:var(--r);display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+h1{font:900 24px/1.05 'Noto Serif','DejaVu Serif',serif;color:var(--gold);margin:0;text-shadow:0 2px 6px #0009;flex:1 1 auto}
+.seg{display:flex;background:var(--pan);border-radius:12px;padding:3px}.seg button{padding:0 16px;border-radius:9px;font-weight:600;min-height:40px}.seg .on{background:var(--gold);color:#14284a}
+.joy{position:absolute;display:none;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:2px solid #f3efe255;background:#13284a55}.joy i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:#f3efe277}
+#load{position:fixed;inset:0;background:var(--bg);display:grid;place-content:center;gap:14px;text-align:center;padding:24px;z-index:9}#load h1{font-size:40px}#load .bar{width:min(300px,70vw);margin:auto}#load .bar i{background:var(--gold);width:4%}#load p{margin:0;color:var(--dim)}
+.bar{height:9px;border-radius:5px;background:#0009;overflow:hidden}.bar i{display:block;height:100%}
+#top h1{pointer-events:none}.pill{background:var(--pan);border-radius:12px;padding:0 15px;font-weight:600;font-size:15px;white-space:nowrap}.pill.on{background:var(--gold);color:#14284a}
+#clk{display:grid;place-content:center;min-height:44px;font-variant-numeric:tabular-nums}
+#info{position:absolute;top:calc(var(--t) + 58px);left:50%;transform:translateX(-50%);width:min(420px,calc(100% - var(--l) - var(--r)));background:var(--pan);border-radius:14px;padding:11px 15px;pointer-events:none;text-align:center}#info b{display:block;color:var(--gold);font-size:17px}#info p{margin:3px 0 0;font-variant-numeric:tabular-nums}
+#arrow{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px;font-size:26px;line-height:44px;text-align:center;color:var(--gold);text-shadow:0 2px 5px #000;pointer-events:none}
+#acts{position:absolute;right:var(--r);bottom:var(--b);display:grid;gap:10px;justify-items:end}#acts button{border-radius:14px;padding:0 22px;min-height:54px;font-weight:700;background:var(--pan);border:2px solid var(--line)}#acts #use{background:var(--gold);color:#14284a;border-color:transparent}#acts .on{background:var(--gold);color:#14284a}
+#talk{position:absolute;left:50%;bottom:var(--b);transform:translateX(-50%);width:min(520px,calc(100% - var(--l) - var(--r)));background:rgba(14,34,66,.96);border-radius:16px;padding:16px 18px}#talk b{color:var(--gold);font-size:18px}#talk i{font-style:normal;color:var(--dim)}#talk p{margin:8px 0 14px}#talk .row{display:flex;gap:10px}#talk button{border-radius:12px;padding:0 20px;font-weight:700;background:var(--gold);color:#14284a}#talk button+button{background:none;color:var(--ink);border:2px solid var(--line)}
+#say{position:absolute;left:50%;top:70%;transform:translate(-50%,-50%);text-align:center;pointer-events:none;opacity:0;transition:opacity .3s;width:min(560px,90%);text-shadow:0 2px 8px #000c}#say.on{opacity:1}#say b{display:block;font:900 30px/1.15 'Noto Serif','DejaVu Serif',serif;color:var(--gold)}#say span{font-weight:600}
+#end{position:absolute;inset:0;background:rgba(12,28,58,.84);display:grid;place-content:center;text-align:center;padding:24px}#end b{font:900 clamp(30px,7vw,52px)/1.1 'Noto Serif','DejaVu Serif',serif;color:var(--gold)}#end p{font-size:18px;margin:12px 0 20px}#end button{background:var(--gold);color:#14284a;border-radius:14px;padding:0 26px;min-height:52px;font-weight:700}
+@media(max-width:940px){#top h1{display:none}}
+@media(max-height:480px){#info{left:var(--l);transform:none;width:270px}#acts{grid-template-columns:auto auto}}
+@media(max-width:640px){#top h1{display:none}#top{gap:8px}.seg{flex:1 1 100%}.seg button{flex:1;padding:0 6px;font-size:15px}#info{top:calc(var(--t) + 108px)}#talk{bottom:calc(var(--b) + 4px)}}
+.dmg{position:absolute;left:0;top:0;display:none;font:800 18px/1 'Be Vietnam Pro',sans-serif;color:#fff;text-shadow:0 2px 0 #000,0 0 6px rgba(0,0,0,.6);white-space:nowrap;will-change:transform}
+.dmg.crit{color:#ffd23a;font-size:26px}.dmg.burn{font-size:13px;color:#ffb070;font-weight:700}
+.dmg.react{font:900 25px/1 'Noto Serif',serif;letter-spacing:.5px;text-shadow:0 2px 0 #000,0 0 12px currentColor,0 0 2px #000;z-index:3}
+.dmg.sig{font:800 21px/1 'Noto Serif',serif;color:#ff7a6a;text-shadow:0 2px 0 #000,0 0 14px #ff3a2a;z-index:3}
+.dmg.khac{font:800 13px/1 'Noto Sans',sans-serif;text-shadow:0 1px 0 #000,0 0 6px currentColor}
+.dmg.link{font:800 19px/1 'Noto Serif',serif;text-shadow:0 2px 0 #000,0 0 10px currentColor;z-index:3}
+.dmg.ult{font:900 32px/1 'Noto Serif',serif;text-shadow:0 2px 0 #000,0 0 18px currentColor;z-index:4}
+</style>
+<script>
+/* trang dạo chơi không được đụng vào dữ liệu chơi thật */
+{ const f = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (!/vankiem/.test(k)) f.call(this, k, v); }; }
+</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="cv" tabindex="0" aria-label="Thương Hải Long Cung 3D"></canvas><div id="ov"></div>
+<div id="ui" hidden>
+  <div id="top"><h1>Thương Hải Long Cung</h1><div class="seg" id="seg"><button data-m="ngoc">Mò ngọc</button><button data-m="kenh">Dẫn triều</button><button data-m="chuoi">Cả chuỗi</button></div><span id="clk" class="pill"></span><button id="bNew" class="pill">Chơi lại</button></div>
+  <div id="info" aria-live="off"><b id="iB"></b><p id="iT"></p></div>
+  <div id="arrow" aria-hidden="true">▲</div>
+  <div id="say" role="status"><b id="sB"></b><span id="sT"></span></div>
+  <div id="acts"><button id="skip">Xong việc này</button><button id="auto">Tự chạy</button><button id="use" hidden></button><button id="atk">Đánh</button><button id="dash">Lướt</button></div>
+  <div id="talk" hidden><b id="tN"></b> <i id="tJ"></i><p id="tD"></p><div class="row"><button id="tY"></button><button id="tX">Để sau</button></div></div>
+  <div id="end" hidden><div><b id="eT"></b><p id="eD"></p><button id="eB">Chơi lại</button></div></div>
+</div>
+<div id="load"><h1>Thử Nhiệm Vụ Map 7</h1><div class="bar"><i id="ldB"></i></div><p id="ldT">Đang tải…</p></div>
+<script type="module">
+const $ = i => document.getElementById(i), nap = () => new Promise(r => setTimeout(r, 30)), say = (t, k) => { $('ldT').textContent = t; $('ldB').style.width = k + '%'; }, fail = m => { $('ldT').textContent = m; $('ldB').parentElement.hidden = true; };
+const start = async st => {
+  let G, ST, A, B, Q7;
+  try { say('Đang tải bãi biển…', 10); [G, ST, A, B, Q7] = await Promise.all(['game', 'state', 'audio', 'baithu7', 'quest7'].map(f => import(`./js/${f}.js`))); } catch (e) { console.error(e); return fail('Không tải được trò chơi. Hãy kiểm tra mạng rồi mở lại trang.'); }
+  const S = ST.S, L7 = Q7.Q7; S.name = 'Lữ khách'; S.lv = 65; S.unlocked = 7; S.zone = 6; S.set.autoPotion = false; S.seen = new Proxy({}, { get: () => 1 }); for (const k of ['q1', 'q2', 'q3', 'q4', 'q5', 'q6']) S[k] = { ...S[k], i: 99, cur: null, g: 3 };
+  say('Đang chờ triều rút…', 45); await nap();
+  let g; try { g = new G.Game($('cv'), $('ov')); } catch (e) { console.error(e); return fail('Máy này chưa bật WebGL nên không vẽ được 3D. Hãy thử Chrome, Edge hoặc Safari bản mới.'); }
+  A.initAudio(); g.setQuality('auto'); B.sanThu(g); g.toggleMed = () => {}; const spawn = g.spawnMob.bind(g);
+  let mode = ['ngoc', 'kenh', 'chuoi'].includes(st.m) ? st.m : 'ngoc', lvl = 1, life = 3, over = false, tip = 0, npc = null, no = null; const best = { ngoc: 0, kenh: 0, ...st.best }; for (const k of ['ngoc', 'kenh']) try { best[k] ||= +localStorage.getItem('bien7_' + k) || 0; } catch { /* trình duyệt chặn lưu */ }
+  const keep = () => window.claude?.hot?.snapshot(() => ({ m: mode, best })), msg = (b, t, d = 2.6) => { $('sB').textContent = b; $('sT').textContent = t || ''; $('say').classList.add('on'); tip = d; };
+  ST.on('toast', t => mode && msg('', typeof t === 'string' ? t : t?.t || '')); ST.on('banner', b => msg(b.t, b.s)); ST.on('npc', D => { npc = D; no = null; });
+  const IDX = { ngoc: 2, kenh: 4 }, N0 = L7.map(q => q.s[0]?.n), clean = () => { for (const u of [...g.units]) if (u.kind === 'mob') g.removeUnit(u); };
+  const solo = () => { // một luật chơi, không yêu thú, khó dần, ba mạng
+    const Q = g.q1, k = IDX[mode], p = g.player; Q.reset(); S.q7 = { i: k, cur: { k, st: 0, v: 0 }, n: 0, g: 3 }; const s = L7[k].s[0], [x, z] = s.at; s.n = 1e6; p.pos.set(x, 0, z + (mode === 'kenh' ? 7.5 : 1.5)); g.update(0.01); const K = Q.kit; K.s = { ...s, g: undefined, sz: [[3, 3]] }; K.lost0 = K.miss0 = K.wins0 = 0;
+  };
+  const reset = () => { over = false; lvl = 1; life = 3; g.auto = false; $('end').hidden = true; $('talk').hidden = true; npc = no = null; g.spawnMob = mode === 'chuoi' ? spawn : () => {}; S.q7 = { i: 0, cur: null, n: 0, g: 0 }; S.lv = 61; L7.forEach((q, i) => { if (q.s[0]) q.s[0].n = N0[i]; }); g.startZone(6); if (mode !== 'chuoi') { clean(); solo(); } const p = g.player; p.yaw = g.cam.yaw = Math.PI; g.cam.pitch = mode === 'kenh' ? innerWidth < innerHeight ? 1.05 : 0.85 : 0.6; g.cam.dist = (mode === 'kenh' ? 14 : 12) + (innerWidth < innerHeight ? mode === 'kenh' ? 8 : 3 : 0); g.cam.init = false; paint(); keep(); };
+  const paint = () => { for (const b of $('seg').children) b.classList.toggle('on', b.dataset.m === mode); const c = mode === 'chuoi'; $('skip').hidden = !c; $('atk').hidden = !c; $('auto').classList.toggle('on', !!g.auto); };
+  const lose = (t, d) => { over = true; $('eT').textContent = t; $('eD').textContent = d; $('end').hidden = false; }, record = n => { if (n > best[mode]) { best[mode] = n; try { localStorage.setItem('bien7_' + mode, n); } catch { /* bỏ qua */ } keep(); } return best[mode]; };
+  const rules = K => {
+    if (mode === 'ngoc') { if (K.lost > K.lost0) { K.lost0 = K.lost; if (--life <= 0) { const n = K.sum || 0; lose('Biển lấy lại hết', `Bạn cất được ${n} viên ngọc. Nhiều nhất từ trước tới giờ: ${record(n)} viên.`); } } const hi = K.st === 'high'; if (hi && K.was === 'back') { lvl++; K.s.spd = Math.min(5.7, 3.1 + lvl * 0.2); K.k = Math.max(0.4, 1.06 - lvl * 0.06); } K.was = K.st; }
+    else { if (K.miss > K.miss0) { K.miss0 = K.miss; if (--life <= 0) { const n = lvl - 1; lose('Triều đi mất rồi', `Bạn nối thông ${n} kênh. Nhiều nhất từ trước tới giờ: ${record(n)} kênh.`); } } if ((K.wins || 0) > K.wins0) { K.wins0 = K.wins; lvl++; life = Math.min(3, life + 1); K.lay(lvl < 3 ? [3, 3] : lvl < 5 ? [3, 4] : lvl < 8 ? [4, 4] : [5, 4]); K.s.sec = Math.max(20, 36 - lvl); K.T = K.s.sec; } }
+  };
+  const hud = () => {
+    const Q = g.q1, h = Q.hud(), p = g.player.pos; $('iB').textContent = h.b; $('iT').textContent = mode === 'ngoc' ? `Đã cất ${Q.kit?.sum || 0} viên` + (Q.kit?.left > 0 ? `. Triều phủ hết sau ${Math.ceil(Q.kit.left)} giây` : '') : mode === 'kenh' ? 'Xoay phiến đá, nối từ bệ xanh tới cổng' : h.t + (h.d ? ` · ${h.d.replace(' ', '\u00a0')}` : '');
+    $('clk').textContent = mode === 'chuoi' ? `Việc ${Math.min(14, S.q7.i + 1)}/14` : `${mode === 'ngoc' ? 'Con nước' : 'Kênh'} ${lvl} · ${life} mạng`;
+    const G0 = Q.goal, A = $('arrow'), d = G0 ? Math.hypot(G0.x - p.x, G0.z - p.z) : 0; A.hidden = over || !G0 || G0.none || d < 5 || mode === 'kenh' || mode === 'ngoc' && Q.kit?.st !== 'back'; if (!A.hidden) { const a = Math.atan2(G0.x - p.x, G0.z - p.z) - g.cam.yaw; A.style.transform = `rotate(${-a}rad) translateY(-96px)`; }
+    const u = g.npcNear?.D, I = mode === 'chuoi' && u?.q1 && !u.use ? Q.info(u) : null; $('use').hidden = !u?.use || over; if (u?.use) $('use').textContent = u.btn;
+    const T = I && no !== u.id && (I.st === 'offer' || I.st === 'done') && !g.auto; $('talk').hidden = !T; $('acts').hidden = !!T; if (T) { $('tN').textContent = u.n; $('tJ').textContent = u.job; $('tD').textContent = I.st === 'offer' ? I.q.d : I.q.e; $('tY').textContent = I.st === 'offer' ? 'Nhận việc' : 'Trả việc'; }
+  };
+  const step = dt => { const p = g.player; if ((tip -= dt) <= 0) $('say').classList.remove('on'); if (over) return; p.hp = Math.max(p.hp, p.mhp * 0.6); if (mode === 'chuoi') S.lv = Math.max(61, L7[Math.min(13, S.q7.i)].lv + 1); g.update(dt); if (mode !== 'chuoi' && g.q1.kit) rules(g.q1.kit); hud(); };
+  $('seg').onclick = e => { const b = e.target.closest('[data-m]'); if (b) { mode = b.dataset.m; reset(); } }; $('eB').onclick = $('bNew').onclick = reset;
+  $('use').onclick = () => { const n = g.npcNear; if (n?.D.use) n.D.chest >= 0 || g.q1.use(n); }; $('dash').onpointerdown = () => g.press('dodge', true); $('atk').onpointerdown = () => g.press('atk', true); for (const e of ['pointerup', 'pointercancel', 'pointerleave']) $('atk').addEventListener(e, () => g.press('atk', false));
+  $('auto').onclick = () => { g.auto = !g.auto; paint(); }; $('tY').onclick = () => { const D = g.npcNear?.D, I = D && g.q1.info(D); if (I?.st === 'offer') g.q1.accept(); else if (I?.st === 'done') g.q1.claim(); }; $('tX').onclick = () => { no = g.npcNear?.D.id; };
+  $('skip').onclick = () => { const Q = g.q1, c = Q.cur; if (!c) { const n = Q.next(); if (!n) return; Q.accept(); return; } if (Q.done) return Q.claim(); const q = Q.step(); if (q.g !== undefined) S.q7.g = Math.max(S.q7.g || 0, q.g + 1); for (const u of [...g.units]) if (u.q || u.boss) g.removeUnit(u); g.boss = null; Q.ungear(); Q.advance(); };
+  addEventListener('keydown', e => { if (e.key === 'e' || e.key === 'E' || e.key === 'Enter' && e.target.tagName !== 'BUTTON') { if (!$('talk').hidden) $('tY').click(); else if (!$('use').hidden) $('use').click(); } });
+  let last = performance.now(); const frame = now => { const r = (now - last) / 1000; last = now; const dt = Math.min(0.05, r); if (r < 1) g.perfTick(r); try { step(dt); A.tick(g, dt); } catch (e) { console.error(e); } if (!window.__stop) requestAnimationFrame(frame); };
+  reset(); window.__b7 = { g, S, step, L7, set: m => { mode = m; reset(); }, get lvl() { return lvl; }, get life() { return life; }, get over() { return over; } }; say('Xong', 100); hud(); $('ui').hidden = false; requestAnimationFrame(frame); await nap(); $('load').hidden = true;
+};
+window.claude?.hot?.ready ? window.claude.hot.ready(d => start(d || {})) : start(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>
