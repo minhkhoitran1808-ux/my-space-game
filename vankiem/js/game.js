@@ -665,7 +665,7 @@ export class Game {
   // HÀNH ĐỘNG NGƯỜI CHƠI
   // ======================================================================
   canAct(u) { return u && !u.dead && u.dodgeT <= 0 && u.castT <= 0 && !(this.duel && this.duel.start > 0); }
-  queueAttack() { if (this.med) { breathe(this); return; } const p = this.player; if (p) p.queued = 0.5; }
+  queueAttack() { if (this.player?.fly) return; if (this.med) { breathe(this); return; } const p = this.player; if (p) p.queued = 0.5; }
   startAttack(u) {
     if (!this.canAct(u) || u.atkT >= 0) return;
     u.combo = u.comboT > 0 ? (u.combo % 3) + 1 : 1;
@@ -688,7 +688,7 @@ export class Game {
     return best;
   }
   foes(u) { return this.units.filter(x => x.team !== u.team && !x.dead); }
-  dodge(u = this.player) { if (this.med) { breathe(this); return; }
+  dodge(u = this.player) { if (u?.fly) return; if (this.med) { breathe(this); return; }
     if (u?.wind && !(u.dodgeCd > 0)) SK.unwind(this, u);
     if (!u || u.dead || u.dodgeCd > 0 || u.castT > 0 || (this.duel && this.duel.start > 0)) return;
     const mv = u.isPlayer ? this.moveInput() : null;
@@ -709,7 +709,7 @@ export class Game {
   }
   heal(u, n) { if (u.dead) return; u.hp = Math.min(u.mhp, u.hp + n); this.text(u.root.position, '+' + Math.round(n), 'heal', u.h); }
   // i: 0..3 (ô chiêu) | 'guard' | 'ult'
-  useSkill(i, u = this.player) { return SK.castSlot(this, u, i); }
+  useSkill(i, u = this.player) { if (u?.fly) return; return SK.castSlot(this, u, i); }
 
   // ======================================================================
   // KỸ NĂNG & HIỆU ỨNG
@@ -1164,7 +1164,7 @@ export class Game {
     const duelWait = this.duel && (this.duel.start > 0 || this.duel.over);
     const held = !u.isPlayer && SK.tickStatus(this, u, dt); SK.tickWind(this, u, dt, held);
     if (held) u.atkT = -1;
-    if (!duelWait && !held) {
+    if (!duelWait && !held && !u.fly) {
       if (u.isPlayer) {
         move = this.moveInput();
         if (move || u.queued > 0 || this.auto) this.q1.nav = null; // tự cầm lái thì thôi dẫn đường

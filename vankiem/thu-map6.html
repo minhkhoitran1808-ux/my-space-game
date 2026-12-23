@@ -49,7 +49,7 @@ const $ = i => document.getElementById(i), nap = () => new Promise(r => setTimeo
 const start = async st => {
   let G, ST, A;
   try { say('Đang tải đảo mây…', 10); [G, ST, A] = await Promise.all(['game', 'state', 'audio'].map(f => import(`./js/${f}.js`))); } catch (e) { console.error(e); return fail('Không tải được bản đồ. Hãy kiểm tra mạng rồi mở lại trang.'); }
-  const S = ST.S; S.name = 'Lữ khách'; S.lv = 55; S.unlocked = 6; S.zone = 5; S.q2 = { i: 14, cur: null, n: 0, map: 1, fog: [] }; S.q3 = { i: 14, cur: null, n: 0 }; S.q4 = { i: 14, cur: null, n: 0 }; S.q5 = { i: 14, cur: null, n: 0, g: 3 }; S.seen = Object.fromEntries((st.seen || []).map(k => [k, 1])); if (st.chest) S.chest = st.chest;
+  const S = ST.S; S.name = 'Lữ khách'; S.lv = 55; S.unlocked = 6; S.zone = 5; S.q2 = { i: 14, cur: null, n: 0, map: 1, fog: [] }; S.q3 = { i: 14, cur: null, n: 0 }; S.q4 = { i: 14, cur: null, n: 0 }; S.q5 = { i: 14, cur: null, n: 0, g: 3 }; S.q6 = { i: 14, cur: null, n: 0, g: 3 }; S.seen = Object.fromEntries((st.seen || []).map(k => [k, 1])); if (st.chest) S.chest = st.chest;
   say('Đang thả đảo lên mây…', 45); await nap();
   let g; try { g = new G.Game($('cv'), $('ov')); } catch (e) { console.error(e); return fail('Máy này chưa bật WebGL nên không vẽ được 3D. Hãy thử Chrome, Edge hoặc Safari bản mới.'); }
   A.initAudio(); g.setQuality('auto'); const spawn = g.spawnMob.bind(g); let mobs = false; g.spawnMob = (...a) => mobs && spawn(...a); g.summonBoss = () => false; g.gorge.respawn = () => {}; g.q1.update = () => {}; g.q1.marks = () => {}; g.q1.near = () => null; g.startZone(5);

@@ -7,7 +7,7 @@ import { mergeByMat } from './npc.js';
 import { buildVillage } from './village.js';
 import { V, mix, sm, vn, fbm, tm, grass, noiseTex } from './map1.js';
 import { kit } from './map5.js';
-import { S } from './state.js';
+import { openN6 as openN, CLEAR6 } from './quest6.js';
 
 // ---------- bố cục: [x, z, bán kính, cao, chặng cầu phải mở] ----------
 export const ISL = [[0, 5, 35, 0, 0], [-49, -42, 22, 3, 0], [47, -40, 22, 4, 0], [0, -86, 26, 9, 1], [56, -112, 21, 14, 1], [-56, -108, 21, 13, 1], [0, -150, 23, 18, 2], [0, -218, 31, 26, 3]];
@@ -53,7 +53,6 @@ function tri(A, x, z) {
 export const field = (x, z) => tri(B.H, x, z);
 const isle = (x, z) => B.I[Math.min(NZ - 1, Math.max(0, Math.round((z - Z0) / CS))) * NX + Math.min(NX - 1, Math.max(0, Math.round((x - X0) / CS)))];
 const wet = (x, z) => tri(B.W, x, z) < 0.2 && tri(B.H, x, z) < WATER - 0.15;
-export const openN = () => { const q = S?.q6; return q ? Math.max(q.g || 0, q.i > 13 ? 3 : 0) : 3; };
 const DW = (x, z) => { const n = openN(); let d = tri(B.D, x, z) + 1.1; for (const b of BR) if (b.g <= n) d = Math.min(d, brD(b, x, z) + 0.35); return d; };
 export const PLACES = [
   { id: 'daohoadao', n: 'Đào Hoa Đảo', x: -52, z: -43, r: 14, d: 'Cánh đào bay quanh năm, bàn trà vẫn còn ấm' }, { id: 'phongxa', n: 'Phong Xa Đảo', x: 50, z: -40, r: 14, d: 'Ba cối xay gió giữ cho đảo khỏi trôi' },
@@ -62,7 +61,7 @@ export const PLACES = [
   { id: 'cauvong', n: 'Cầu Vân Tiêu', x: 0, z: -180, r: 8, d: 'Nhịp cầu cuối, phía trước là bão' }, { id: 'loilongdai', n: 'Lôi Long Đài', x: ARENA[0], z: ARENA[1], r: 22, d: 'Nơi Cửu Thiên Lôi Long canh cửa trời' }];
 export const M6 = {
   openN, pads: PADS,
-  boss: ARENA, sun: [2.9, 1.2], walls: true, qs: 5, q1: false, nav: [-84, -254, 112, 204], chests: [[-62, -36], [66, -120], [-65, -118]],
+  boss: ARENA, sun: [2.9, 1.2], walls: true, qs: 5, q1: true, nav: [-84, -254, 112, 204], chests: [[-62, -36], [66, -120], [-65, -118]],
   inside: (x, z, pad = 0) => DW(x, z) < (pad < 0 ? 0.5 : -0.5 - pad * 0.1),
   clamp(p) { for (let i = 0; i < 6; i++) { const d = DW(p.x, p.z) + 0.6; if (d <= 0) return; const e = 0.8, gx = DW(p.x + e, p.z) - DW(p.x - e, p.z), gz = DW(p.x, p.z + e) - DW(p.x, p.z - e), l = Math.hypot(gx, gz) || 1; p.x -= gx / l * d; p.z -= gz / l * d; } },
   ok: (x, z) => tri(B.D, x, z) < -4 && ISL[isle(x, z)][4] <= openN() && vilD(x, z) > 9 && tri(B.W, x, z) > 1.5 && !KEEP.some(([c, r]) => Math.hypot(x - c[0], z - c[1]) < r + 1.5) && !PADS.some(p => Math.hypot(x - p[0][0], z - p[0][1]) < 3 || Math.hypot(x - p[1][0], z - p[1][1]) < 3),
@@ -71,6 +70,7 @@ export const M6 = {
   // bay theo cột gió và rơi khỏi mép đảo. Trả về true khi đang ở trên không
   sky(g, u, dt) {
     const F = u.fly, P = g.parts;
+    if (F?.kit) return F.kit.ride(g, u, dt);
     if (F) {
       F.t += dt; const k = Math.min(1, F.t / F.T);
       if (F.fall) { u.pos.x += F.dx * dt * 7 * (1 - k); u.pos.z += F.dz * dt * 7 * (1 - k); u.pos.y = F.y - 26 * F.t * F.t; if (k >= 1) { u.pos.set(F.x, 0, F.z); u.hp = Math.max(1, u.hp - Math.round(u.mhp * 0.06)); u.invul = 1.2; g.text(u.root.position, 'Mây đỡ bạn về mép đảo', 'miss', 2.4, '#dff0ff'); P.emit(F.x, g.ground(F.x, F.z) + 0.6, F.z, { n: 30, col: 0xffffff, col2: 0xcfe6ff, spd: 4, up: 3, life: 0.8, size: 0.5 }); u.fly = null; } }
@@ -94,7 +94,7 @@ export function buildMap6(world, G, pal, H) { // H: hàm phụ { decor }
   const r = rng(6161), h = (x, z) => tri(B.H, x, z), W = (x, z) => tri(B.W, x, z), D = (x, z) => tri(B.D, x, z), dist = (c, x, z) => Math.hypot(x - c[0], z - c[1]);
   const spread = (n, ok, A = [X0 + 6, X0 + (NX - 4) * CS, Z0 + 6, Z0 + (NZ - 4) * CS]) => { const o = []; for (let t = 0; o.length < n && t < n * 70; t++) { const x = mix(A[0], A[1], r()), z = mix(A[2], A[3], r()); if (D(x, z) > 0) continue; const k = ok(x, z); if (k && r() < k) o.push([x, z]); } return o; };
   const nearB = (x, z) => BR.reduce((k, b) => Math.min(k, brD(b, x, z)), 99), padD = (x, z) => Math.min(...PADS.flatMap(p => [dist(p[0], x, z), dist(p[1], x, z)]));
-  const free = (x, z, p) => vilD(x, z) > 3 && pathD(x, z) > p && W(x, z) > 1.6 && nearB(x, z) > 2 && padD(x, z) > 3 && !KEEP.some(([c, q]) => dist(c, x, z) < q + 1.2);
+  const free = (x, z, p) => vilD(x, z) > 3 && pathD(x, z) > p && W(x, z) > 1.6 && nearB(x, z) > 2 && padD(x, z) > 3 && !CLEAR6.some(c => dist(c, x, z) < c[2]) && !KEEP.some(([c, q]) => dist(c, x, z) < q + 1.2);
 
   const Sc = new Scatter(world, G), at = (l, k0, k1, cols, sink = 0.1) => l.map(([x, z]) => { const c = new THREE.Color(cols[Math.floor(r() * cols.length)]).multiplyScalar(0.92 + r() * 0.16); return [x, h(x, z) - sink, z, mix(k0, k1, r()), r() * 6.28, c]; }), trunks = [], all = [], gap = (x, z, q) => !all.some(a => Math.hypot(a[0] - x, a[1] - z) < q);
   const trees = (n, isl, q, e = -2.2) => spread(n, (x, z) => { if (!isl.includes(isle(x, z)) || D(x, z) > e || !free(x, z, 3.6) || vilD(x, z) < 5 || !gap(x, z, q)) return 0; all.push([x, z]); trunks.push([x, z]); world.colliders.push({ x, z, r: 0.45 }); return 1; });
