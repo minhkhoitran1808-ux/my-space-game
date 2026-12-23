@@ -10,7 +10,7 @@ import {
   S, on, emit, calcStats, power, powerSplit, powerWith, itemMain, itemName, equip, unequip, bestEquip, enhance, enhCost,
   ENH_MAX, refine, refineCost, salvage, salvageValue, pullBeast, pullWeapon, canStar, starUp, toggleTeam, teamSlots, achState, claimAch,
   claimDaily, claimLogin, readyCount, ensureDaily, canBreak, foundation, maxedRealm, pillFor, expNeed, saveLocal, wipe,
-  setState, rnd, ri, pick, track, beastMult, BAG_CAP, skillTier, canUpgrade, upgradeSkill, setSlot, storyState, claimStory, setCount, dunLeft, medState, rewardText,
+  setState, rnd, ri, pick, track, beastMult, BAG_CAP, STASH_CAP, skillTier, canUpgrade, upgradeSkill, setSlot, storyState, claimStory, setCount, dunLeft, medState, rewardText,
 } from './state.js';
 import { itemShot } from './models.js';
 import { lookKey } from './weapon.js';
@@ -133,7 +133,7 @@ export function initUI(game, net) {
     if (map[k] && !G.duel) togglePanel(map[k]);
   });
 
-  on('loot', list => { for (const l of list) feed(l.it ? `${l.salv ? 'Phân giải ' : ''}${itemName(l.it)}` : l.txt, l.it ? GRADES[l.it.g].c : l.c); });
+  on('loot', list => { for (const l of list) feed(l.it ? `${l.salv ? 'Phân giải ' : ''}${itemName(l.it)}${l.stash ? ' (vào Kho tạm)' : ''}` : l.txt, l.it ? GRADES[l.it.g].c : l.c); });
   on('toast', toast);
   on('banner', b => banner(b.t, b.s, b.boss));
   on('levelup', lv => { feed(`Tu vi tăng: cấp ${lv}`, '#e6c068'); if (lv === 15 || lv === 30) toast('Mở thêm một ô xuất chiến linh thú'); });
@@ -511,7 +511,7 @@ let bagFilter = 'all';
 function pChar(pb, t) {
   if (t === 'eq') {
     pb.innerHTML = splitCard() + `<div class="row" style="margin-top:10px"><button class="btn grow" id="lookBtn">Chỉnh dung mạo</button></div><h3>Trang bị</h3><div class="eqg">${SLOTS.map(s => slotBtn(S.eq[s.k], s.k, s.n)).join('')}</div>
-      <div class="row" style="margin-top:10px"><button class="btn sm" id="bestBtn">Mặc đồ tốt nhất</button><span class="muted grow">Túi: ${S.bag.length}/${BAG_CAP}</span></div>
+      <div class="row" style="margin-top:10px"><button class="btn sm" id="bestBtn">Mặc đồ tốt nhất</button><span class="muted grow">Túi: ${S.bag.length}/${BAG_CAP}${S.stash.length ? ` · Kho tạm: ${S.stash.length}` : ''}</span></div>
       ${setSummary()}<h3>Ảnh đại diện</h3><div class="row"><label class="btn sm" for="avaF">Chọn ảnh từ máy</label><input type="file" id="avaF" accept="image/*" hidden>${ava ? '<button class="btn sm" id="avaX">Bỏ ảnh</button>' : ''}</div>
       <p class="tip">Linh thú xuất chiến và bộ sưu tập linh thú cộng % chỉ số; thần binh từ Thần Binh Các có hiệu ứng riêng.</p>`;
     wireStatus(pb, go); pb.querySelector('#lookBtn').onclick = openLook;
@@ -525,11 +525,13 @@ function pChar(pb, t) {
     items = items.map(it => ({ it, d: powerWith(it) - cur })).sort((a, b) => b.it.g - a.it.g || b.d - a.d);
     pb.innerHTML = `<div class="chips">${[['all', 'Tất cả'], ...SLOTS.map(s => [s.k, s.n])].map(([k, n]) => `<button data-f="${k}" class="${bagFilter === k ? 'on' : ''}">${n}</button>`).join('')}</div>
       <div class="bag">${items.map(({ it, d }) => { const g = GRADES[it.g]; return `<button class="slot" data-id="${it.id}" style="border-color:${g.c}"><span class="sn">${SLOT_BY[it.s].n} · ${it.il}</span>${itemImg(it)}<span class="it" style="color:${g.c}">${esc(itemName(it))}</span><span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲ ' + fmt(d) : d < 0 ? '▼ ' + fmt(-d) : '='}</span>${it.e ? `<span class="e">+${it.e}</span>` : ''}${it.lock ? '<span class="lock-i">Khóa</span>' : ''}</button>`; }).join('') || '<p class="muted">Túi trống. Đánh yêu thú để nhặt trang bị.</p>'}</div>
-      <h3>Phân giải hàng loạt</h3><div class="card"><div class="row" style="flex-wrap:wrap"><span class="grow">Phân giải mọi món không khóa, không phải thần binh hay đồ bộ, từ phẩm</span>
-      <select id="salvG">${GRADES.slice(0, 4).map((g, i) => `<option value="${i}" ${i === 1 ? 'selected' : ''}>${g.n} trở xuống</option>`).join('')}</select>
+      ${S.stash.length ? `<h3>Kho tạm ${S.stash.length}/${STASH_CAP}</h3><p class="muted" style="margin:0 0 8px">Túi đã đầy nên đồ quý được giữ ở đây. Phân giải bớt đồ trong túi thì chúng tự chuyển về.</p><div class="bag stash">${S.stash.map(it => slotBtn(it, it.s, SLOT_BY[it.s].n)).join('')}</div>` : ''}
+      <h3>Phân giải hàng loạt</h3><div class="card"><div class="row" style="flex-wrap:wrap"><span style="flex:1 1 100%">Phân giải mọi món không khóa, không phải thần binh hay đồ bộ, từ phẩm</span>
+      <select id="salvG" class="grow" style="min-width:0">${GRADES.slice(0, 4).map((g, i) => `<option value="${i}" ${i === 1 ? 'selected' : ''}>${g.n} trở xuống</option>`).join('')}</select>
       <button class="btn sm red" id="salvBtn">Phân giải</button></div><p class="tip">Nhận Tinh thiết và Bạc để cường hóa.</p></div>`;
     pb.querySelector('.chips').onclick = e => { const b = e.target.closest('button'); if (b) { bagFilter = b.dataset.f; render(); } };
     pb.querySelector('.bag').onclick = e => { const b = e.target.closest('.slot'); if (b) itemModal(S.bag.find(x => x.id === +b.dataset.id)); };
+    const sth = pb.querySelector('.stash'); if (sth) sth.onclick = e => { const b = e.target.closest('.slot'); if (b) itemModal(S.stash.find(x => x.id === +b.dataset.id)); };
     pb.querySelector('#salvBtn').onclick = () => {
       const mx = +pb.querySelector('#salvG').value; let iron = 0, silver = 0, n = 0;
       for (const it of S.bag.slice()) if (!it.lock && !it.dv && !it.set && it.g <= mx) { const v = salvage(it); iron += v.iron; silver += v.silver; n++; }
@@ -589,7 +591,7 @@ function itemModal(it) {
       const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
       if (a === 'close') closeModal();
       else if (a === 'eq') { equip(it); closeModal(); toast('Đã mặc ' + itemName(it)); }
-      else if (a === 'uneq') { unequip(it.s); closeModal(); }
+      else if (a === 'uneq') { if (unequip(it.s)) closeModal(); else draw({ ok: false, t: 'Túi đồ đã đầy, hãy phân giải bớt rồi tháo.' }); }
       else if (a === 'lock') { it.lock = !it.lock; draw(); schedule(); }
       else if (a === 'ref') { if (refine(it)) { G.refreshPlayer(); draw({ ok: true, t: `Tế luyện thành công: cấp ${it.il}` }); } schedule(); }
       else if (a === 'salv') { const v = salvage(it); closeModal(); toast(`+${v.iron} Tinh thiết, +${fmt(v.silver)} Bạc`); schedule(); }
@@ -711,7 +713,7 @@ function beastModal(b) {
   $('mb').onclick = e => {
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
     if (a === 'close') closeModal();
-    if (a === 'star' && starUp(b.id)) { toast(`${b.n} lên ${S.beasts[b.id].s} sao!`); beastModal(b); }
+    const up = a === 'star' && starUp(b.id); if (up) { toast(`${b.n} lên ${S.beasts[b.id].s} sao!${up.conv ? ` Bản sao dư đổi thành ${up.conv} Linh thạch.` : ''}`); beastModal(b); }
     if (a === 'team') { if (!toggleTeam(b.id)) toast('Đã đầy ô xuất chiến. Cho một linh thú nghỉ trước.'); else beastModal(b); }
   };
 }
@@ -738,7 +740,7 @@ function pGacha(pb, t) {
       <h3>Thần binh</h3><div class="list">${DIVINE.map(d => `<div class="li">${itemImg('wpn:' + d.id, 'li-ic')}<div class="t"><b style="color:${GRADES[d.g].c}">${d.n}</b><span class="muted">${d.d}</span></div></div>`).join('')}</div>
       <p class="muted">Có ${fmt(S.stones)} Linh thạch${S.tickets.weapon ? ` · ${S.tickets.weapon} vé Thần Binh` : ''}</p>
       <div class="pull"><button class="btn" data-n="1">Triệu hồi 1<small>${S.tickets.weapon ? '1 vé' : g.cost + ' Linh thạch'}</small></button><button class="btn gold" data-n="10">Triệu hồi 10<small>${S.tickets.weapon >= 10 ? '10 vé' : g.cost * Math.max(0, 10 - S.tickets.weapon) + ' Linh thạch'}</small></button></div>`;
-    pb.onclick = e => { const b = e.target.closest('[data-n]'); if (!b) return; const r = pullWeapon(+b.dataset.n); if (!r) return toast('Không đủ Linh thạch'); showPull(r.map(it => ({ item: itemImg(it), n: itemName(it), c: GRADES[it.g].c, r: it.g - 2, hi: it.g >= 4, tag: it.dv ? 'Thần binh' : SLOT_BY[it.s].n }))); render(); };
+    pb.onclick = e => { const b = e.target.closest('[data-n]'); if (!b) return; const r = pullWeapon(+b.dataset.n); if (r === 'full') return toast('Túi đồ và Kho tạm đã đầy, hãy phân giải bớt rồi triệu hồi.'); if (!r) return toast('Không đủ Linh thạch'); showPull(r.map(it => ({ item: itemImg(it), n: itemName(it), c: GRADES[it.g].c, r: it.g - 2, hi: it.g >= 4, tag: it.dv ? 'Thần binh' : SLOT_BY[it.s].n }))); render(); };
   }
 }
 function showPull(cards) {
@@ -789,7 +791,7 @@ function setSummary() {
 function dunResult({ win, dun, wave, loot, rewarded, left }) {
   const D = DUNGEONS[dun];
   modal(`<h2 style="color:${win ? '#ffe08a' : '#ff8a7a'}">${win ? `${D.n} thông quan` : `Dừng bước ở ải ${Math.max(1, wave)}/5`}</h2>
-    ${win ? `<div class="card">${loot.map(l => `<div style="color:${l.it ? SETS[l.it.set].c : l.c}">${l.it ? `${esc(itemName(l.it))} <span class="muted">(${GRADES[l.it.g].n})</span>` : esc(l.txt)}</div>`).join('')}</div>${rewarded ? '' : '<p class="muted">Hôm nay đã hết lượt nhận trang bị bộ. Lượt mới có vào 0 giờ.</p>'}`
+    ${win ? `<div class="card">${loot.map(l => `<div style="color:${l.it ? SETS[l.it.set].c : l.c}">${l.it ? `${esc(itemName(l.it))} <span class="muted">(${GRADES[l.it.g].n}${l.stash ? ', vào Kho tạm' : ''})</span>` : esc(l.txt)}</div>`).join('')}</div>${rewarded ? '' : '<p class="muted">Hôm nay đã hết lượt nhận trang bị bộ. Lượt mới có vào 0 giờ.</p>'}`
       : `<p class="muted">Thua không mất lượt nhận thưởng. Thử mang chiêu hệ ${ELEM[D.weak].n} và chọn phúc duyên phòng thủ sớm hơn.</p>`}
     <div class="acts"><button class="btn" data-a="again">${win ? `Đi lại (còn ${left} lượt thưởng)` : 'Thử lại'}</button><button class="btn ghost" data-a="back">Về ${esc(ZONES[S.zone].n)}</button></div>`, false);
   $('mb').onclick = e => { const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return; closeModal(); if (a === 'again') G.startDungeon(dun); else G.leaveTower(); };

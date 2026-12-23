@@ -43,6 +43,8 @@ export function newSave() {
     quest: { i: 0, base: 0 }, // chính tuyến: bước hiện tại & mốc đếm lúc nhận
     // kỹ năng: own = { id: bậc }, pages = tàn trang bí kíp, slots = 4 ô chủ động, codex = phản ứng đã khám phá
     skills: { own: { kiemkhi: 1 }, pages: {}, slots: ['kiemkhi', null, null, null], guard: 'kimquang', codex: {} },
+    stash: [], // Kho tạm: đồ quý nhận lúc túi đầy
+    away: null, // thưởng bế quan đã tính mà chưa nhận
     savedAt: 0, lastSeen: Date.now(),
   };
 }
@@ -58,7 +60,10 @@ function migrate(o) {
   o.bag = (o.bag || []).filter(it => it && SLOT_BY[it.s]);
   for (const k in o.eq) if (!o.eq[k] || !SLOT_BY[k]) delete o.eq[k];
   for (const id in o.beasts) if (!BEAST_BY[id]) delete o.beasts[id];
+  for (const id in o.beasts) if (o.beasts[id].s >= 6 && o.beasts[id].c > 0) spare(o, id); // đổi xong thì số dư về 0, tải lại không cộng nữa
   o.team = (o.team || []).filter(id => o.beasts[id]);
+  o.stash = (Array.isArray(o.stash) ? o.stash : []).filter(it => it && SLOT_BY[it.s]);
+  if (o.away && !(o.away.mins > 0)) o.away = null;
   // bản 0.1 → 0.2: chuyển 3 kỹ năng cố định sang hệ thống tâm pháp
   const k = o.skills = { ...d.skills, ...(o.skills || {}) };
   k.own = { ...k.own }; k.pages = { ...k.pages }; k.codex = { ...k.codex };
@@ -249,36 +254,41 @@ export const BAG_CAP = 80;
 export function salvageValue(it) {
   return { iron: [1, 2, 4, 8, 16, 30][it.g] + Math.floor(it.e * 1.5), silver: Math.round(4 * it.il * (it.g + 1)) };
 }
+export const STASH_CAP = 100; // Kho tạm: nơi giữ đồ quý khi túi đã đầy
+const guarded = it => it.lock || it.dv || it.set || it.src === 'gacha' || it.g >= 4 || it.e > 0; // không bao giờ tự phân giải
+const take = it => { S.bag = S.bag.filter(x => x !== it); S.stash = S.stash.filter(x => x !== it); };
+// túi có chỗ trống thì đồ trong Kho tạm tự về túi
+export function flow() { while (S.stash.length && S.bag.length < BAG_CAP) S.bag.push(S.stash.shift()); }
+export const stashFull = (n = 1) => S.bag.length + S.stash.length + n > BAG_CAP + STASH_CAP;
 export function salvage(it) {
   const v = salvageValue(it);
   S.iron += v.iron; S.silver += v.silver;
-  S.bag = S.bag.filter(x => x !== it);
+  take(it); flow();
   return v;
 }
+/** nhận một món. salvaged: chính món này đã bị phân giải; out: món khác trong túi bị phân giải để nhường chỗ; stash: món này vào Kho tạm */
 export function addItem(it, auto = true) {
   const cur = S.eq[it.s];
-  if (auto && !it.dv && !it.set && it.src !== 'gacha' && it.g <= S.set.autoSalvage && cur && powerWith(it) <= power(calcStats())) {
-    const v = salvageValue(it); S.iron += v.iron; S.silver += v.silver;
-    return { salvaged: true, v };
-  }
-  S.bag.push(it);
-  if (S.bag.length > BAG_CAP) {
-    // túi đầy: phân giải món yếu nhất không khóa
-    const c = S.bag.filter(x => !x.lock && !x.dv && !x.set).sort((a, b) => a.g - b.g || a.il - b.il)[0];
-    if (c) salvage(c);
-  }
-  return { salvaged: false };
+  if (auto && !guarded(it) && it.g <= S.set.autoSalvage && cur && powerWith(it) <= power(calcStats())) return { salvaged: true, v: salvage(it) };
+  if (S.bag.length < BAG_CAP) { S.bag.push(it); return { salvaged: false }; }
+  // túi đầy: phân giải món thường yếu nhất, tính cả món vừa nhận; đồ quý thì không đụng tới
+  const c = [...S.bag, it].filter(x => !guarded(x)).sort((a, b) => a.g - b.g || a.il - b.il)[0];
+  if (c === it) return { salvaged: true, full: true, v: salvage(it) };
+  if (c) { S.bag.push(it); return { salvaged: false, out: c, v: salvage(c) }; }
+  if (S.stash.length < STASH_CAP) { S.stash.push(it); return { salvaged: false, stash: true }; }
+  return { salvaged: true, full: true, v: salvage(it) };
 }
 export function equip(it) {
   const old = S.eq[it.s];
-  S.bag = S.bag.filter(x => x !== it);
-  if (old) S.bag.push(old);
-  S.eq[it.s] = it;
+  take(it);
+  if (old) (S.bag.length < BAG_CAP ? S.bag : S.stash).push(old);
+  S.eq[it.s] = it; flow();
   emit('equip');
 }
 export function unequip(k) {
-  const it = S.eq[k]; if (!it) return;
-  delete S.eq[k]; S.bag.push(it); emit('equip');
+  const it = S.eq[k]; if (!it) return false;
+  if (S.bag.length >= BAG_CAP) return false; // túi đầy thì chưa tháo được
+  delete S.eq[k]; S.bag.push(it); emit('equip'); return true;
 }
 export function bestEquip() {
   let changed = 0;
@@ -349,16 +359,18 @@ export function rollSet(i, lv) {
 }
 
 // ---------- linh thú ----------
+// linh thú đủ 6 sao không cần bản sao nữa: đổi hết số dư ra Linh thạch
+function spare(o, id) { const b = o.beasts[id], v = Math.max(0, Math.floor(b.c) || 0) * CRAR[BEAST_BY[id].r].dup; b.c = 0; o.stones += v; return v; }
 export function addBeast(id) {
   const b = S.beasts[id];
   if (!b) { S.beasts[id] = { s: 1, c: 0 }; return { isNew: true }; }
-  if (b.s >= 6 && b.c >= 0) { const v = CRAR[BEAST_BY[id].r].dup; S.stones += v; return { conv: v }; }
-  b.c++; return { dup: true };
+  b.c++; if (b.s >= 6) return { conv: spare(S, id) };
+  return { dup: true };
 }
 export const canStar = id => { const b = S.beasts[id]; return b && b.s < 6 && b.c >= b.s; };
 export function starUp(id) {
   if (!canStar(id)) return false;
-  const b = S.beasts[id]; b.c -= b.s; b.s++; emit('equip'); return true;
+  const b = S.beasts[id]; b.c -= b.s; b.s++; const conv = b.s >= 6 ? spare(S, id) : 0; emit('equip'); return { conv };
 }
 export const teamSlots = () => (S.lv >= 30 ? 3 : S.lv >= 15 ? 2 : 1);
 export function toggleTeam(id) {
@@ -410,6 +422,7 @@ function rollWeaponGrade() {
 export function pullWeapon(n) {
   const g = GACHA.weapon, useT = Math.min(S.tickets.weapon, n), cost = (n - useT) * g.cost;
   if (S.stones < cost) return null;
+  if (stashFull(n)) return 'full';
   S.stones -= cost; S.tickets.weapon -= useT;
   const il = Math.max(5, S.lv);
   const out = [];

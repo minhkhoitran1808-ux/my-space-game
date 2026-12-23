@@ -54,7 +54,7 @@ export function breathe(g) {
   m.tapped = true;
   const off = Math.abs(m.phase - 0.5) * MED.breath, r = off <= MED.perfect ? 'perfect' : off <= MED.good ? 'good' : 'miss';
   const p = g.player;
-  if (r === 'miss') { m.combo = 0; emit('breath', { r }); return r; }
+  if (r === 'miss') { m.combo = 0; m.open = 0; emit('breath', { r }); return r; }
   m.combo = Math.min(MED.maxCombo, m.combo + (r === 'perfect' ? 1 : 0)); m.best = Math.max(m.best, m.combo);
   const bonus = MED.rate * (r === 'perfect' ? 1.6 : 0.8) * (m.altar ? MED.altar : 1);
   if (r === 'perfect') { g.void.pulse(1); sfx('learn'); vib('hit'); g.ring(p.pos, GOLD, 2.4, 0.6); g.parts.emit(p.pos.x, p.pos.y + 0.9, p.pos.z, { n: 16, col: GOLD, col2: 0xffffff, spd: 2, up: 2, life: 0.9, size: 0.22, grav: -1 }); } else sfx('click');

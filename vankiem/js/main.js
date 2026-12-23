@@ -16,19 +16,23 @@ function fail(msg) {
   l.querySelector('p').textContent = msg;
 }
 
-function offline(game) {
-  const mins = Math.min(480, (Date.now() - (S.lastSeen || Date.now())) / 60000);
+// tính thưởng vắng mặt rồi cất ngay vào bản lưu; thoát game lúc chưa bấm nhận thì lần sau vẫn còn, dồn tối đa 8 giờ
+function accrue() {
+  const old = S.away, mins = Math.min(480 - (old?.mins || 0), (Date.now() - (S.lastSeen || Date.now())) / 60000);
   if (!S.name || mins < 5) return;
   const Z = ZONES[S.zone], L = Math.max(Z.lv[0], Math.min(Z.lv[1], S.lv));
   const kills = mins * 8;
   const exp = Math.round(kills * (8 + 3 * L) * 0.4), silver = Math.round(kills * (3 + 1.5 * L) * 0.4), iron = Math.floor(mins / 10);
-  const h = Math.floor(mins / 60), m = Math.round(mins % 60);
   const qi = Math.round(mins * 60 * MED.rate * MED.offline);
-  modal(`<h2>Bế quan tu luyện</h2><p>Bạn đã bế quan ${h ? h + ' giờ ' : ''}${m} phút tại ${ZONES[S.zone].n}.</p>
+  S.away = { mins: mins + (old?.mins || 0), z: S.zone, exp: exp + (old?.exp || 0), silver: silver + (old?.silver || 0), iron: iron + (old?.iron || 0), qi: qi + (old?.qi || 0) }; saveLocal();
+}
+function offline(game) {
+  accrue(); const a = S.away; if (!a || !S.name) return; const { mins, exp, silver, iron, qi } = a, t = Math.round(mins), h = Math.floor(t / 60), m = t % 60;
+  modal(`<h2>Bế quan tu luyện</h2><p>Bạn đã bế quan ${h ? h + ' giờ ' : ''}${m} phút tại ${(ZONES[a.z] || ZONES[0]).n}.</p>
     <div class="card"><div>Tu vi +${fmt(exp)}</div><div>Bạc +${fmt(silver)}</div><div>Tinh thiết +${iron}</div><div>Chân nguyên +${fmt(qi)} (tọa thiền)</div></div>
     <p class="tip">Bế quan tối đa 8 giờ, hiệu quả bằng 40% so với tự tay trảm yêu.</p>
     <div class="acts"><button class="btn gold" data-a="ok">Xuất quan</button></div>`, false);
-  $('mb').onclick = e => { if (e.target.dataset.a) { gainExp(exp); S.silver += silver; S.iron += iron; const up = gainMed(qi); saveLocal(); closeModal(); game.refreshPlayer(); if (up) toast(`Sinh Lực tăng ${up} tầng, đạt tầng ${S.med.t}`); } };
+  $('mb').onclick = e => { if (e.target.dataset.a) { $('mb').onclick = null; S.away = null; gainExp(exp); S.silver += silver; S.iron += iron; const up = gainMed(qi); saveLocal(); closeModal(); game.refreshPlayer(); if (up) toast(`Sinh Lực tăng ${up} tầng, đạt tầng ${S.med.t}`); } };
 }
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

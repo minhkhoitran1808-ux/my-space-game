@@ -27,6 +27,9 @@ const lerp = (a, b, k) => a + (b - a) * k;
 const angDiff = (a, b) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
 const dirOf = y => _v.set(Math.sin(y), 0, Math.cos(y));
 const d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+// dòng báo nhận đồ: nói rõ món nào bị phân giải, được gì, món nào vào Kho tạm
+const salvTxt = (it, v) => ({ txt: `Túi đầy, phân giải ${itemName(it)}: +${v.iron} Tinh thiết, +${v.silver} Bạc`, c: GRADES[it.g].c });
+const got = (it, r) => r.full ? [salvTxt(it, r.v)] : [{ it, salv: r.salvaged, stash: r.stash }, ...(r.out ? [salvTxt(r.out, r.v)] : [])];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 
 // ---------- hệ hạt ----------
@@ -617,7 +620,7 @@ export class Game {
         const ls = 30 + T.f * 8 * (F.boss ? 2 : 1); S.stones += ls; loot.push({ txt: `${ls} Linh thạch`, c: '#9fe8ff' });
         const id = pick(BOOK_DROPS[F.zi]); const n = F.boss ? ri(4, 6) : ri(2, 3); addPages(id, n); loot.push({ txt: `Tàn trang ${SKILL_BY[id].n} ×${n}`, c: '#e6c068' });
         S.iron += 5 + T.f; loot.push({ txt: `${5 + T.f} Tinh thiết`, c: '#c9d4dc' });
-        if (F.boss) { const it = rollDrop(F.lv, 'boss'); const r = addItem(it); loot.push({ it, salv: r.salvaged }); }
+        if (F.boss) { const it = rollDrop(F.lv, 'boss'); const r = addItem(it); loot.push(...got(it, r)); }
       }
       track('tower');
       this.slowmo = 0.8; this.shockAt(this.player.pos, 1);
@@ -636,7 +639,7 @@ export class Game {
       const first = !S.dun.clear[D.id];
       if (rewarded) {
         S.dun.n++;
-        for (let k = first || Math.random() < 0.35 ? 2 : 1; k > 0; k--) { const it = rollSet(i, F.lv); addItem(it); loot.push({ it }); }
+        for (let k = first || Math.random() < 0.35 ? 2 : 1; k > 0; k--) { const it = rollSet(i, F.lv); loot.push(...got(it, addItem(it))); }
         const ls = first ? 300 : 60; S.stones += ls; add(`${ls} Linh thạch`, '#9fe8ff');
         const ir = 15 + i * 15; S.iron += ir; add(`${ir} Tinh thiết`, '#c9d4dc');
         const id = pick(BOOK_DROPS[F.zi]), n = ri(3, 5); addPages(id, n); add(`Tàn trang ${SKILL_BY[id].n} ×${n}`, '#e6c068');
@@ -937,7 +940,7 @@ export class Game {
     if (u.elite) track('elite');
     this.text(u.root.position, `+${Math.round(exp)} tu vi`, 'exp', u.h + 0.6);
     const loot = [];
-    const give = (it, kind) => { const r = addItem(it); loot.push({ it, salv: r.salvaged }); this.lootFx(u.pos, GRADES[it.g].c); };
+    const give = (it, kind) => { const r = addItem(it); loot.push(...got(it, r)); this.lootFx(u.pos, GRADES[it.g].c); };
     const pages = n => { const id = pick(BOOK_DROPS[zi] || BOOK_DROPS[0]); addPages(id, n); loot.push({ txt: `Tàn trang ${SKILL_BY[id].n} ×${n}`, c: '#e6c068' }); this.lootFx(u.pos, 0xe6c068); };
     if (u.boss) {
       track('boss');
