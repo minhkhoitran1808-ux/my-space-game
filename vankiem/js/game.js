@@ -1,6 +1,7 @@
 // Vân Kiếm Lục — lõi trò chơi: camera góc nhìn thứ ba, điều khiển, chiến đấu, AI, hiệu ứng
 import * as THREE from 'three';
 import { yeuStep, dirtStep } from './yeuchieu.js';
+import { bongBoom } from './yeuchieu2.js';
 import { MapQuests } from './quest1.js';
 import { Chests } from './ruong.js';
 import { Gorge, webModel } from './mangto.js';
@@ -342,7 +343,7 @@ export class Game {
     }
     let bi = 0;
     const cp = this.camera.position;
-    const list = this.units.filter(u => !u.isPlayer && !u.dead && (u.hp < u.mhp || u.elite || u.boss || u.kind === 'hero' || u.marks) && u.root.position.distanceTo(cp) < 40);
+    const list = this.units.filter(u => !u.isPlayer && !u.dead && (u.hp < u.mhp && !u.veil || u.elite || u.boss && !u.veil || u.kind === 'hero' || u.marks) && u.root.position.distanceTo(cp) < 40);
     for (const u of list) {
       if (bi >= this.barPool.length) break;
       _v2.copy(u.root.position); _v2.y += u.h + 0.35;
@@ -930,6 +931,7 @@ export class Game {
       return;
     }
     if (u.kind !== 'mob') return;
+    if (u.bong) return bongBoom(this, u);
     this.parts.emit(u.pos.x, u.pos.y + u.h * 0.5, u.pos.z, { n: u.boss ? 120 : 26, col: u.D.look.glow || u.D.look.body, col2: 0xfff4c0, spd: u.boss ? 12 : 6, life: 0.9, size: u.boss ? 0.5 : 0.3 });
     if (this.mode === 'tower' && this.player && !this.player.dead) for (const b of this.tower.bless) if (b.kill) this.heal(this.player, this.player.mhp * b.kill);
     if (this.mode !== 'zone' || u.noLoot) return;
@@ -1114,7 +1116,7 @@ export class Game {
 
   updateZone(dt) {
     const p = this.player;
-    this.gorge.update(dt); this.q1.update(dt); this.ruong.update(dt);
+    this.gorge.update(dt); this.q1.update(dt); if (this.boss?.moon && !this.boss.dead) this.world.night = 2; else if (this.world.night === 2) this.world.night = 0; this.ruong.update(dt);
     if (this.reviveT > 0) {
       this.reviveT -= dt;
       if (this.reviveT <= 0) {
@@ -1290,8 +1292,8 @@ export class Game {
     const Q = u.isPlayer && this.mode === 'zone' && !this.duel ? this.q1.want() : null;
     const M2 = u.isPlayer && this.mode === 'zone' && !this.duel && this.world.map?.walls && this.q1.grid;
     for (const o of foes) {
-      let d = d2(o.pos, u.pos) - (o.boss ? 6 : 0); if (o.web && u.isPlayer && Q?.k !== 'mangto') continue;
-      if (Q) { const bite = o.boss || o.q || (o.aggro && d < 9); if (Q.mob ? Q.k !== '*' && !bite && o.key !== Q.k : !bite) continue; if (Q.mob && Q.k !== '*' && !bite) d += 4; } // có việc thì chỉ đánh con cần hạ và con đang cắn mình
+      let d = d2(o.pos, u.pos) - (o.boss && !o.veil ? 6 : 0); if (o.web && u.isPlayer && Q?.k !== 'mangto') continue;
+      if (Q) { const bite = o.boss || o.bong || o.q || (o.aggro && d < 9); if (Q.mob ? Q.k !== '*' && !bite && o.key !== Q.k : !bite) continue; if (Q.mob && Q.k !== '*' && !bite) d += 4; } // có việc thì chỉ đánh con cần hạ và con đang cắn mình
       if (M2 && d < bd && !this.los(u.pos, o.pos)) d += 14; // sau vách: ưu tiên con nhìn thấy được
       if (d < bd) { bd = d; tgt = o; }
     }
@@ -1350,9 +1352,10 @@ export class Game {
       return;
     }
     if (u.web) { u.kb.set(0, 0, 0); return; }
+    if (u.bong && (u.bong.dead || !this.units.includes(u.bong))) { u.dead = u.silent = true; u.deadT = 0.7; return; }
     u.slowT -= dt; u.cd -= dt * (u.marks?.loi ? 0.5 : 1); u.chargeCd -= dt; u.special -= dt;
     if (u.esh) this.tickShield(u, dt);
-    else if (u.boss && !u.eshDone && (this.mode === 'zone' || this.mode === 'tower') && u.hp < u.mhp * SHIELD.at) this.raiseShield(u);
+    else if (u.boss && !u.eshDone && !u.veil && (this.mode === 'zone' || this.mode === 'tower') && u.hp < u.mhp * SHIELD.at) this.raiseShield(u);
     if (SK.tickStatus(this, u, dt)) {
       // bị đóng băng / hất tung: đứng yên, không ra đòn
       u.atkT = -1; st.mode = u.model.rig && !(u.frozenT > 0) ? 'stun' : 'idle'; u.act = null; u.hop = 0; u.openT = 0;
@@ -1367,7 +1370,7 @@ export class Game {
     // tọa thiền trong làng thì được yên: yêu thú không để ý
     const tgt = p && !p.dead && !(this.med && this.mode === 'zone' && (this.med.trib || inVillage(p.pos.x, p.pos.z))) ? p : null; // đang độ kiếp thì yêu thú không dám lại gần
     const dist = tgt ? d2(u.pos, tgt.pos) : 999;
-    if (!u.aggro && tgt && (dist < (u.elite ? 14 : 11) && this.los(u.pos, tgt.pos) || u.hp < u.mhp)) { u.aggro = true; if (!S.ne.tip && !eye(u)) { S.ne.tip = 1; emit('toast', `${u.name} mạnh hơn thân pháp của bạn: ra đòn nhanh và không hiện dấu đỏ. Nhìn tư thế lấy đà mà né, né trúng thì lên bậc Né Đòn.`); } }
+    if (!u.aggro && tgt && (dist < (u.D.still ? 7 : u.elite ? 14 : 11) && this.los(u.pos, tgt.pos) || u.hp < u.mhp)) { u.aggro = true; if (!S.ne.tip && !eye(u)) { S.ne.tip = 1; emit('toast', `${u.name} mạnh hơn thân pháp của bạn: ra đòn nhanh và không hiện dấu đỏ. Nhìn tư thế lấy đà mà né, né trúng thì lên bậc Né Đòn.`); } }
     if (u.aggro && (!tgt || (!u.boss && d2(u.pos, u.home) > 34))) { u.aggro = false; u.hp = Math.min(u.mhp, u.hp + u.mhp * 0.3); }
     const spd = u.spd * (u.slowT > 0 ? 0.6 : 1) * (u.boss && u.hp < u.mhp * 0.3 ? 1.25 : 1);
     let mv = 0;
@@ -1435,7 +1438,7 @@ export class Game {
       u.wanderT -= dt;
       if (u.wanderT <= 0) { u.wanderT = rnd(3, 7); const a = rnd(0, 6.28); u.wander.set(u.home.x + Math.cos(a) * 5, 0, u.home.z + Math.sin(a) * 5); }
       const d = d2(u.wander, u.pos);
-      if (d > 0.6) { _v2.set(u.wander.x - u.pos.x, 0, u.wander.z - u.pos.z).normalize(); u.pos.addScaledVector(_v2, spd * 0.35 * dt); mv = spd * 0.35; u.yaw += angDiff(u.yaw, Math.atan2(_v2.x, _v2.z)) * Math.min(1, dt * 5); }
+      if (d > 0.6 && !u.D.still) { _v2.set(u.wander.x - u.pos.x, 0, u.wander.z - u.pos.z).normalize(); u.pos.addScaledVector(_v2, spd * 0.35 * dt); mv = spd * 0.35; u.yaw += angDiff(u.yaw, Math.atan2(_v2.x, _v2.z)) * Math.min(1, dt * 5); }
       st.mode = 'idle';
     }
     if (u.kb.lengthSq() > 0.01) { u.pos.addScaledVector(u.kb, dt); u.kb.multiplyScalar(Math.pow(0.02, dt)); }
@@ -1551,9 +1554,6 @@ export class Game {
       // ba vòng sóng chấn động lan ra: lướt né xuyên qua
       u.atkT = 0; u.atkDur = 1.0; u.atkKind = 'slam'; u.hitDone = true;
       for (let k = 0; k < 3; k++) this.shockRing(u, 0.8 + k * 0.55, 10, 13, 0.6, 0xffb070);
-    } else if (key === 'huyetho') {
-      this.summonAdds(u, 'hoyeu', 2, { elite: true, hp: 0.04, name: 'Huyết Ảnh', col: 0xff3355 });
-      u.special = Math.max(u.special, 7);
     } else if (key === 'banggiaoboss') {
       u.atkT = 0; u.atkDur = 1.1; u.atkKind = 'cast'; u.hitDone = true;
       for (const da of [-0.42, 0, 0.42]) this.lineAttack(u, u.pos.x, u.pos.z, face + da, 16, 2, 1.1, 1.0, 0x9fe6ff, o => { o.slowT = Math.max(o.slowT || 0, 2.5); });

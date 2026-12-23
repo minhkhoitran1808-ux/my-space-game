@@ -2,6 +2,7 @@
 // Mỗi loài: xương, hình khối, màu, lông, phần cứng (sừng vuốt răng mắt) và tư thế cho từng chiêu.
 import * as THREE from 'three';
 import { forge, hideMat, noise3, mix3, sst } from './nan.js';
+import { YEU2 } from './yeuthu2.js';
 
 const N = noise3, rgb = c => { const k = new THREE.Color(c); return [k.r, k.g, k.b]; }, SD = [1, -1];
 // chân: [hông/vai, khuỷu/gối, cổ chân, đầu mút] cho bên phải; tự lật sang bên trái
@@ -174,7 +175,7 @@ const moc = {
     quat: { t: [0, 0.38, 0.55, 0.66, 1], chestY: [0, -0.95, 0.75, 0.85, 0], spine: [0, 0.05, -0.2, -0.15, 0], r0x: [0, -0.7, -1.25, -1.1, 0], r0z: [0, 1.0, 0.7, 0.2, 0], r1x: [0, -0.3, 0, 0, 0], yaw: [0, -0.2, 0.2, 0.2, 0], jaw: [0, 0.3, 0.6, 0.3, 0] },
   },
 };
-export const YEU = { lang, tho, hung, moc };
+export const YEU = { lang, tho, hung, moc, ...YEU2 };
 
 // ---------- vân sáng ôm sát da, hạt bám cổ ----------
 const HX = { onto(p, off = 0) { const S = this.S; let [x, y, z] = p; for (let i = 0; i < 24; i++) { const d = S.f(x, y, z, S.P, 0); if (Math.abs(d) < 0.002) break; const e = 0.01, g = [S.f(x + e, y, z, S.P, 0) - d, S.f(x, y + e, z, S.P, 0) - d, S.f(x, y, z + e, S.P, 0) - d], l = Math.hypot(...g) || 1; x -= g[0] / l * d * 0.8; y -= g[1] / l * d * 0.8; z -= g[2] / l * d * 0.8; } if (off) { const e = 0.01, d = S.f(x, y, z, S.P, 0), g = [S.f(x + e, y, z, S.P, 0) - d, S.f(x, y + e, z, S.P, 0) - d, S.f(x, y, z + e, S.P, 0) - d], l = Math.hypot(...g) || 1; x += g[0] / l * off; y += g[1] / l * off; z += g[2] / l * off; } return [x, y, z]; },
@@ -184,15 +185,15 @@ const HX = { onto(p, off = 0) { const S = this.S; let [x, y, z] = p; for (let i 
 export const hardMix = H => Object.assign(Object.getPrototypeOf(H), HX);
 
 // ---------- bộ xương & chuyển động ----------
-const CACHE = {}, _m = new THREE.Matrix4(), _a = new THREE.Matrix4(), _v = new THREE.Vector3(), lerp = (a, b, t) => a + (b - a) * t;
+const CACHE = {}, _m = new THREE.Matrix4(), _a = new THREE.Matrix4(), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _k = new THREE.Vector3(), _e = new THREE.Vector3(), _o = new THREE.Vector3(), _qi = new THREE.Quaternion(), lerp = (a, b, t) => a + (b - a) * t;
 export function yeuGeo(k) { if (!CACHE[k]) { const D = YEU[k], h0 = D.hard; const d2 = { ...D, hard(H, R, n) { hardMix(H); h0(H, R, n); } }; CACHE[k] = [forge(d2, true), forge(d2, false)]; } return CACHE[k]; }
-const CH = ['y', 'z', 'pitch', 'yaw', 'roll', 'spine', 'chestY', 'neck', 'neckY', 'head', 'headR', 'jaw', 'tail', 'tailY', 'ears', 'ff', 'fx', 'fy', 'fz', 'f0x', 'f0y', 'f0z', 'f1x', 'f1y', 'f1z', 'hy', 'hz', 'air', 'toe', 'dig', 'scrape', 'run', 'shiver', 'core', 'r0x', 'r0z', 'r1x', 'q0x', 'q0z', 'q1x'];
+const CH = ['y', 'z', 'pitch', 'yaw', 'roll', 'spine', 'chestY', 'neck', 'neckY', 'head', 'headR', 'jaw', 'tail', 'tailY', 'ears', 'ff', 'fx', 'fy', 'fz', 'f0x', 'f0y', 'f0z', 'f1x', 'f1y', 'f1z', 'hy', 'hz', 'air', 'toe', 'dig', 'scrape', 'run', 'shiver', 'core', 'r0x', 'r0z', 'r1x', 'q0x', 'q0z', 'q1x', 'fan', 'beat'];
 export function buildYeu(key, M) {
   const D = YEU[key], G = yeuGeo(key), g = new THREE.Group(), B = {}, rest = {};
   for (const [n, p, q] of D.bones) { const b = new THREE.Bone(), o = p ? rest[p] : [0, 0, 0]; rest[n] = q; b.position.set(q[0] - o[0], q[1] - o[1], q[2] - o[2]); b.userData.p = b.position.clone(); (p ? B[p] : g).add(b); B[n] = b; }
   g.updateMatrixWorld(true); const mat = hideMat(M, D), mesh = new THREE.SkinnedMesh(G[0], mat), sk = new THREE.Skeleton(D.bones.map(b => B[b[0]])); mesh.bind(sk, new THREE.Matrix4()); g.add(mesh); mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, D.height * 0.5, 0), D.height * 1.5); mesh.castShadow = true;
   const legs = D.legs.flatMap(([id, par, sg]) => [0, 1].map(i => { const u = rest[`${id}u${i}`], l = rest[`${id}l${i}`], f = rest[`${id}f${i}`]; return { u: B[`${id}u${i}`], l: B[`${id}l${i}`], f: B[`${id}f${i}`], par: B[par], chest: par === 'chest', front: id === 'a', i, sg, rest: f, L1: Math.hypot(l[1] - u[1], l[2] - u[2]), L2: Math.hypot(f[1] - l[1], f[2] - l[2]), a1: Math.atan2(l[2] - u[2], u[1] - l[1]), a2: Math.atan2(f[2] - l[2], l[1] - f[1]), x: f[0] - u[0] }; }));
-  const c = {}, T = {}; for (const k of CH) c[k] = 0; let ph = Math.random(), far = 0, blinkT = 0, lag = 0, lastYaw = 0, rootO = null; const gt = D.gait, u = mat.userData.u, off = gt.hop ? [0.5, 0.58, 0.02, 0] : gt.biped ? [0, 0.5] : null;
+  const c = {}, T = {}; for (const k of CH) c[k] = 0; let ph = Math.random(), far = 0, blinkT = 0, lag = 0, lastYaw = 0, still = D.still ? 1 : 0; const gt = D.gait, u = mat.userData.u, off = gt.hop ? [0.5, 0.58, 0.02, 0] : gt.biped ? [0, 0.5] : null;
   const S0 = { swing: 0 };
   function anim(st, t, dt, sp) {
     if (st.lod !== undefined && st.lod !== far) { far = st.lod; mesh.geometry = G[far ? 1 : 0]; }
@@ -205,16 +206,26 @@ export function buildYeu(key, M) {
     let cu = 0; if (A) { const q = Math.min(1, st.p); cu = 1; let i = 1; while (i < A.t.length - 1 && q > A.t[i]) i++; const e = sst(A.t[i - 1], A.t[i], q); for (const k in A) if (k !== 't') { const v = lerp(A[k][i - 1], A[k][i], e); T[k] = k === 'y' || k === 'z' || k[0] === 'f' || k[0] === 'h' && k !== 'head' && k !== 'headR' ? v : (T[k] || 0) * 0.3 + v; } }
     const hu = st.hurt || 0; if (hu > 0.02) { T.pitch += 0.12 * hu; T.neckY += 0.4 * hu * (st.hs || 1); T.roll += 0.12 * hu * (st.hs || 1); T.z -= 0.08 * hu * D.height; T.jaw += 0.3 * hu; }
     if (st.mode === 'stun') { T.neck = -0.45 + Math.sin(t * 3) * 0.05; T.y -= 0.1 * D.height; T.neckY = Math.sin(t * 2.2) * 0.35; T.ears = 1; T.jaw = 0.25; }
-    if (st.dead) { const k = sst(0, 0.45, st.dead); T.roll = 1.35 * k * (st.hs || 1); T.y = -(rest.hips[1] - 0.17 * D.height) * k; T.neck = -0.3 * k; T.jaw = 0.4; T.air = k; T.tail = -0.4 * k; }
+    if (D.still) { const on = !st.alert && !A && sp < 0.05 && !st.dead && st.mode !== 'stun' ? 1 : 0; still += (on - still) * (1 - Math.exp(-dt * (on ? 1.6 : 9))); if (still > 0.01) for (const k in D.still) if (k !== 'glow') T[k] = lerp(T[k], D.still[k], still); }
+    if (st.dead) { const k = sst(0, 0.45, st.dead); T.roll = (D.deadRoll || 1.35) * k * (st.hs || 1); T.y = -(rest.hips[1] - 0.17 * D.height) * k; T.neck = -0.3 * k; T.jaw = 0.4; T.air = k; T.tail = -0.4 * k; }
     const kq = 1 - Math.exp(-dt * (st.dead ? 30 : cu ? 34 : 13)); for (const k of CH) c[k] += (T[k] - c[k]) * kq;
     const sh = c.shiver > 0.02 ? Math.sin(t * 47) * 0.025 * c.shiver : 0, rot = (n, x, y = 0, z = 0) => { const b = B[n]; if (b) b.rotation.set(x, y, z); };
     // xoay người thì đuôi và đầu trễ nhịp
     const hp = B.hips; hp.position.copy(hp.userData.p); hp.position.y += c.y + (D.heavy ? 0 : 0); hp.position.z += c.z; if (st.dead) hp.position.x = c.roll * 0.2 * D.height * -0.4;
     rot('hips', -c.pitch, c.yaw * 0.5, c.roll); rot('chest', -c.spine + sh, c.yaw * 0.5 + c.chestY, sh); rot('neck', -c.neck, c.neckY * 0.6, c.headR * 0.3); rot('head', -(c.head + (B.neck ? 0 : c.neck)), c.neckY * (B.neck ? 0.4 : 1), c.headR * 0.7 + sh); rot('jaw', c.jaw * 0.75);
     for (const i of [0, 1]) rot('ear' + i, -c.ears * 0.55 + Math.sin(t * 2.1 + i * 2) * 0.03, 0, (i ? 1 : -1) * c.ears * 0.12); rot('tail', c.tail * 0.8 + Math.sin(t * 2.2) * 0.05, c.tailY * 0.5); rot('tail2', c.tail * 0.35 + Math.sin(t * 2.2 - 0.8) * 0.08, c.tailY * 0.7); rot('tail3', c.tail * 0.2 + Math.sin(t * 2.2 - 1.6) * 0.1, c.tailY);
+    if (D.tails) for (let i = 0; i < D.tails; i++) { // từng đuôi đung đưa lệch nhịp, xoè theo 'fan', nện lần lượt theo 'beat'
+      const q = i / (D.tails - 1) * 2 - 1, w = t * 1.9 + i * 1.7, hit = c.beat > 0.05 ? c.beat * Math.max(0, Math.sin(t * 9 - i * 0.7)) : 0, fan = q * c.fan * 0.42;
+      rot(`t${i}a`, c.tail * 0.7 - run * 0.45 + Math.sin(w) * 0.05 - hit * 1.1, c.tailY * 0.6 + fan * 0.6 + Math.sin(w * 0.8) * 0.07, -fan); rot(`t${i}b`, c.tail * 0.35 - run * 0.3 + Math.sin(w - 0.9) * 0.1 - hit * 0.5, c.tailY * 0.55 + Math.sin(w * 0.8 - 0.9) * 0.1, 0); rot(`t${i}c`, c.tail * 0.2 - run * 0.2 + Math.sin(w - 1.8) * 0.15, c.tailY * 0.5 + Math.sin(w * 0.8 - 1.8) * 0.14, 0); }
     if (B.r0) { rot('r0', c.r0x + br * 0.03, 0, c.r0z); rot('r1', c.r1x - 0.12); rot('q0', c.q0x - br * 0.03, 0, c.q0z); rot('q1', c.q1x - 0.18); rot('top', Math.sin(t * 1.3) * 0.03 + sh * 3, 0, Math.sin(t * 1.05) * 0.04 + sh * 3); }
     // chân bám đất: tính ngược khớp từ vị trí bàn chân
     hp.updateMatrix(); B.chest.updateMatrix(); const mC = _a.multiplyMatrices(hp.matrix, B.chest.matrix), run2 = A && c.run > 0.5;
+    if (D.spider) { _m.copy(hp.matrix).invert(); D.spider.forEach((l, q) => { // tám chân: tính gối trong mặt phẳng đứng đi qua chân
+      const w = (ph + ((l.k + (l.s > 0 ? 0 : 1)) % 2) * 0.5) % 1, U = B[`s${q}u`], W = B[`s${q}l`]; let fx = l.f[0], fy = l.f[1], fz = l.f[2]; if (sp > 0.05 && !A) { if (w < duty) fz += S * (0.5 - w / duty); else { const s = (w - duty) / (1 - duty); fz += S * (sst(0, 1, s) - 0.5); fy += Math.sin(s * Math.PI) * gt.lift * mv; } } else fy += Math.max(0, Math.sin(t * 1.3 + q * 2.4) - 0.93) * 0.9;
+      _v.set(fx, fy, fz).applyMatrix4(_m); if (c.air > 0.01) _v.lerp(_w.set(l.r[0] * 2.6 - rest.hips[0], 0.16 + Math.sin(t * 9 + q) * 0.05, (l.f[2] - 0.13) * 0.42 + 0.05), c.air); if (l.k === 0 && c.ff > 0.01) _v.lerp(_w.set(l.f[0] * 0.6, l.f[1] - rest.hips[1] + c.fy, l.f[2] - rest.hips[2] + c.fz), c.ff);
+      _v.sub(U.position); const L1 = l.L1 ??= Math.hypot(l.g[0] - l.r[0], l.g[1] - l.r[1], l.g[2] - l.r[2]), L2 = l.L2 ??= Math.hypot(l.f[0] - l.g[0], l.f[1] - l.g[1], l.f[2] - l.g[2]), d = Math.min(L1 + L2 - 0.004, Math.max(Math.abs(L1 - L2) + 0.02, _v.length())); _v.normalize(); const a = (L1 * L1 + d * d - L2 * L2) / (2 * d), h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+      _w.set(0, 1, 0).addScaledVector(_v, -_v.y); if (_w.lengthSq() < 1e-4) _w.set(l.s, 0, 0); _w.normalize(); _k.copy(_v).multiplyScalar(a).addScaledVector(_w, h); _e.copy(_v).multiplyScalar(d).sub(_k).normalize(); _k.normalize();
+      U.quaternion.setFromUnitVectors(_o.set(l.g[0] - l.r[0], l.g[1] - l.r[1], l.g[2] - l.r[2]).normalize(), _k); _qi.copy(U.quaternion).invert(); _e.applyQuaternion(_qi); W.quaternion.setFromUnitVectors(_o.set(l.f[0] - l.g[0], l.f[1] - l.g[1], l.f[2] - l.g[2]).normalize(), _e); }); }
     legs.forEach((l, q) => { let fx = l.rest[0], fy = l.rest[1], fz = l.rest[2], toe = 0; const o = off ? off[q] : lerp([0, 0.5, 0.5, 0][q], [0.02, 0.14, 0.5, 0.62][q], run), w = (ph + o) % 1;
       if (sp > 0.05 && (!A || run2)) { if (w < duty) fz += S * (0.5 - w / duty); else { const s = (w - duty) / (1 - duty); fz += S * (sst(0, 1, s) - 0.5); fy += Math.sin(s * Math.PI) * gt.lift * (1 + run) * mv; toe = Math.sin(s * Math.PI) * 0.7 * mv - (s < 0.4 ? 0.3 : 0); } }
       if (l.front && c.dig > 0.05) { fy += Math.max(0, Math.sin(t * 26 + l.i * 3.14)) * 0.16 * c.dig; fz += Math.cos(t * 26 + l.i * 3.14) * 0.1 * c.dig; } if (l.front && !l.i && c.scrape > 0.05) { const s = (t * 2.2) % 1; fz -= Math.sin(s * 3.14) * 0.3 * c.scrape * D.height * 0.3; fy += (s < 0.5 ? 0 : Math.sin((s - 0.5) * 6.28)) * 0.25 * c.scrape; }
@@ -223,7 +234,7 @@ export function buildYeu(key, M) {
         const s = l.i ? -1 : 1, bx = l.rest[0] - l.par.userData.w[0], by = l.rest[1] - l.par.userData.w[1], bz = l.rest[2] - l.par.userData.w[2], X = l.front ? (c.fx + c['f' + l.i + 'x']) * s : 0, Y = l.front ? c.fy + c['f' + l.i + 'y'] : c.hy + 0.06 * D.height, Z = l.front ? c.fz + c['f' + l.i + 'z'] : c.hz; _v.x = lerp(_v.x, bx + X, fr); _v.y = lerp(_v.y, by + Y, fr); _v.z = lerp(_v.z, bz + Z, fr); toe += l.front ? c.toe : -0.5 * fr; }
       const J = l.u.position, dx = _v.x - J.x - l.x, dy = _v.y - J.y, dz = _v.z - J.z, d = Math.min(l.L1 + l.L2 - 0.002, Math.max(Math.abs(l.L1 - l.L2) + 0.01, Math.hypot(dy, dz))), b = Math.atan2(dz, -dy), al = Math.acos(Math.max(-1, Math.min(1, (l.L1 * l.L1 + d * d - l.L2 * l.L2) / (2 * l.L1 * d)))), a1 = b + l.sg * al, ez = Math.sin(a1) * l.L1, ey = -Math.cos(a1) * l.L1, tz = Math.sin(b) * d, ty = -Math.cos(b) * d, a2 = Math.atan2(tz - ez, -(ty - ey));
       const r1 = -(a1 - l.a1), r2 = -(a2 - l.a2) - r1; l.u.rotation.set(r1, 0, Math.atan2(dx, Math.max(0.2, -dy)) ); l.l.rotation.set(r2, 0, 0); l.f.rotation.set(-(r1 + r2) + (c.pitch + (l.chest ? c.spine : 0)) * (1 - fr) - toe * (l.front ? 1 : 1) * (l.front && fr > 0.3 ? 1 : -1) * (fr > 0.3 ? 1 : -1), 0, 0); });
-    u.uGlow.value += (((st.glow || 0) + 0.75 + 0.15 * Math.sin(t * 2.4) + c.core * 0.8 + c.shiver * 0.6) - u.uGlow.value) * Math.min(1, dt * 8);
+    u.uGlow.value += (((st.glow || 0) + 0.75 + 0.15 * Math.sin(t * 2.4) + c.core * 0.8 + c.shiver * 0.6 + still * (D.still?.glow || 0)) - u.uGlow.value) * Math.min(1, dt * 8);
   }
   for (const n of ['hips', 'chest']) B[n].userData.w = rest[n];
   return { g, height: D.height, radius: D.r, anim, mesh, skel: { dispose: () => sk.dispose() }, fade: a => { u.uDis.value = 1 - a; }, rig: 1, bones: B, glow: D.glow };

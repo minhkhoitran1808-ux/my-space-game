@@ -80,7 +80,7 @@ function boot(data) {
   };
   requestAnimationFrame(loop);
   $('load').style.display = 'none';
-  setTimeout(() => (window.requestIdleCallback || setTimeout)(() => yeuGeo('hung')), 2500); // nặn sẵn Hắc Hùng Vương để lúc gọi boss không khựng
+  { const L = S.zone === 1 ? ['homau', 'hung'] : S.unlocked > 1 ? ['hung', 'ho', 'chu', 'gia', 'homau'] : ['hung'], next = () => (window.requestIdleCallback || setTimeout)(() => { yeuGeo(L.shift()); if (L.length) setTimeout(next, 900); }); setTimeout(next, 2500); } // nặn sẵn yêu vương và yêu thú khu sau, từng con một lúc máy rảnh, để khi gặp không khựng
 
   const begin = () => { offline(game); if (!$('modal').classList.contains('open')) tutorial(); };
   if (!S.name) {

@@ -572,7 +572,8 @@ export class World {
   dusk(dt) {
     const w = this.map && this.night ? 1 : 0, k = this.nk || 0; if (k === w) return; const n = this.nk = Math.abs(w - k) < 0.004 ? w : k + (w - k) * Math.min(1, dt * 1.4), u = this.skyMat.uniforms, F = this.scene.fog.color;
     if (!this.day) this.day = { top: u.top.value.clone(), bot: u.bot.value.clone(), fog: F.clone(), sun: this.sun.color.clone() }; const D = this.day, c = new THREE.Color();
-    this.lit(); this.sun.intensity *= 1 - n * 0.62; this.hemi.intensity *= 1 - n * 0.42; this.sun.color.copy(D.sun).lerp(c.set(0x9db8ff), n); F.copy(D.fog).lerp(c.set(0x24405c), n); u.top.value.copy(D.top).lerp(c.set(0x0c1c38), n); u.bot.value.copy(D.bot).lerp(c.set(0x2c4a68), n); u.sunK.value = 1 - n * 0.85; this.scene.userData.ray = 1 - n; if (!n) this.day = null;
+    if (this.night) this.red = this.night === 2; const R = this.red;
+    this.lit(); this.sun.intensity *= 1 - n * (R ? 0.42 : 0.62); this.hemi.intensity *= 1 - n * 0.42; this.sun.color.copy(D.sun).lerp(c.set(R ? 0xff8a7a : 0x9db8ff), n); F.copy(D.fog).lerp(c.set(R ? 0x4a1424 : 0x24405c), n); u.top.value.copy(D.top).lerp(c.set(R ? 0x1c0612 : 0x0c1c38), n); u.bot.value.copy(D.bot).lerp(c.set(R ? 0x6a1c2a : 0x2c4a68), n); u.sunK.value = 1 - n * 0.85; this.scene.userData.ray = 1 - n; if (!n) this.day = null;
   }
   update(t, dt, center, cam) {
     this.dusk(dt);

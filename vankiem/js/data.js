@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — dữ liệu game (cảnh giới, vùng đất, yêu thú, trang bị, linh thú, thần binh)
 
-export const VERSION = '0.20.0';
+export const VERSION = '0.21.0';
 
 // ---------- Cảnh giới tu luyện: mỗi cảnh giới 10 tầng (10 cấp) ----------
 export const REALMS = [
@@ -185,11 +185,11 @@ export const MOBS = {
   cokimsu: { n: 'Thái Cổ Kim Sư', arch: 'quad', at: 'charge', spd: 4.4, hp: 1, atk: 1.05, boss: 1, look: { body: 0xd8a840, acc: 0xfff0c0, ear: 'round', tails: 1, size: 2.1, bulky: 1, mane: 0x9a3a1a, glow: 0xffc83a, eye: 0xff5a2a } },
   gau: { n: 'Hắc Hùng Vương', arch: 'yeu', at: 'charge', spd: 3.4, hp: 1, atk: 1, boss: 1, yeu: 1, look: { yeu: 'hung', body: 0x2a2522, acc: 0xc9a46a, ear: 'round', tails: 0, size: 1.3, legs: 0.8, eye: 0xff4a2a, bulky: 1 } },
 
-  hoyeu: { n: 'Hồ Yêu', arch: 'quad', at: 'melee', spd: 4.0, hp: 0.9, atk: 1.1, look: { body: 0xb8432f, acc: 0xffe0c8, ear: 'fox', tails: 3, size: 0.75, eye: 0xffe14a } },
-  nhendoc: { n: 'Độc Chu', arch: 'spider', at: 'ranged', spd: 3.0, hp: 1.0, atk: 1.0, look: { body: 0x3a2340, acc: 0x9cff5a, size: 0.8, eye: 0xff3b3b } },
+  hoyeu: { n: 'Hồ Yêu', arch: 'yeu', at: 'melee', spd: 4.0, hp: 0.9, atk: 1.1, yeu: 1, look: { yeu: 'ho', body: 0xb8432f, acc: 0xffe0c8, ear: 'fox', tails: 3, size: 1.12, eye: 0xffe14a } },
+  nhendoc: { n: 'Độc Chu', arch: 'yeu', at: 'ranged', spd: 3.0, hp: 1.0, atk: 1.0, yeu: 1, look: { yeu: 'chu', body: 0x3a2340, acc: 0x9cff5a, size: 1.05, eye: 0xff3b3b } },
   mangto: { n: 'Màn tơ', arch: 'web', at: 'none', spd: 0, hp: 1, atk: 0, look: { body: 0xf2ecff } },
-  mocyeu: { n: 'Mộc Yêu Già', arch: 'biped', at: 'melee', spd: 1.8, hp: 1.6, atk: 1.2, look: { body: 0x4a2e22, acc: 0xd2452f, size: 1.3, leafy: 1, eye: 0xff6a3a } },
-  huyetho: { n: 'Huyết Hồ Mẫu', arch: 'quad', at: 'charge', spd: 4.6, hp: 1, atk: 1, boss: 1, look: { body: 0x8f1f2a, acc: 0xffd0d0, ear: 'fox', tails: 6, size: 2.0, eye: 0xffee55, glow: 0xff3355 } },
+  mocyeu: { n: 'Mộc Yêu Già', arch: 'yeu', at: 'melee', spd: 1.9, hp: 1.6, atk: 1.2, yeu: 1, still: 1, look: { yeu: 'gia', body: 0x4a2e22, acc: 0xd2452f, size: 1.12, leafy: 1, eye: 0xff6a3a } },
+  huyetho: { n: 'Huyết Hồ Mẫu', arch: 'yeu', at: 'charge', spd: 4.6, hp: 1.5, atk: 1, boss: 1, yeu: 1, look: { yeu: 'homau', body: 0x8f1f2a, acc: 0xffd0d0, ear: 'fox', tails: 6, size: 2.0, eye: 0xffee55, glow: 0xff3355 } },
 
   tuyetlang: { n: 'Tuyết Lang', arch: 'quad', at: 'charge', spd: 4.4, hp: 1.0, atk: 1.15, look: { body: 0xeef3f8, acc: 0x9cc4e8, ear: 'wolf', tails: 1, size: 0.9, eye: 0x4ad0ff } },
   bangtinh: { n: 'Băng Tinh', arch: 'blob', at: 'ranged', spd: 2.2, hp: 0.9, atk: 1.1, look: { body: 0x9fdcff, acc: 0xffffff, size: 0.8, crystal: 1, glow: 0xb8ecff, eye: 0x1a4a8a } },

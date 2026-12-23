@@ -6,6 +6,7 @@ import { sfx } from './audio.js';
 import { crescentGeo, crescentMat, warnFan } from './fxlib.js';
 import { eye, sight, autoSees, watch, hint, MOVE } from './nedon.js';
 import { softRamp } from './foliage.js';
+import { map2Sk } from './yeuchieu2.js';
 
 const V3 = THREE.Vector3, TAU = 6.2832, d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), cl = (v, a, b) => Math.min(b, Math.max(a, v)), sst = (a, b, x) => { x = cl((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 const angD = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
@@ -51,12 +52,12 @@ export function claw(g, u, o = {}) {
   g.fx.push({ kind: 'x', mesh: G, t: 0, upd: f => { const k = f.t / 0.26; for (const m of mats) m.uniforms.uOp.value = 0.95 * (1 - k); G.scale.setScalar(0.8 + k * 0.45); if (k >= 1) mats.forEach(m => m.dispose()); return k >= 1; } });
 }
 // đòn quét trước mặt: hình quạt
-function sweep(g, u, r, arc, mul, kb = 3) { for (const o of g.foes(u)) { const d = d2(o.pos, u.pos); if (d < r + o.r && Math.abs(angD(u.yaw, Math.atan2(o.pos.x - u.pos.x, o.pos.z - u.pos.z))) < arc / 2 + (d < u.r + 0.6 ? 0.8 : 0)) g.damage(u, o, mul, { kb: new V3(o.pos.x - u.pos.x, 0, o.pos.z - u.pos.z).normalize().multiplyScalar(kb) }); } }
+function sweep(g, u, r, arc, mul, kb = 3, off = 0) { for (const o of g.foes(u)) { const d = d2(o.pos, u.pos); if (d < r + o.r && Math.abs(angD(u.yaw + off, Math.atan2(o.pos.x - u.pos.x, o.pos.z - u.pos.z))) < arc / 2 + (d < u.r + 0.6 ? 0.8 : 0)) g.damage(u, o, mul, { kb: new V3(o.pos.x - u.pos.x, 0, o.pos.z - u.pos.z).normalize().multiplyScalar(kb) }); } }
 // vệt quạt báo trước, đi theo thân cho tới lúc đòn giáng xuống (mốc p1 của chiêu)
-function fan(g, u, r, arc, p1, col = 0xff3a3a, soft) {
-  const a = u.act, m = warnFan(col, r, arc), p0 = Math.max(0, u.atkT / u.atkDur), U = m.material.uniforms; m.place(g.gy, u.pos.x, u.pos.z, u.yaw); g.scene.add(m);
-  g.fx.push({ kind: 'x', mesh: m, t: 0, danger: soft ? null : function (o) { if (o.team === u.team || u.act !== a || !autoSees(this, u, 0.7) || p1 - u.atkT / u.atkDur > 0.3 / u.atkDur || u.atkT / u.atkDur > p1) return null; const dx = o.pos.x - u.pos.x, dz = o.pos.z - u.pos.z, d = Math.hypot(dx, dz) || 1; return d < r + o.r + 0.4 && Math.abs(angD(u.yaw, Math.atan2(dx, dz))) < arc / 2 + 0.2 ? new V3(dx / d, 0, dz / d) : null; },
-    upd: f => { const p = u.atkT / u.atkDur; if (u.act !== a || u.dead || p >= p1) return true; const k = (p - p0) / (p1 - p0); U.uK.value = k; U.uOp.value = Math.min(1, k * 6) * sight(u, k) * (soft ? 0.7 : 1); if (soft !== 2) watch(g, u, o => { const dx = o.pos.x - u.pos.x, dz = o.pos.z - u.pos.z; return Math.hypot(dx, dz) < r + o.r && Math.abs(angD(u.yaw, Math.atan2(dx, dz))) < arc / 2; }, k, f); m.place(g.gy, u.pos.x, u.pos.z, u.yaw); return false; } });
+function fan(g, u, r, arc, p1, col = 0xff3a3a, soft, off = 0) {
+  const a = u.act, m = warnFan(col, r, arc), p0 = Math.max(0, u.atkT / u.atkDur), U = m.material.uniforms; m.place(g.gy, u.pos.x, u.pos.z, (u.yaw + off)); g.scene.add(m);
+  g.fx.push({ kind: 'x', mesh: m, t: 0, danger: soft ? null : function (o) { if (o.team === u.team || u.act !== a || !autoSees(this, u, 0.7) || p1 - u.atkT / u.atkDur > 0.3 / u.atkDur || u.atkT / u.atkDur > p1) return null; const dx = o.pos.x - u.pos.x, dz = o.pos.z - u.pos.z, d = Math.hypot(dx, dz) || 1; return d < r + o.r + 0.4 && Math.abs(angD((u.yaw + off), Math.atan2(dx, dz))) < arc / 2 + 0.2 ? new V3(dx / d, 0, dz / d) : null; },
+    upd: f => { const p = u.atkT / u.atkDur; if (u.act !== a || u.dead || p >= p1) return true; const k = (p - p0) / (p1 - p0); U.uK.value = k; U.uOp.value = Math.min(1, k * 6) * sight(u, k) * (soft ? 0.7 : 1); if (soft !== 2) watch(g, u, o => { const dx = o.pos.x - u.pos.x, dz = o.pos.z - u.pos.z; return Math.hypot(dx, dz) < r + o.r && Math.abs(angD((u.yaw + off), Math.atan2(dx, dz))) < arc / 2; }, k, f); m.place(g.gy, u.pos.x, u.pos.z, (u.yaw + off)); return false; } });
 }
 // chùm rễ nhọn trồi lên rồi rút xuống
 function roots(g, u, x, z, r, delay, mul) {
@@ -79,7 +80,7 @@ function rock(g, u, x, z, delay, mul) {
 // nhảy vọt theo cung từ chỗ đang đứng tới đích
 function leap(u, a, p, p0, p1, h) { if (p < p0 || !a.to) return; const k = cl((p - p0) / (p1 - p0), 0, 1); a.from ||= { x: u.pos.x, z: u.pos.z }; if (k < 1) { u.pos.x = a.from.x + (a.to.x - a.from.x) * k; u.pos.z = a.from.z + (a.to.z - a.from.z) * k; u.hop = 4 * h * k * (1 - k); } else u.hop = 0; }
 const aim = (u, tgt, max, short = 0) => { const dx = tgt.pos.x - u.pos.x, dz = tgt.pos.z - u.pos.z, d = Math.hypot(dx, dz) || 1, k = cl(d - short, 0, max) / d; return { x: u.pos.x + dx * k, z: u.pos.z + dz * k }; };
-const mix = (g, u, n) => { if (u.boss) { if (eye(u)) g.text(u.root.position, n, 'sig', u.h + 1.1); u.sigN = (u.sigN || 0) + 1; } };
+const mix = (g, u, n) => { if (u.boss && !u.veil) { if (eye(u)) g.text(u.root.position, n, 'sig', u.h + 1.1); u.sigN = (u.sigN || 0) + 1; } };
 
 // ---------- bảng chiêu ----------
 // a: tư thế, dur: độ dài, lock: mốc khoá hướng, ev: [mốc, việc], cd: hồi, min/max: tầm, w: độ hay dùng, open: mốc hở sườn
@@ -113,19 +114,22 @@ export const YSK = {
     // nổi cuồng: chỉ dùng một lần khi còn nửa máu
     { a: 'gam', dur: 2.4, lock: 0, cd: 999, min: 0, max: 99, w: 0, id: 'bien', ev: [[0.3, (g, u) => { snd(g, u, 'roar', 0.8); g.shake = Math.max(g.shake, 0.7); g.text(u.root.position, 'Hắc Hùng nổi cuồng!', 'sig', u.h + 1.2); g.shockRing(u, 0.1, 9, 12, 0.4, 0xff7a1e); g.pillar?.(u.pos, 0xff7a1e, 3, 1); g.parts.emit(u.pos.x, u.pos.y + 1.6, u.pos.z, { n: 80, col: 0xff7a1e, col2: 0xffe08a, spd: 9, up: 4, life: 1, size: 0.5 }); }]], tick: (g, u, t, a, p) => { if (p < 0.7) u.invul = Math.max(u.invul, 0.05); } }] },
 };
+const { after, ...SK2 } = map2Sk({ fan, sweep, claw, dust, roots, leap, aim, fwd, snd, near, begin: (...a) => begin(...a) }); Object.assign(YSK, SK2);
 for (const k in YSK) YSK[k].sk.forEach((s, i) => { s.id ||= s.a; });
 
 function begin(g, u, s, tgt) { g.caster = u; u.plan = null; u.act = { s, ev: 0 }; u.atkT = 0; u.atkDur = s.dur; u.atkKind = 'yeu'; u.hitDone = true; (u.scd ||= {})[s.id] = s.cd * (u.elite ? 0.75 : u.rage ? 0.75 : 1) * rnd(0.85, 1.2); if (s.n) mix(g, u, s.n); s.start?.(g, u, tgt, u.act); if (s.w && eye(u) >= 3) foresee(g, u, s, tgt); }
 // mũi tên đón hướng: hiện từ lúc lấy đà (Nhạy bén) hoặc trước cả lúc đó (Đón trước), tắt khi hướng đã khoá
 function foresee(g, u, s, tgt) { const early = !u.act; hint(g, u, early ? MOVE[u.key]?.[s.id] : '', cl(Math.max(s.max, d2(tgt.pos, u.pos) + 1), 3, 14), () => u.act ? u.act.s === s && u.atkT / u.atkDur < Math.max(0.3, s.lock) + 0.06 : u.plan?.s === s, ZONE[u.key]?.[s.id]); }
 // vùng trúng đòn để vẽ vòng đỏ đón trước: [bán kính, cách thân mấy mét], không ghi khoảng cách là rơi ngay chỗ người chơi
-const ZONE = { tho: { nhay: [1.5], dao: [1.8] }, moclinh: { re: [1.4] }, gau: { dam: [4.6, 2.6], troi: [5] } };
+const ZONE = { tho: { nhay: [1.5], dao: [1.8] }, moclinh: { re: [1.4] }, gau: { dam: [4.6, 2.6], troi: [5] }, nhendoc: { tha: [2.3] }, mocyeu: { dap: [3, 2.6] }, huyetho: { vo3: [2.1] } };
 
 export { begin as yeuCast }; // để phòng thử gọi thẳng một chiêu
 
 // một nhịp của yêu thú đang giao chiến; trả về tốc độ di chuyển để nhân vật bước chân cho khớp
-export function yeuStep(g, u, tgt, dist, spd, dt) {
+export function yeuStep(g, u, tgt, dist, spd, dt) { const sp = step(g, u, tgt, dist, spd, dt); after(g, u, sp, dt); return sp; }
+function step(g, u, tgt, dist, spd, dt) {
   const K = YSK[u.key], st = u.state, face = Math.atan2(tgt.pos.x - u.pos.x, tgt.pos.z - u.pos.z); u.scd ||= {}; for (const k in u.scd) u.scd[k] -= dt; if (u.howlT > 0) { u.howlT -= dt; spd *= 1.25; } if (u.rage) spd *= 1.15; st.alert = 1; st.glow = (u.rage ? 1.1 : 0) + (u.howlT > 0 ? 0.8 : 0) + (u.elite ? 0.35 : 0);
+  if (K.tick?.(g, u, tgt, dt)) { st.mode = 'idle'; return 0; }
   if (u.atkT >= 0 && u.act) {
     dt *= u.fast || 1; const a = u.act, s = a.s; u.atkT += dt; const p = u.atkT / u.atkDur; st.mode = 'atk'; st.k = s.a; st.p = p; a.sp = 0; u.openT = s.open && p > s.open ? 0.1 : 0; if (u.openT && !a.op) { a.op = 1; if ((u.boss || u.elite) && near(g, u.pos, 9)) g.text(u.root.position, 'Sơ hở!', 'link', u.h + 0.5, '#ffe08a'); }
     if (p < s.lock || (s.lock2 && p > s.lock2[0] && p < s.lock2[1])) u.yaw += angD(u.yaw, face) * Math.min(1, dt * (u.boss ? 5 : 7));
@@ -133,7 +137,7 @@ export function yeuStep(g, u, tgt, dist, spd, dt) {
     if (p >= 1) { u.atkT = -1; u.act = null; u.hop = 0; u.openT = 0; u.cd = rnd(...K.gap) * (u.elite ? 0.8 : 1) * (u.rage ? 0.6 : 1) * (u.howlT > 0 ? 0.7 : 1); } return a.sp || 0;
   }
   st.mode = 'idle'; u.act = null; u.hop = (u.hop || 0) * 0.8; u.openT = 0;
-  if (u.boss && !u.rage && u.hp < u.mhp * 0.5 && !u.stunT) { u.rage = true; begin(g, u, K.sk.find(s => s.id === 'bien'), tgt); return 0; }
+  if (u.boss && !K.tick && !u.rage && u.hp < u.mhp * 0.5 && !u.stunT) { u.rage = true; begin(g, u, K.sk.find(s => s.id === 'bien'), tgt); return 0; }
   // bầy sói: chỉ hai con lao vào một lúc, số còn lại vờn quanh
   let turn = true; if (K.pack && u.cd <= 0) { let n = 0; for (const o of g.units) if (o !== u && o.key === u.key && !o.dead && o.act && o.act.s.a !== 'hu') n++; turn = n < 2; }
   const can = s => s.w && dist >= s.min && dist <= s.max && !(u.scd[s.id] > 0) && (!s.ok || s.ok(u, g)), choose = () => { const L = K.sk.filter(can); if (!L.length) return null; let r = Math.random() * L.reduce((a, s) => a + s.w, 0); return L.find(s => (r -= s.w) <= 0) || L[0]; };

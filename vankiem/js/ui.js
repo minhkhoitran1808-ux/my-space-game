@@ -406,8 +406,8 @@ function minimap() {
   for (const u of G.units) {
     if (u.dead || u.isPlayer) continue;
     const [ux, uy] = tr(u.pos.x, u.pos.z);
-    x.fillStyle = u.boss ? '#ff4a4a' : u.elite ? '#ffd23a' : u.kind === 'hero' ? '#ff8a7a' : '#e2513f';
-    x.beginPath(); x.arc(ux, uy, u.boss ? 7 : u.elite ? 4.5 : 3, 0, 7); x.fill();
+    x.fillStyle = u.boss || u.bong ? '#ff4a4a' : u.elite ? '#ffd23a' : u.kind === 'hero' ? '#ff8a7a' : '#e2513f';
+    x.beginPath(); x.arc(ux, uy, u.boss || u.bong ? 7 : u.elite ? 4.5 : 3, 0, 7); x.fill();
   }
   x.restore();
   if (G.q1.on && G.q1.goal && !G.q1.goal.none) { // đường đi và mục tiêu; ngoài khung thì ghim ở mép

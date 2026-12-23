@@ -17,7 +17,7 @@ export const EYES = [
 const cl = (v, a, b) => Math.min(b, Math.max(a, v)), d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const neNeed = n => 30 + 14 * n;
 export const neCap = (lv = S.lv) => Math.min(NE_MAX, 4 + lv); // tu vi cao thì bậc Né Đòn mới lên tiếp được
-export const neDiff = u => u.lv + (u.boss ? 6 : u.elite ? 3 : 0);
+export const neDiff = u => u.lv + (u.boss || u.bong ? 6 : u.elite ? 3 : 0);
 export const nePower = () => S.lv + S.ne.n;
 export const neMargin = u => nePower() - neDiff(u);
 // con nào mạnh hơn mình thì ra đòn nhanh hơn: hơn 1 điểm nhanh thêm 5%, tối đa nhanh gấp 1,7
@@ -49,7 +49,7 @@ export function dodged(g, u, perfect = false) {
 export function watch(g, u, inside, k, w) { const p = g.player; if (!p || p.dead || u?.kind !== 'mob' || k < 0.15) return; if (inside(p)) w.in = true; else if (w.in && k >= 0.97 && !w.done) { w.done = true; if (!(g.t - (u.hitP ?? -9) < 0.8)) dodged(g, u); } }
 
 // ---------- đón trước: mũi tên hướng đánh, chạy từ con quái về phía người chơi ----------
-export const MOVE = { tho: { can: 'Cắn', nhay: 'Nguyệt Nhảy', dao: 'Thổ Độn' }, moclinh: { hat: 'Ném hạt', la: 'Phi Diệp', re: 'Rễ Xuyên Địa', quat: 'Quật Tay' }, soi: { can: 'Cắn đôi', vo: 'Truy Phong Trảo', hu: 'Hú Nguyệt' }, gau: { tat: 'Song Trảo', lao: 'Lao húc', dam: 'Địa Chấn', gam: 'Gầm Chấn Sơn', cao: 'Liệt Địa Trảo', troi: 'Thái Sơn Áp Đỉnh' } };
+export const MOVE = { tho: { can: 'Cắn', nhay: 'Nguyệt Nhảy', dao: 'Thổ Độn' }, moclinh: { hat: 'Ném hạt', la: 'Phi Diệp', re: 'Rễ Xuyên Địa', quat: 'Quật Tay' }, soi: { can: 'Cắn đôi', vo: 'Truy Phong Trảo', hu: 'Hú Nguyệt' }, gau: { tat: 'Song Trảo', lao: 'Lao húc', dam: 'Địa Chấn', gam: 'Gầm Chấn Sơn', cao: 'Liệt Địa Trảo', troi: 'Thái Sơn Áp Đỉnh' }, hoyeu: { can: 'Cắn', von: 'Ba Bước Vờn', hoa: 'Hồ Hỏa' }, nhendoc: { can: 'Đâm chân', doc: 'Phun độc', to: 'Phun Tơ', tha: 'Thả Mình' }, mocyeu: { quat: 'Quật Tay', re: 'Rễ Trồi', dap: 'Đổ Thân' }, huyetho: { vo3: 'Tam Vồ', quet: 'Quét Đuôi', can: 'Cắn', hoa: 'Hồ Hỏa Liên Châu', nen: 'Cửu Vĩ Trấn Nguyệt' } };
 export function hint(g, u, name, len, live, zone) {
   if (u.hintFx && !u.hintFx.off) return; const p = g.player; if (!p) return;
   const L = cl(len, 3, 14), m = warnLine(0x59dcff, g.gy, u.pos.x, u.pos.z, u.yaw, L, 0.9), U = m.material.uniforms; g.scene.add(m);
