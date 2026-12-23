@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — trạng thái người chơi: lưu, chỉ số, trang bị, gacha, tiến trình
 import {
-  SLOTS, SLOT_BY, GRADES, SUBS, ITEM_NAMES, GRADE_PREFIX, DIVINE, DIVINE_BY, STORY, SETS, DUNGEONS, DUN_FREE, BEASTS, BEAST_BY, CRAR,
+  SLOTS, SLOT_BY, GRADES, SUBS, ITEM_NAMES, GRADE_PREFIX, DIVINE, DIVINE_BY, STORY, SETS, DUNGEONS, DUN_FREE, MED, medHp, medDef, BEASTS, BEAST_BY, CRAR,
   GACHA, LEVEL_CAP, PILLS, expNeed, ACH, DAILY, SKILLS, SKILL_BY, GUARDS, PAGES_LEARN, tierCost, TIER_MAX,
 } from './data.js';
 
@@ -35,6 +35,7 @@ export function newSave() {
     set: { autoSalvage: 0, autoPotion: true, quality: 'auto', qv: 1, camShake: true, style: 'vivid', sfx: 0.8, mus: 0.5, vib: true },
     tutorial: 0,
     dun: { date: '', n: 0, clear: {} }, // Bí Cảnh: lượt nhận thưởng trong ngày & số lần thông quan
+    med: { t: 0, x: 0 }, // tọa thiền: tầng Sinh Lực & chân nguyên
     quest: { i: 0, base: 0 }, // chính tuyến: bước hiện tại & mốc đếm lúc nhận
     // kỹ năng: own = { id: bậc }, pages = tàn trang bí kíp, slots = 4 ô chủ động, codex = phản ứng đã khám phá
     skills: { own: { kiemkhi: 1 }, pages: {}, slots: ['kiemkhi', null, null, null], guard: 'kimquang', codex: {} },
@@ -147,6 +148,7 @@ export function calcStats(o = {}) {
     if (it.dv) for (const [k, v] of Object.entries(DIVINE_BY[it.dv].fx)) { if (k in st && typeof st[k] === 'number') st[k] += v; else st.fx[k] = v; }
   }
   for (const [k, n] of Object.entries(setCount(eq))) for (const [need, b] of [[2, SETS[k].b2], [4, SETS[k].b4]]) if (n >= need) for (const x in b) st[x] += b[x];
+  { const t = Math.min(MED.max, Math.max(0, S.med?.t | 0)); st.hpP += medHp(t); st.defP += medDef(t); }
   if (!o.noGacha) {
     // bộ sưu tập: mỗi sao +0,6% Công và Sinh lực
     let stars = 0;
@@ -200,6 +202,26 @@ export function gainExp(n) {
     for (const sk of learnByLevel()) emit('learn', sk);
   }
 }
+// ---------- tọa thiền ----------
+// tầng Sinh Lực không vượt quá cấp nhân vật; cứ 10 tầng có một cửa ải phải thông mạch bằng nhịp thở
+export function medState() {
+  const t = S.med.t, need = MED.need(t), full = t >= MED.max, capped = !full && t >= S.lv;
+  return { t, x: S.med.x, need, full, capped, gate: !full && !capped && t % 10 === 9 && S.med.x >= need };
+}
+export function gainMed(n, open = false) {
+  let up = 0; S.med.x += n;
+  for (;;) {
+    const s = medState();
+    if (s.full) { S.med.x = 0; break; }
+    if (s.x < s.need) break;
+    if (s.capped || (s.gate && !open)) { S.med.x = s.need; break; }
+    S.med.x -= s.need; S.med.t++; up++; open = false;
+  }
+  return up;
+}
+// ngồi thiền cũng cho tu vi, chậm hơn nhiều so với trảm yêu
+let expAcc = 0;
+export function gainMedExp(dt) { expAcc += dt * (8 + 3 * S.lv) * 0.09; if (expAcc >= 1) { const n = Math.floor(expAcc); expAcc -= n; gainExp(n); } }
 export function pillFor() { return S.lv / 10 - 1; }
 export function canBreak() { return maxedRealm() && S.pills[pillFor()] > 0; }
 export function breakthrough() {
@@ -405,7 +427,7 @@ export function track(k, n = 1) {
 }
 export function achState(a) {
   const i = S.ach[a.k] || 0;
-  const v = a.k === 'lv' ? S.lv : (S.cnt[a.k] || 0);
+  const v = a.k === 'lv' ? S.lv : a.k === 'medt' ? S.med.t : (S.cnt[a.k] || 0);
   return { i, v, done: i >= a.t.length, goal: a.t[i], reward: a.r[i], ready: i < a.t.length && v >= a.t[i] };
 }
 // ---------- chính tuyến ----------

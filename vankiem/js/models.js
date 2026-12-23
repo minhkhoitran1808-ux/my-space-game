@@ -226,9 +226,9 @@ export function buildHero(o = {}) {
   const J = {
     hipsY: 0.92, bodyX: 0, chestY: 0, chestX: 0, chestZ: 0, headX: 0,
     lsx: 0, lsz: 0.12, lsy: 0, lex: 0, rsx: 0, rsz: -0.12, rsy: 0, rex: 0, swx: Math.PI / 2, swz: 0,
-    llx: 0, rlx: 0, lkx: 0, skirtX: 0,
+    llx: 0, rlx: 0, lkx: 0, skirtX: 0, sit: 0,
   };
-  const cur = { ...J };
+  const cur = { ...J }; let sitOn = 0, lap = null;
   const h = {
     root, M, blade, bladeM, tip, base, sword, arms, legs, chest, head, hips, skirt, tail, rib, body,
     height: 1.9, radius: 0.45,
@@ -282,6 +282,11 @@ export function buildHero(o = {}) {
       }
       if (s.mode === 'hit') { T.chestX = -0.35; T.headX = -0.2; }
       if (s.mode === 'dead') { T.hipsY = 0.35; T.chestX = -0.4; T.llx = -1.2; T.rlx = -1.4; T.lsx = -0.5; T.rsx = -0.4; }
+      if (s.mode === 'med') { // xếp bằng: hông hạ sát đất, hai chân gập ra hai bên, tay đặt trước đan điền
+        const b = Math.sin(t * 1.96);
+        T.sit = 1; T.hipsY = 0.31 + b * 0.008; T.chestX = 0.02 + b * 0.02; T.headX = 0.1;
+        T.llx = T.rlx = -1.45; T.lsx = T.rsx = -0.62 + b * 0.03; T.lsz = 0.2; T.rsz = -0.2; T.lsy = 0.55; T.rsy = -0.55; T.lex = T.rex = -1.05;
+      }
       const kq = 1 - Math.exp(-dt * (s.mode === 'atk' ? 32 : 14));
       for (const kk in T) cur[kk] = lerp(cur[kk], T[kk], kq);
       hips.position.y = cur.hipsY;
@@ -292,6 +297,13 @@ export function buildHero(o = {}) {
       sword.rotation.set(cur.swx, 0, cur.swz);
       legs[0].rotation.x = cur.llx; legs[1].rotation.x = cur.rlx;
       skirt.rotation.x = cur.skirtX;
+      if (cur.sit > 0.001 || sitOn) {
+        const q = sitOn = cur.sit > 0.001 ? cur.sit : 0;
+        skirt.scale.set(1 + 0.8 * q, 1 - 0.56 * q, 1 + 0.7 * q);
+        // đùi xếp bằng: chỉ dựng khi ngồi lần đầu, thay cho đôi chân thẳng
+        if (!lap) { lap = grp(hips); part(lap, SPH(), robe, [0, 0.0, 0.02], [0.3, 0.13, 0.27]); for (const d of [-1, 1]) part(lap, CAP(), robe, [0.24 * d, -0.09, 0.2], [0.13, 0.2, 0.13], [Math.PI / 2, 0, -0.95 * d]); }
+        lap.visible = q > 0.45; for (const g of legs) { g.visible = q < 0.45; g.scale.y = 1 - 0.4 * q; }
+      }
       // tóc & lụa đung đưa
       for (let i = 0; i < tail.length; i++) tail[i].rotation.x = (i ? 0.15 : 0.35) + Math.sin(t * 3 - i * 0.8) * 0.08 + sp * 0.05;
       for (let i = 0; i < rib.length; i++) {

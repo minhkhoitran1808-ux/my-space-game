@@ -9,6 +9,7 @@ import { buildHero, buildCreature } from './models.js';
 import { World, heightAt, BOUND, inVillage } from './world.js';
 import { Post, U as LOOK } from './look.js';
 import { sfx, vib } from './audio.js';
+import { startMed, stopMed, tickMed, breathe } from './med.js';
 import { crescentGeo, crescentMat, sigilMesh, shieldMat, flyingSword, setOpacity, FXK } from './fxlib.js';
 
 const V3 = THREE.Vector3;
@@ -192,6 +193,7 @@ export class Game {
       if (k === 'r') this.useSkill('ult');
       if (k === 'h') this.potion();
       if (k === 't') this.toggleAuto();
+      if (k === 'y') this.toggleMed();
       if (k === 'f' && this.npcNear) emit('talk', this.npcNear.D);
       if (k === 'z') this.cam.yaw += 0.35;
       if (k === 'x') this.cam.yaw -= 0.35;
@@ -251,6 +253,7 @@ export class Game {
       else if (k === 'pot') this.potion();
     }
   }
+  toggleMed() { if (this.med) stopMed(this); else startMed(this); }
   toggleAuto(v) { this.auto = v ?? !this.auto; emit('auto', this.auto); }
 
   moveInput() {
@@ -324,7 +327,11 @@ export class Game {
   // ĐƠN VỊ
   // ======================================================================
   heroLook(s) { return s.look || { robe: 0xf1f4f2, robe2: 0x2f8a7e, hair: 0x1b1820, ribbon: 0x9fe3d8 }; }
-  ground(x, z) { return this.mode === 'zone' ? heightAt(x, z) : 0; }
+  // mặt đất chỗ đứng: nền đình làng cao hơn đất 0,6, mép ngoài dốc lên
+  ground(x, z) {
+    if (this.mode !== 'zone') return 0;
+    return heightAt(x, z) + 0.6 * clamp((4.9 - Math.hypot(x, z - 10)) / 0.7, 0, 1);
+  }
 
   addHero(o) {
     const m = buildHero(o.look || {});
@@ -401,6 +408,7 @@ export class Game {
     this.units = this.units.filter(x => x !== u);
   }
   clearAll() {
+    stopMed(this);
     for (const u of this.units.slice()) this.removeUnit(u);
     for (const p of this.projs) this.scene.remove(p.mesh);
     for (const f of this.fx) this.scene.remove(f.mesh);
@@ -603,7 +611,7 @@ export class Game {
   // HÀNH ĐỘNG NGƯỜI CHƠI
   // ======================================================================
   canAct(u) { return u && !u.dead && u.dodgeT <= 0 && u.castT <= 0 && !(this.duel && this.duel.start > 0); }
-  queueAttack() { const p = this.player; if (p) p.queued = 0.5; }
+  queueAttack() { if (this.med) { breathe(this); return; } const p = this.player; if (p) p.queued = 0.5; }
   startAttack(u) {
     if (!this.canAct(u) || u.atkT >= 0) return;
     u.combo = u.comboT > 0 ? (u.combo % 3) + 1 : 1;
@@ -626,7 +634,7 @@ export class Game {
     return best;
   }
   foes(u) { return this.units.filter(x => x.team !== u.team && !x.dead); }
-  dodge(u = this.player) {
+  dodge(u = this.player) { if (this.med) { breathe(this); return; }
     if (!u || u.dead || u.dodgeCd > 0 || u.castT > 0 || (this.duel && this.duel.start > 0)) return;
     const mv = u.isPlayer ? this.moveInput() : null;
     u.dodgeDir.copy(mv || u.aiDodgeDir || dirOf(u.yaw)).normalize();
@@ -848,6 +856,7 @@ export class Game {
     const c = tgt.isPlayer ? 0xff5a5a : 0xffe0a0;
     if (!dot) this.parts.emit(tgt.pos.x, tgt.pos.y + tgt.h * 0.55, tgt.pos.z, { n: crit ? 14 : 7, col: c, col2: 0xffffff, spd: crit ? 7 : 4, life: 0.4, size: 0.22 });
     if (!tgt.isPlayer && d > 0 && !dot) { this.slashMark(tgt, crit); if (this.player && d2(tgt.pos, this.player.pos) < 22) sfx('hit', crit); }
+    if (tgt.isPlayer && this.med && d > 0) stopMed(this, 'Bị đánh trúng, tâm thần xao động!');
     if (tgt.isPlayer) { this.shake = Math.max(this.shake, 0.18); emit('hurt'); if (tgt.state.mode !== 'atk' && tgt.castT <= 0) tgt.hurtT = 0.18; }
     if (tgt.hp <= 0) { tgt.hp = 0; tgt.dead = true; tgt.deadT = 0; }
     return d;
@@ -988,6 +997,7 @@ export class Game {
       this.updateFx(sdt);
       this.updateTeles(sdt);
       this.parts.update(sdt);
+      tickMed(this, sdt);
       if (this.mode === 'zone') this.updateZone(sdt);
       else if (this.mode === 'tower') this.updateTower(sdt);
       if (this.tribT !== undefined) this.updateTrib(sdt);
@@ -999,6 +1009,7 @@ export class Game {
     }
     if ((this.npcT = (this.npcT || 0) - dt) <= 0) { this.npcT = 0.2; this.scanNpc(); }
     this.world.update(this.t, dt, p ? p.root.position : _v.set(0, 0, 0), this.camera.position);
+    if (this.med && !this.paused && this.t - this.cam.touched > 2.5) this.cam.yaw += dt * 0.12; // camera lượn chậm quanh người ngồi
     this.updateCamera(dt);
     this.updateOverlay(dt);
     if (this.duel?.online && p) { this.netSendT -= dt; if (this.netSendT <= 0) { this.netSendT = 1 / 15; this.net?.sendState(this.netState()); } }
@@ -1133,7 +1144,7 @@ export class Game {
     else if (u.castT > 0 && u.atkT < 0) { st.mode = 'cast'; st.p = 1 - u.castT / 0.6; }
     else if (u.atkT >= 0) { st.mode = 'atk'; st.p = u.atkT / u.atkDur; st.combo = u.combo; }
     else if (u.hurtT > 0) st.mode = 'hit';
-    else st.mode = u.spd > 0.5 ? 'run' : 'idle';
+    else st.mode = u.isPlayer && this.med ? 'med' : u.spd > 0.5 ? 'run' : 'idle';
     st.spd = u.spd;
     u.model.pose(st, u.frozenT > 0 ? 0 : dt);
     u.root.position.copy(u.pos); u.root.position.y += u.airY || 0;
@@ -1159,7 +1170,7 @@ export class Game {
         const dx = u.pos.x - c.x, dz = u.pos.z - c.z, dd = dx * dx + dz * dz, rr = c.r + u.r * 0.8;
         if (dd < rr * rr && dd > 1e-6) { const d = Math.sqrt(dd); u.pos.x = c.x + dx / d * rr; u.pos.z = c.z + dz / d * rr; }
       }
-      u.pos.y = heightAt(u.pos.x, u.pos.z);
+      u.pos.y = this.ground(u.pos.x, u.pos.z);
     } else {
       const r = Math.hypot(u.pos.x, u.pos.z);
       if (r > ARENA_R) { u.pos.x *= ARENA_R / r; u.pos.z *= ARENA_R / r; }
@@ -1276,7 +1287,8 @@ export class Game {
       return;
     }
     const p = this.player;
-    const tgt = p && !p.dead ? p : null;
+    // tọa thiền trong làng thì được yên: yêu thú không để ý
+    const tgt = p && !p.dead && !(this.med && this.mode === 'zone' && inVillage(p.pos.x, p.pos.z)) ? p : null;
     const dist = tgt ? d2(u.pos, tgt.pos) : 999;
     if (!u.aggro && tgt && (dist < (u.elite ? 14 : 11) || u.hp < u.mhp)) u.aggro = true;
     if (u.aggro && (!tgt || (!u.boss && d2(u.pos, u.home) > 34))) { u.aggro = false; u.hp = Math.min(u.mhp, u.hp + u.mhp * 0.3); }
@@ -1736,10 +1748,10 @@ export class Game {
     const C = this.cam;
     // camera tự quay về sau lưng khi đang di chuyển (nếu người chơi không xoay)
     if (this.t - C.touched > 2.5 && p.spd > 1 && p.atkT < 0) C.yaw += angDiff(C.yaw, p.yaw) * Math.min(1, dt * 0.9);
-    const target = _v2.set(p.root.position.x, p.root.position.y + 1.55, p.root.position.z);
+    const target = _v2.set(p.root.position.x, p.root.position.y + (this.med ? (this.med.altar ? 0.2 : -0.15) : 1.55), p.root.position.z); // đang ngồi: đẩy người lên nửa trên màn hình
     C.look.lerp(target, Math.min(1, dt * 10));
     const cp = Math.cos(C.pitch);
-    let dist = C.dist;
+    let dist = this.med ? Math.min(C.dist, this.med.altar ? 3.1 : 6.5) : C.dist;
     for (const b of this.world.camBlocks) { // vật cản thấp (sạp hàng): kéo camera lại gần thay vì chui vào trong
       const vx = -Math.sin(C.yaw) * cp, vz = -Math.cos(C.yaw) * cp, ox = C.look.x - b.x, oz = C.look.z - b.z;
       const A = vx * vx + vz * vz, B = ox * vx + oz * vz, q = B * B - A * (ox * ox + oz * oz - b.r * b.r); if (q <= 0) continue;

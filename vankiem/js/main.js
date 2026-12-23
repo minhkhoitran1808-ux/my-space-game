@@ -2,8 +2,8 @@
 import { Game } from './game.js';
 import { Net } from './net.js';
 import { initUI, hudTick, toast, modal, closeModal, fmt } from './ui.js';
-import { S, on, loadLocal, setState, saveLocal, gainExp, ensureDaily } from './state.js';
-import { ZONES } from './data.js';
+import { S, on, loadLocal, setState, saveLocal, gainExp, ensureDaily, gainMed } from './state.js';
+import { ZONES, MED } from './data.js';
 import { initAudio, tick as audioTick } from './audio.js';
 
 const $ = id => document.getElementById(id);
@@ -22,11 +22,12 @@ function offline(game) {
   const kills = mins * 8;
   const exp = Math.round(kills * (8 + 3 * L) * 0.4), silver = Math.round(kills * (3 + 1.5 * L) * 0.4), iron = Math.floor(mins / 10);
   const h = Math.floor(mins / 60), m = Math.round(mins % 60);
+  const qi = Math.round(mins * 60 * MED.rate * MED.offline);
   modal(`<h2>Bế quan tu luyện</h2><p>Bạn đã bế quan ${h ? h + ' giờ ' : ''}${m} phút tại ${ZONES[S.zone].n}.</p>
-    <div class="card"><div>Tu vi +${fmt(exp)}</div><div>Bạc +${fmt(silver)}</div><div>Tinh thiết +${iron}</div></div>
+    <div class="card"><div>Tu vi +${fmt(exp)}</div><div>Bạc +${fmt(silver)}</div><div>Tinh thiết +${iron}</div><div>Chân nguyên +${fmt(qi)} (tọa thiền)</div></div>
     <p class="tip">Bế quan tối đa 8 giờ, hiệu quả bằng 40% so với tự tay trảm yêu.</p>
     <div class="acts"><button class="btn gold" data-a="ok">Xuất quan</button></div>`, false);
-  $('mb').onclick = e => { if (e.target.dataset.a) { gainExp(exp); S.silver += silver; S.iron += iron; saveLocal(); closeModal(); game.refreshPlayer(); } };
+  $('mb').onclick = e => { if (e.target.dataset.a) { gainExp(exp); S.silver += silver; S.iron += iron; const up = gainMed(qi); saveLocal(); closeModal(); game.refreshPlayer(); if (up) toast(`Sinh Lực tăng ${up} tầng, đạt tầng ${S.med.t}`); } };
 }
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

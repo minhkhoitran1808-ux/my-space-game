@@ -1,13 +1,14 @@
 // Vân Kiếm Lục — giao diện: HUD, bảng chức năng, gacha, luận kiếm
+import { breathe, breathR, medRate } from './med.js';
 import {
   ZONES, MOBS, SKILLS, SKILL_BY, ELEM, LINKS, LINK_WHEN, GUARDS, ULTS, REACTIONS, QI_MAX, BOOK_DROPS, PAGES_LEARN, TIER_MAX, tierCost, STORY, SLOTS, SLOT_BY, GRADES, STAT_NAMES, PCT_STATS, DIVINE, DIVINE_BY, BEASTS, BEAST_BY, CRAR,
-  ROLE_NAMES, BSTAT_NAMES, SHIELD, TOWER_UNLOCK, towerFloor, DUNGEONS, DUN_FREE, SETS, GACHA, PILLS, REALMS, realmOf, ACH, DAILY, RANKS, rankOf, DAO_NAMES, LEVEL_CAP, VERSION,
+  ROLE_NAMES, BSTAT_NAMES, SHIELD, TOWER_UNLOCK, towerFloor, DUNGEONS, DUN_FREE, SETS, MED, medHp, medDef, GACHA, PILLS, REALMS, realmOf, ACH, DAILY, RANKS, rankOf, DAO_NAMES, LEVEL_CAP, VERSION,
 } from './data.js';
 import {
   S, on, emit, calcStats, power, powerSplit, powerWith, itemMain, itemName, equip, unequip, bestEquip, enhance, enhCost,
   ENH_MAX, refine, refineCost, salvage, salvageValue, pullBeast, pullWeapon, canStar, starUp, toggleTeam, teamSlots, achState, claimAch,
   claimDaily, claimLogin, readyCount, ensureDaily, canBreak, breakthrough, maxedRealm, pillFor, expNeed, saveLocal, wipe,
-  setState, rnd, ri, pick, track, beastMult, BAG_CAP, skillTier, canUpgrade, upgradeSkill, setSlot, storyState, claimStory, setCount, dunLeft, rewardText,
+  setState, rnd, ri, pick, track, beastMult, BAG_CAP, skillTier, canUpgrade, upgradeSkill, setSlot, storyState, claimStory, setCount, dunLeft, medState, rewardText,
 } from './state.js';
 import { defaultKit, ultOf } from './skills.js';
 import { portrait } from './models.js';
@@ -136,6 +137,12 @@ export function initUI(game, net) {
   $('story').onclick = () => { const s = storyState(); if (!s) return; if (s.ready || !s.q.go) openPanel('quest'); else openPanel(...s.q.go); };
   on('towerStart', () => { closePanel(); renderZoneHud(); });
   on('towerEnd', d => setTimeout(() => towerResult(d), d.win ? 1300 : 900));
+  $('medBtn').onclick = () => { closePanel(); G.toggleMed(); };
+  $('medRing').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); breathe(G); });
+  $('medOut').onclick = () => G.toggleMed();
+  on('med', m => { $('hud').classList.toggle('sit', !!m); $('med').hidden = !m; $('medBtn').classList.toggle('on', !!m); if (m) { medSig = ''; $('medMsg').className = ''; $('medMsg').textContent = 'Chạm khi vòng khí thu nhỏ nhất'; medHud(); } });
+  on('breath', ({ r }) => { const s = medState(), n = G.med?.combo || 0, el = $('medMsg'); el.className = r; el.textContent = r === 'perfect' ? (s.gate ? `Thông mạch ${G.med?.open || 0}/${MED.gate}` : `Hoàn mỹ! Khí tụ nhanh hơn ${n * 20}%`) : r === 'good' ? 'Khá, canh kỹ thêm chút nữa' : 'Lệch nhịp, làm lại nào'; });
+  on('medup', ({ t, big }) => { feed(`Sinh Lực tầng ${t}`, '#8ff0d8'); if (big) banner(`Thông mạch tầng ${t}`, `Sinh lực +${pct(medHp(t))}% · Phòng +${medDef(t)}%`); });
   on('bless', opts => {
     const T = G.tower;
     modal(`<h2>Chọn phúc duyên</h2><p class="muted">Qua ải ${T.wave}/${T.F.waves}. Có tác dụng tới hết lượt này.${G.auto ? ' Đang tự động: sau 3 giây sẽ tự chọn.' : ''}</p>
@@ -193,7 +200,7 @@ function banner(t, s, boss) {
 
 // ---------- HUD ----------
 let hudT = 0, miniT = 0, hudSlots = '';
-export function hudTick(dt) {
+export function hudTick(dt) { medHud();
   const p = G.player; if (!p) return;
   setBar($('hpBar'), p.hp, p.mhp, p.ghp, `${fmt(p.hp)} / ${fmt(p.mhp)}`);
   $('mpBar').firstChild.style.width = (p.mp / p.mmp * 100) + '%';
@@ -478,9 +485,10 @@ function pChar(pb, t) {
       ${pill ? `<p style="margin:10px 0 6px">${mx ? 'Tu vi đã viên mãn. ' : ''}Đột phá lên <b style="color:${REALMS[r.i + 1].c}">${REALMS[r.i + 1].n}</b> cần 1 <b>${pill}</b> (đang có ${S.pills[pillFor()]}). Rơi từ yêu vương vùng ${esc(ZONES[pillFor()].n)}.</p>
         <button class="btn gold" id="brk" ${canBreak() ? '' : 'disabled'}>Độ kiếp đột phá</button>` : ''}
       ${S.lv >= LEVEL_CAP ? '<p class="tip">Bản 0.1 dừng ở cấp 60. Cảnh giới tiếp theo sẽ mở ở bản cập nhật sau.</p>' : ''}</div>
-      <h3>Lộ trình tu luyện</h3><div class="list">${REALMS.slice(0, 7).map((x, i) => `<div class="li" style="${i > r.i ? 'opacity:.55' : ''}"><div class="t"><b style="color:${x.c}">${x.n}</b><span class="muted">Cấp ${i * 10 + 1}–${i * 10 + 10}${i ? ` · cần ${PILLS[i - 1]}` : ''} · mọi chỉ số gốc +${i * 10}%</span></div>${i < r.i ? '<span class="up">Đã đạt</span>' : i === r.i ? '<span style="color:var(--gold)">Hiện tại</span>' : ''}</div>`).join('')}</div>
+      ${medCard()}<h3>Lộ trình tu luyện</h3><div class="list">${REALMS.slice(0, 7).map((x, i) => `<div class="li" style="${i > r.i ? 'opacity:.55' : ''}"><div class="t"><b style="color:${x.c}">${x.n}</b><span class="muted">Cấp ${i * 10 + 1}–${i * 10 + 10}${i ? ` · cần ${PILLS[i - 1]}` : ''} · mọi chỉ số gốc +${i * 10}%</span></div>${i < r.i ? '<span class="up">Đã đạt</span>' : i === r.i ? '<span style="color:var(--gold)">Hiện tại</span>' : ''}</div>`).join('')}</div>
       <h3>Đan dược</h3><div class="list">${PILLS.slice(0, 6).map((n, i) => `<div class="li"><div class="t"><b>${n}</b><span class="muted">Yêu vương ${esc(MOBS[ZONES[i].boss].n)}, tinh anh ${esc(ZONES[i].n)}</span></div><b>${S.pills[i]}</b></div>`).join('')}</div>
       <h3>Kiếm pháp</h3><div class="card"><p class="muted" style="margin:0 0 8px">Chiêu thức, chiêu nối và tổ hợp ngũ hành nằm trong bảng Tâm pháp.</p><button class="btn sm" id="toSk">Mở Tâm pháp</button></div>`;
+    pb.querySelector('#medGo').onclick = () => { closePanel(); G.toggleMed(); };
     pb.querySelector('#toSk').onclick = () => openPanel('skill');
     const b = pb.querySelector('#brk');
     if (b) b.onclick = () => { closePanel(); G.tribulation(() => { if (breakthrough()) { banner(realmOf(S.lv).n, 'Đột phá thành công'); saveLocal(); } }); };
@@ -737,6 +745,30 @@ function dunResult({ win, dun, wave, loot, rewarded, left }) {
     <div class="acts"><button class="btn" data-a="again">${win ? `Đi lại (còn ${left} lượt thưởng)` : 'Thử lại'}</button><button class="btn ghost" data-a="back">Về ${esc(ZONES[S.zone].n)}</button></div>`, false);
   $('mb').onclick = e => { const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return; closeModal(); if (a === 'again') G.startDungeon(dun); else G.leaveTower(); };
 }
+function medCard() {
+  const s = medState(), t = s.t, n = t + 1;
+  return `<h3>Tọa thiền</h3><div class="card"><div class="row"><div class="grow"><b style="color:#8ff0d8;font-size:17px">Sinh Lực tầng ${t}</b><span class="muted"> / ${MED.max}</span></div><button class="btn gold sm" id="medGo">Ngồi thiền</button></div>
+    <div>Sinh lực +${pct(medHp(t))}%${medDef(t) ? ` · Phòng +${medDef(t)}%` : ''}</div>
+    <div class="pg" style="height:10px;margin-top:8px"><i style="width:${s.full ? 100 : Math.min(100, s.x / s.need * 100)}%;background:linear-gradient(90deg,#2fae94,#8ff0d8)"></i></div>
+    <div class="muted">${s.full ? 'Đã đạt tầng cao nhất' : `${fmt(Math.floor(s.x))} / ${fmt(s.need)} chân nguyên. Tầng ${n}: Sinh lực +${pct(medHp(n))}%${medDef(n) ? `, Phòng +${medDef(n)}%` : ''}`}</div>
+    ${s.capped ? `<p style="margin:8px 0 0;color:var(--gold)">Tầng Sinh Lực không vượt quá cấp nhân vật. Lên cấp ${S.lv + 1} để luyện tiếp.</p>` : s.gate ? `<p style="margin:8px 0 0;color:var(--gold)">Đã tới cửa ải: ngồi thiền và canh trúng ${MED.gate} nhịp hoàn mỹ liên tiếp để thông mạch.</p>` : ''}
+    <p class="tip">Ngồi ở nơi không có yêu thú, chạm khi vòng khí thu nhỏ nhất để tụ khí nhanh hơn. Tụ Linh Đài trong thôn nhanh gấp ${String(MED.altar).replace('.', ',')} lần. Vắng mặt vẫn tích chân nguyên, tối đa 8 giờ.</p></div>`;
+}
+// bảng nhịp thở khi đang ngồi: gọi mỗi khung hình
+let medSig = '';
+const pct = v => String(v).replace('.', ',');
+function medHud() {
+  const m = G.med; if (!m) return;
+  const s = medState(), k = breathR(m);
+  $('medAir').style.transform = `scale(${(0.42 + 0.58 * k).toFixed(3)})`;
+  $('medAir').classList.toggle('hot', !m.tapped && Math.abs(m.phase - 0.5) * MED.breath <= MED.perfect);
+  $('medBar').style.width = (s.full ? 100 : Math.min(100, s.x / s.need * 100)) + '%';
+  const sig = [s.t, m.combo, s.gate, s.capped, m.altar, Math.ceil((s.need - s.x) / medRate(G))].join();
+  if (sig === medSig) return; medSig = sig;
+  $('medT').textContent = `Sinh Lực tầng ${s.t}${m.altar ? ' · Tụ Linh Đài' : ''}`;
+  $('medS').textContent = s.full ? 'Đã đạt tầng cao nhất' : s.capped ? `Lên cấp ${S.lv + 1} để luyện tiếp` : s.gate ? `Cửa ải: cần ${MED.gate} nhịp hoàn mỹ liên tiếp` : `Sinh lực +${pct(medHp(s.t))}% · còn khoảng ${mmss(Math.ceil((s.need - s.x) / medRate(G)))}`;
+}
+const mmss = s => s >= 60 ? `${Math.floor(s / 60)} phút ${s % 60} giây` : `${s} giây`;
 function towerResult(d) {
   if (d.dun !== undefined) return dunResult(d);
   const { win, f, loot } = d;

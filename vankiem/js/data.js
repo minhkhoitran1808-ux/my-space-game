@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — dữ liệu game (cảnh giới, vùng đất, yêu thú, trang bị, linh thú, thần binh)
 
-export const VERSION = '0.9.0';
+export const VERSION = '0.10.0';
 
 // ---------- Cảnh giới tu luyện: mỗi cảnh giới 10 tầng (10 cấp) ----------
 export const REALMS = [
@@ -349,6 +349,16 @@ export const WPN_EL = { tudien: 'loi', cuutieu: 'loi', hansuong: 'bang', huyetam
 
 // ---------- Cư dân Tân Thủ Thôn ----------
 // act: việc NPC làm khi bấm nút chính. prop: đồ mang theo (npc.js)
+// ---------- Tọa thiền: ngồi vận khí tăng tầng Sinh Lực ----------
+export const MED = {
+  max: 60, rate: 10,                 // chân nguyên mỗi giây khi ngồi yên
+  need: t => Math.round(200 + 45 * Math.pow(t, 1.18)), // chân nguyên để lên từ tầng t: tầng đầu ~20 giây, tầng 60 ~10 phút
+  hp: 1.5, hpGate: 4, defGate: 3,    // mỗi tầng +1,5% sinh lực; mỗi 10 tầng thêm +4% sinh lực, +3% phòng
+  breath: 3.2, perfect: 0.24, good: 0.55, maxCombo: 5, gate: 3, // nhịp thở (giây), sai số cho phép, số nhịp để thông mạch
+  altar: 1.5, heal: 0.08, offline: 0.35,
+};
+export const medHp = t => t * MED.hp + Math.floor(t / 10) * MED.hpGate;
+export const medDef = t => Math.floor(t / 10) * MED.defGate;
 export const NPCS = [
   { id: 'truong', n: 'Lão Mộc', job: 'Trưởng thôn', x: -3.1, z: -8.6, yaw: 0.6, prop: 'elder', quest: 1, look: { robe: 0xe8e2d2, robe2: 0x5a7a52, hair: 0xe6e6e0 },
     say: ['Thôn này nhỏ, nhưng kiếm tu nào cũng khởi đầu từ một nơi như thế.', 'Yêu khí ngoài cổng ngày một nặng. Ta trông cả vào ngươi.'] },
@@ -360,7 +370,7 @@ export const NPCS = [
     say: ['Linh thú cũng biết chọn chủ đấy nhé.', 'Có bốn mươi sáu loài tất cả, ta vẫn chưa gặp đủ.'] },
   { id: 'duoc', n: 'Bạch Chỉ', job: 'Dược sư', x: -3.6, z: 4.6, yaw: 1.4, prop: 'gourd', look: { robe: 0xdcecd8, robe2: 0x4a8a5a }, btn: 'Xin chữa thương', act: 'heal',
     say: ['Bị thương thì ghé ta, không lấy tiền đâu.', 'Đan dược chỉ cứu người biết né đòn.'] },
-  { id: 'kiemsu', n: 'Hàn Tử', job: 'Kiếm sư', x: 3.4, z: 7.6, yaw: -1.6, prop: 'sword', look: { robe: 0x3a4a6a, robe2: 0xc8d4e8 }, btn: 'Luận kiếm', act: ['duel'], btn2: 'Học tâm pháp', act2: ['skill', 'kit'],
+  { id: 'kiemsu', n: 'Hàn Tử', job: 'Kiếm sư', x: 4.5, z: 6.8, yaw: -1.6, prop: 'sword', look: { robe: 0x3a4a6a, robe2: 0xc8d4e8 }, btn: 'Luận kiếm', act: ['duel'], btn2: 'Học tâm pháp', act2: ['skill', 'kit'],
     say: ['Ba nhát: trái, phải, rồi đâm. Nhát thứ ba mới là nhát giết người.', 'Hai hệ khác nhau chạm vào nhau ắt sinh phản ứng. Hãy thử.'] },
   { id: 'hocsinh', n: 'Bạn Học', job: 'Học sinh', x: 3.5, z: 2.7, yaw: -2.3, prop: 'student', look: { kit: 'student' }, btn: 'Điểm danh & nhiệm vụ ngày', act: ['quest'],
     say: ['Điểm danh chưa đó? Ngày nào cũng có quà, bỏ là tiếc lắm!', 'Đang ngồi trong lớp mà mở mắt ra đã thấy cổng làng này rồi.', 'Bài tập thì chưa làm, chứ nhiệm vụ ngày thì xong hết rồi nha!'] },
@@ -397,6 +407,7 @@ export const ACH = [
   { k: 'kills', n: 'Trảm yêu', t: [50, 200, 600, 1500, 4000, 10000, 25000], r: [80, 120, 160, 220, 300, 400, 600] },
   { k: 'lv', n: 'Tu vi đạt cấp', t: [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60], r: [60, 150, 100, 200, 120, 250, 150, 300, 180, 350, 200, 500] },
   { k: 'boss', n: 'Hạ yêu vương', t: [1, 3, 6, 10, 20, 40], r: [200, 200, 250, 300, 400, 600] },
+  { k: 'medt', n: 'Tọa thiền đạt tầng Sinh Lực', t: [1, 5, 10, 20, 30, 40, 50, 60], r: [60, 80, 150, 200, 250, 300, 400, 600] },
   { k: 'dun', n: 'Thông quan Bí Cảnh', t: [1, 5, 15, 40, 100], r: [150, 150, 200, 300, 500] },
   { k: 'elite', n: 'Hạ tinh anh', t: [5, 20, 60, 150, 400], r: [80, 120, 160, 220, 300] },
   { k: 'pulls', n: 'Triệu hồi', t: [10, 30, 80, 150, 300], r: [100, 150, 200, 300, 400] },
@@ -409,6 +420,7 @@ export const DAILY = [
   { k: 'enh', n: 'Cường hóa 3 lần', t: 3, r: 60 },
   { k: 'duels', n: 'Luận kiếm 2 trận', t: 2, r: 80 },
   { k: 'pulls', n: 'Triệu hồi 1 lần', t: 1, r: 50 },
+  { k: 'med', n: 'Tọa thiền 2 phút', t: 120, r: 60 },
 ];
 
 // ---------- Luận kiếm (PvP) ----------

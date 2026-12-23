@@ -197,6 +197,13 @@ export function buildVillage(world, G, kind, heightAt, tmat) {
   stall(-7.0, -8.6, Math.PI / 2 - 0.2);
   for (const [x, z] of [[-2.4, -10], [2.4, -10], [-2.4, 0], [2.4, 0], [-2.6, 15], [2.6, 15]]) lampPost(x, z);
   crates(7.8, 1.5); crates(-7.6, 10.5);
+  // Tụ Linh Đài: giữa đình làng, bồ đoàn trong vòng linh thạch; ngồi thiền ở đây nhanh hơn
+  const A = new THREE.Group(); A.position.set(0, groundY + 0.6, 10); V.add(A);
+  const disc = cyl(2.5, 2.55, 0.05, tmat(0xe2dccb), 32), inner = cyl(1.15, 1.2, 0.05, tmat(0x5fb8a4), 32), cushion = cyl(0.52, 0.58, 0.1, tmat(0xc89a4a), 20);
+  disc.position.y = 0.02; inner.position.y = 0.045; cushion.position.y = 0.11; disc.receiveShadow = inner.receiveShadow = true; A.add(disc, inner, cushion);
+  const spirit = tmat(0x9ff5e0, { emissive: 0x2fae94 });
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, c = new THREE.Mesh(new THREE.OctahedronGeometry(0.13), spirit); c.position.set(Math.cos(a) * 2.2, 0.2, Math.sin(a) * 2.2); c.scale.y = 1.3; A.add(c); }
+  world.altar = { x: 0, z: 10, r: 3.1 };
   mergeByMat(V); // ~380 khối rời -> hơn chục lưới
   buildNpcs(world, G, heightAt);
   return V;
