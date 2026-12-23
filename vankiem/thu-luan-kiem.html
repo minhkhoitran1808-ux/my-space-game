@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Luyện Luận Kiếm</title>
+<meta name="claude:search" content="Sân tập 3D cho chế độ Luận kiếm (đấu tay đôi) của game tiên hiệp Vân Kiếm Lục. Người xem chọn một chiêu ngũ hành, đối thủ ra chiêu đó liên tục với vùng đỏ báo trước dưới đất để tập né, hoặc đấu trọn một trận với bóng kiếm do máy điều khiển. Giao diện xanh rêu và vàng nhạt trên võ đài. Còn gọi là phòng tập PvP, duel trainer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Noto+Serif:wght@700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#10231f;--pan:rgba(13,32,28,.86);--ink:#f3efe2;--dim:#b9d4c4;--gold:#ffe3a0;--red:#e2513f;--line:rgba(185,212,196,.24);--t:max(10px,env(safe-area-inset-top,0px));--b:max(14px,env(safe-area-inset-bottom,0px));--l:max(14px,env(safe-area-inset-left,0px));--r:max(14px,env(safe-area-inset-right,0px))}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.45 'Be Vietnam Pro','DejaVu Sans',sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px}button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#cv,#ov{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0}#ov{pointer-events:none;overflow:hidden}
+#ui{position:fixed;inset:0;pointer-events:none}#ui>*{pointer-events:auto}
+#top{position:absolute;top:var(--t);left:var(--l);right:var(--r);display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+h1{font:900 24px/1.05 'Noto Serif','DejaVu Serif',serif;color:var(--gold);margin:0;text-shadow:0 2px 6px #0009;flex:1 1 auto}
+.seg{display:flex;background:var(--pan);border-radius:12px;padding:3px}.seg button{padding:0 16px;border-radius:9px;font-weight:600;min-height:40px}.seg .on{background:var(--gold);color:#24180a}
+#tabs{display:flex;gap:6px;flex:1 1 100%;max-width:520px}#tabs button{flex:1;background:var(--pan);border-radius:12px;padding:4px 2px 7px;font-size:13px;font-weight:600;line-height:1.2;border:2px solid transparent}#tabs img{display:block;height:54px;margin:auto}#tabs .on{border-color:var(--gold);color:var(--gold)}
+#card{position:absolute;left:var(--l);bottom:var(--b);width:min(430px,calc(100% - var(--l) - var(--r)));background:var(--pan);border-radius:16px;padding:14px 16px}
+#card h2{font:700 21px/1.15 'Noto Serif','DejaVu Serif',serif;margin:0;color:var(--gold)}#card p{margin:5px 0 0;font-size:15px}#card p+p{color:var(--dim)}
+#sk{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px}#sk button{border:1px solid var(--line);border-radius:10px;padding:0 13px;font-size:15px;font-weight:500}#sk .on{background:var(--red);border-color:var(--red);font-weight:700}
+#opt{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;border-top:1px solid var(--line);padding-top:10px}#opt button{border-radius:10px;padding:0 12px;font-size:14px;color:var(--dim);background:rgba(185,212,196,.1)}#opt .on{color:#24180a;background:var(--gold);font-weight:600}
+#hp{position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--t) + 152px);width:min(440px,72%);text-align:center;pointer-events:none;font-weight:700;text-shadow:0 1px 4px #000}
+.bar{height:9px;border-radius:5px;background:#0009;overflow:hidden;margin-top:3px}.bar i{display:block;height:100%;background:var(--red);width:100%}#me .bar i{background:#6fd08a}
+#me{margin-bottom:9px;display:grid;grid-template-columns:auto 1fr;gap:0 12px;align-items:center;font-size:14px;font-weight:600}#me span{grid-column:1/-1;font-size:14px;font-weight:500;color:var(--dim);margin-top:3px}
+#act{position:absolute;right:var(--r);bottom:var(--b);width:176px;height:176px}#act button{position:absolute;border-radius:50%;font-weight:700;background:var(--pan);border:2px solid var(--line);touch-action:none}#act .a{width:104px;height:104px;right:0;bottom:0;background:var(--red);border-color:#ffb3a5;font-size:18px}#act .d{width:72px;height:72px;right:104px;bottom:4px}#act .k{width:72px;height:72px;right:4px;bottom:108px}#act button:active{transform:scale(.94)}
+#load{position:fixed;inset:0;background:var(--bg);display:grid;place-content:center;gap:14px;text-align:center;padding:24px;z-index:9}#load h1{font-size:40px}#load .bar{width:min(300px,70vw);margin:auto}#load .bar i{background:var(--gold);width:4%}#load p{margin:0;color:var(--dim)}
+.dmg{position:absolute;left:0;top:0;display:none;font:800 18px/1 'Be Vietnam Pro',sans-serif;color:#fff;text-shadow:0 2px 0 #000,0 0 6px #0009;white-space:nowrap;will-change:transform}.dmg.crit{color:#ffd23a;font-size:26px}.dmg.hurt{color:#ff6a5a}.dmg.heal{color:#7aff9a}.dmg.miss{color:#bfe8ff}.dmg.exp{visibility:hidden}.dmg.sig{font:800 21px/1 'Noto Serif',serif;color:#ff7a6a}.dmg.link{font:800 19px/1 'Noto Serif',serif}
+.hpb{position:absolute;left:0;top:0;display:none;width:74px;height:6px;background:#0009;border-radius:3px}.hpb b,.hpb i{position:absolute;left:0;top:0;bottom:0;border-radius:3px}.hpb b{background:var(--red);z-index:1}.hpb i{background:#f8e3b0}.hpb s{position:absolute;left:0;top:8px;height:3px;background:#ffd76a;width:0}.hpb span,.hpb em{display:none}.hpb.boss{display:none!important}
+.joy{position:absolute;display:none;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:2px solid #f3efe255;background:#10231f55}.joy i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:#f3efe277}
+#card h2{font-size:24px;transition:color .2s}#rng{width:100%;height:44px;margin:4px 0 0;accent-color:var(--gold);touch-action:pan-x;display:block}
+#scale{display:grid;grid-template-columns:4fr 4fr 4fr 4fr 5fr;gap:3px;font-size:13px;line-height:1.2;color:var(--dim)}#scale span{border-top:5px solid var(--line);padding-top:4px}#scale .on{color:var(--ink);font-weight:700;border-color:currentColor}
+#lead{display:grid;grid-template-columns:auto 1fr;gap:0 12px;align-items:center;margin-top:9px;font-size:15px;font-weight:600}#lead .bar i{transition:width .2s}
+#hp{top:calc(var(--t) + 154px)}#hp .bar+.bar{height:7px;margin-top:4px}#hp .bar+.bar i{background:#6fd08a}
+body.fight #card{width:min(360px,calc(100% - 210px - var(--l)));padding:11px 13px}body.fight #sk,body.fight #lead,body.fight #dT{display:none}body.fight #scale span{font-size:0;padding:0}body.fight #opt{margin-top:8px;padding-top:8px}
+@media(max-width:759px) and (min-height:521px){h1{font-size:19px;flex:1 1 0;white-space:nowrap}.seg button{font-size:14px;padding:0 10px}#tabs{order:3}body.fight #card h2{font-size:19px}body.fight #card p{font-size:14px}body.fight #opt button{font-size:13px;padding:0 8px}}
+@media(min-width:760px) and (min-height:521px){#top{flex-wrap:nowrap}#tabs{flex:0 1 460px;order:1}h1{font-size:30px}.seg{order:2}#hp{top:calc(var(--t) + 104px)}}
+@media(max-height:520px){#top{flex-wrap:nowrap}h1{display:none}#tabs{flex:0 1 430px}#tabs button{display:flex;align-items:center;gap:3px;padding:2px 6px 2px 0;text-align:start}#tabs img{height:38px;width:32px;object-fit:cover;margin:0;flex:none}.seg{margin-inline-start:auto}#card{width:min(370px,46%);padding:8px 12px;max-height:calc(100% - 78px);overflow:auto}#card h2{font-size:19px}#card p{font-size:14px;margin-top:2px}#scale span{font-size:0;padding:0}#rng{height:36px}#sk{margin-top:6px}#sk button{min-height:38px;padding:0 9px;font-size:13px}#opt{margin-top:6px;padding-top:6px}#opt button{min-height:38px}#hp{top:calc(var(--t) + 58px);width:34%}body.fight #card{width:min(300px,36%)}}
+/* luận kiếm */
+#tabs button{min-height:48px;font-size:15px;padding:0 4px;font-family:'Noto Serif','DejaVu Serif',serif;font-weight:700}
+#card,body.fight #card{width:min(330px,calc(100% - 214px - var(--l)))!important;padding:11px 13px}#card h2{font-size:19px}#card p{font-size:14px}#sk button{padding:0 10px;font-size:14px;min-height:42px}body.fight #desc{display:none}#act{height:252px}#act .k{bottom:108px}#act .k2{width:64px;height:64px;right:80px;bottom:84px}#act .u{width:64px;height:64px;right:8px;bottom:186px;color:var(--gold)}#act .d{bottom:4px}
+#msg{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);font:900 44px/1.1 'Noto Serif','DejaVu Serif',serif;color:var(--gold);text-shadow:0 3px 14px #000;text-align:center;pointer-events:none}#msg button{pointer-events:auto;display:block;margin:14px auto 0;font:700 17px 'Be Vietnam Pro',sans-serif;background:var(--gold);color:#24180a;border-radius:12px;padding:0 22px;text-shadow:none}
+@media(max-width:759px) and (min-height:521px){#hp{top:calc(var(--t) + 104px)!important}#desc p{display:none}h1{font-size:17px!important}}@media(min-width:760px) and (min-height:521px){#hp{top:calc(var(--t) + 62px)!important}}@media(max-height:520px){#tabs button{min-height:42px;justify-content:center;padding:0 4px!important}#card{max-height:calc(100% - 66px)}#desc p{display:none}}
+</style>
+<script>
+/* phòng thử không được đụng vào dữ liệu chơi thật */
+{ const f = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (!/vankiem/.test(k)) f.call(this, k, v); }; }
+</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="cv" tabindex="0" aria-label="Võ đài 3D"></canvas><div id="ov"></div>
+<div id="ui" hidden>
+  <div id="top"><h1>Luyện Luận Kiếm</h1><div id="tabs"></div><div class="seg"><button id="mView">Tập né</button><button id="mFight">Đấu bóng</button></div></div>
+  <div id="hp"><span id="hpN"></span><div class="bar"><i id="hpB"></i></div><div class="bar"><i id="meB"></i></div></div>
+  <div id="card"><div id="desc"><h2 id="dN"></h2><p>Vùng đỏ là nơi chiêu sắp đánh vào. Bước ra, hoặc lướt đúng lúc nó giáng xuống.</p></div><p id="stat"></p><div id="sk"></div><div id="opt"></div></div>
+  <div id="msg"></div>
+  <div id="act"><button class="u" data-p="su">Tuyệt kỹ</button><button class="k" data-p="s1">Chiêu 1</button><button class="k2" data-p="s2">Chiêu 2</button><button class="d" data-p="dodge">Lướt</button><button class="a" data-p="atk">Chém</button></div>
+</div>
+<div id="load"><h1>Luyện Luận Kiếm</h1><div class="bar"><i id="ldB"></i></div><p id="ldT">Đang tải…</p></div>
+<script type="module">
+const $ = i => document.getElementById(i), nap = () => new Promise(r => setTimeout(r, 30)), say = (t, k) => { $('ldT').textContent = t; $('ldB').style.width = k + '%'; }, fail = m => { $('ldT').textContent = m; $('ldB').parentElement.hidden = true; };
+const HE = { kiem: ['kiemkhi', 'vankiem'], loi: ['tuloi', 'loidon'], bang: ['hanbang', 'suongtoa'], hoa: ['lietdiem', 'hoalong'], phong: ['toanphong', 'phongdon'] };
+const start = async st => {
+  let G, D, ST, A; try { say('Đang tải võ đài…', 10); [G, D, ST, A] = await Promise.all(['game', 'data', 'state', 'audio'].map(f => import(`./js/${f}.js`))); } catch (e) { console.error(e); return fail('Không tải được trò chơi. Hãy kiểm tra mạng rồi mở lại trang.'); }
+  say('Đang dựng võ đài…', 60); await nap();
+  const S = ST.S; S.name = 'Bạn'; S.lv = 30; S.potions = 0; S.set.autoPotion = false; S.skills.own = Object.fromEntries(D.SKILLS.map(s => [s.id, 1])); S.skills.slots = ['kiemkhi', 'tuloi', null, null]; S.skills.guard = null;
+  let g; try { g = new G.Game($('cv'), $('ov')); } catch (e) { console.error(e); return fail('Máy này chưa bật WebGL nên không vẽ được 3D. Hãy thử Chrome, Edge hoặc Safari bản mới.'); }
+  A.initAudio(); g.setQuality('auto'); g.toggleMed = () => {}; g.potion = () => {};
+  let he = HE[st.he] ? st.he : 'kiem', pick = null, fight = false, gap = 1, rec = { ok: 0, bad: 0 }, shot = null, over = false; const O = { slow: false, auto: false };
+  const LIST = Object.fromEntries(Object.keys(HE).map(k => [k, [...HE[k].map(id => ({ id, n: D.SKILL_BY[id].n, slot: 0, slots: [id] })), ...HE[k].filter(id => D.SKILL_BY[id].link && D.LINKS[D.SKILL_BY[id].link.to]).map(id => ({ id: 'link:' + id, n: D.LINKS[D.SKILL_BY[id].link.to].n, slot: 0, slots: [id], link: id })), { id: 'ult:' + k, n: D.ULTS[k].n, slot: 'ult', slots: HE[k] }]]));
+  const RND = a => a[Math.floor(Math.random() * a.length)], cur = () => LIST[he].find(x => x.id === pick) || LIST[he][0];
+  const begin = () => { over = false; $('msg').textContent = ''; const kit = fight ? { slots: [...HE[he], RND(HE[RND(Object.keys(HE).filter(k => k !== he))]), null], guard: 'kimquang' } : { slots: cur().slots, guard: null };
+    g.startDuel({ opp: { name: 'Bóng kiếm', lv: 30, st: ST.calcStats({ noGacha: true }), look: { robe: 0x6a2f3a }, beasts: [], rating: 1000, glow: D.ELEM[he].c, kit, wel: he }, online: false }); if (!fight) { g.duel.start = 0; g.enemyHero.ai = false; g.enemyHero.pos.set(0, 0, 0); g.player.pos.set(0, 0, -3.4); gap = 0.9; shot = null; } g.cam.pitch = 0.5; g.cam.dist = 10; g.toggleAuto(O.auto && fight); };
+  const paint = () => { document.body.classList.toggle('fight', fight); $('mView').className = fight ? '' : 'on'; $('mFight').className = fight ? 'on' : ''; $('tabs').innerHTML = Object.keys(HE).map(k => `<button data-k="${k}" class="${k === he ? 'on' : ''}" style="${k === he ? '' : `color:${D.ELEM[k].css}`}">${D.ELEM[k].n}</button>`).join('');
+    $('dN').textContent = cur().n; $('sk').innerHTML = LIST[he].map(x => `<button data-s="${x.id}" class="${x.id === cur().id ? 'on' : ''}">${x.n}</button>`).join(''); $('opt').innerHTML = [['slow', 'Quay chậm'], ...(fight ? [['auto', 'Tự đánh']] : [])].map(([k, t]) => `<button data-o="${k}" class="${O[k] ? 'on' : ''}">${t}</button>`).join(''); $('hpN').textContent = fight ? 'Bóng kiếm và bạn' : ''; $('hp').hidden = !fight; stat(); window.claude?.hot?.snapshot(() => ({ he, fight })); };
+  const stat = () => { $('stat').textContent = fight ? `Đối thủ dùng hệ ${D.ELEM[he].n}` : `Né được ${rec.ok}, trúng ${rec.bad}`; };
+  const go = () => { rec = { ok: 0, bad: 0 }; begin(); paint(); };
+  $('mView').onclick = () => { fight = false; go(); }; $('mFight').onclick = () => { fight = true; go(); };
+  $('tabs').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { he = b.dataset.k; pick = null; go(); } };
+  $('sk').onclick = e => { const b = e.target.closest('[data-s]'); if (b) { pick = b.dataset.s; go(); } };
+  $('opt').onclick = e => { const k = e.target.closest('[data-o]')?.dataset.o; if (!k) return; O[k] = !O[k]; if (k === 'auto') g.toggleAuto(O.auto); paint(); };
+  $('msg').onclick = e => { if (e.target.closest('button')) go(); };
+  for (const b of $('act').children) { const k = b.dataset.p; b.onpointerdown = e => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); if (k === 'su' && !fight) g.player.qi = 100; g.press(k, true); }; b.onpointerup = b.onpointercancel = () => g.press(k, false); }
+  const dmg = g.damage.bind(g); g.damage = (a, b, m, o) => { const r = dmg(a, b, m, o); if (b === g.player && a === g.enemyHero && r > 0 && shot && !o?.dot) shot.hit = 1; return r; };
+  ST.on('duelEnd', d => { if (!fight) return; over = true; $('msg').innerHTML = `${{ win: 'Bạn thắng', lose: 'Bạn thua', draw: 'Hoà' }[d.res]}<button>Đấu lại</button>`; });
+  ST.on('countdown', n => { if (fight && !over) { $('msg').textContent = n || 'Bắt đầu!'; if (!n) setTimeout(() => { if (!over) $('msg').textContent = ''; }, 600); } });
+  ST.on('toast', t => { $('stat').textContent = t; });
+  const step = dt => { const p = g.player, e = g.enemyHero; S.lv = 30;
+    if (!fight && e) { g.duel.t = 90; p.hp = p.mhp; e.hp = e.mhp; e.mp = e.mmp; p.mp = p.mmp; if (!e.wind) e.yaw = Math.atan2(p.pos.x - e.pos.x, p.pos.z - e.pos.z);
+      if (Math.hypot(e.pos.x, e.pos.z) > 5 && !e.wind && e.castT <= 0 && e.dodgeT <= 0) { e.pos.multiplyScalar(1 - dt * 1.5); }
+      if (shot) { if ((shot.t += dt) > 2.4) { shot.hit ? rec.bad++ : rec.ok++; shot = null; stat(); gap = 0.3; } } else if ((gap -= dt) <= 0 && g.canAct(e) && !(e.frozenT > 0 || e.airT > 0)) { const c = cur(); e.cds = {}; e.links = c.link ? { [c.link]: 2 } : {}; e.qi = c.slot === 'ult' ? 100 : 0; if (g.useSkill(c.slot, e)) shot = { t: 0 }; } }
+    g.update(dt); };
+  let last = performance.now(), hud = 0; const frame = now => { const r = (now - last) / 1000; last = now; const rdt = Math.min(0.05, r); if (r < 1) g.perfTick(r); try { step(rdt * (O.slow ? 0.35 : 1)); A.tick(g, rdt); } catch (e) { console.error(e); }
+    if ((hud -= rdt) <= 0 && g.enemyHero) { hud = 0.1; const p = g.player, e = g.enemyHero; $('hpB').style.width = Math.max(0, e.hp) / e.mhp * 100 + '%'; $('meB').style.width = Math.max(0, p.hp) / p.mhp * 100 + '%'; for (const b of $('act').children) { const k = b.dataset.p, c = k === 'su' ? (p.qi || 0) < 100 && fight : k[0] === 's' && k !== 'su' ? (p.cds?.[S.skills.slots[+k[1] - 1]] || 0) > 0 : k === 'dodge' && p.dodgeCd > 0; b.style.opacity = c ? 0.5 : 1; } }
+    requestAnimationFrame(frame); };
+  window.__lk = { g, step, get rec() { return rec; }, LIST };
+  say('Xong', 100); fight = !!st.fight; go(); $('ui').hidden = false; requestAnimationFrame(frame); await nap(); $('load').hidden = true;
+};
+window.claude?.hot?.ready ? window.claude.hot.ready(d => start(d || {})) : start(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>

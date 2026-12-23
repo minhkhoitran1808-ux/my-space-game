@@ -875,6 +875,7 @@ function makeBot(f) {
   return { name: pick(DAO_NAMES), lv: lvl, st: o, cp: power(o), r: Math.max(800, Math.round(S.pvp.rating + (f - 1) * 400 + ri(-30, 30))), beasts, look: { lite: 1, sex: ri(0, 1), hs: ri(0, 4), robe: rb[0], robe2: rb[1], eye: rb[2], wide: ri(0, 1), stern: ri(0, 2), hair: pick([0x1b1820, 0xd8d8e0, 0x5a3a2a]) }, glow: pick([0xff6a5a, 0xb07cff, 0x6ff0c0, 0xffd76a]), kit: defaultKit(lvl, true), wel: pick(['kiem', 'loi', 'bang', 'hoa', 'phong']) };
 }
 let bots = null;
+const duelTip = '<p class="tip">Trong luận kiếm, mỗi chiêu thức có một nhịp vận công. Vùng đỏ dưới đất là nơi chiêu của đối thủ sắp đánh vào, luôn hiện rõ dù bậc Né Đòn cao hay thấp. Vùng xanh là chiêu của bạn. Lướt giữa lúc vận công thì huỷ chiêu.</p>';
 function pDuel(pb, t) {
   ensureDaily();
   if (t === 'live') {
@@ -885,14 +886,14 @@ function pDuel(pb, t) {
       st === 'connecting' ? '<div class="card muted">Đang kết nối sảnh…</div>' :
       lob.length ? `<div class="list">${lob.map(p => `<div class="li"><div class="t"><b>${esc(p.n)}</b><span class="muted">Cấp ${p.lv} · Lực chiến ${fmt(p.cp)} · ${Math.round(p.r)} điểm ${p.s === 'duel' ? '· đang luận kiếm' : ''}</span></div><button class="btn sm red" data-ch="${esc(p.peer)}" ${p.s === 'duel' || N.pending ? 'disabled' : ''}>${N.pending?.peer === p.peer ? 'Đang chờ…' : 'Thách đấu'}</button></div>`).join('')}</div>` :
       '<div class="card muted">Chưa có ai khác trong sảnh. Mời bạn bè mở cùng trang này để luận kiếm.</div>'}
-      <p class="tip">Trận 1v1 trực tiếp: mỗi bên ${DUEL_HP}× sinh lực, 90 giây; hết giờ ai còn nhiều % sinh lực hơn thì thắng. Không dùng đan dược. Linh thú cùng chiến đấu.</p>`;
+      <p class="tip">Trận 1v1 trực tiếp: mỗi bên ${DUEL_HP}× sinh lực, 90 giây; hết giờ ai còn nhiều % sinh lực hơn thì thắng. Không dùng đan dược. Linh thú cùng chiến đấu.</p>${duelTip}`;
     pb.onclick = e => { const b = e.target.closest('[data-ch]'); if (b) { N.challenge(b.dataset.ch); toast('Đã gửi lời thách đấu'); } };
   } else if (t === 'ai') {
     const used = S.daily.prog.aiWin || 0;
     bots ||= [0.85, 1, 1.18].map(makeBot);
     pb.innerHTML = rankCard() + `<h3>Luyện kiếm với bóng</h3><p class="muted" style="margin-top:0">Đối thủ là bóng kiếm do máy điều khiển, mạnh xấp xỉ bạn. Phần thưởng cho 5 trận thắng mỗi ngày (${Math.min(5, used)}/5).</p>
       <div class="list">${bots.map((b, i) => `<div class="li"><img src="${port('bot' + i + b.name + b.look.robe, 'hero', b.look, 120, 0.4)}" width="56" height="56" alt=""><div class="t"><b>${esc(b.name)}</b><span class="muted">Cấp ${b.lv} · Lực chiến ${fmt(b.cp)} · ${b.r} điểm</span></div><button class="btn sm red" data-b="${i}">Luận kiếm</button></div>`).join('')}</div>
-      <div class="row" style="margin-top:10px"><button class="btn sm ghost" id="reroll">Đổi đối thủ</button></div>`;
+      <div class="row" style="margin-top:10px"><button class="btn sm ghost" id="reroll">Đổi đối thủ</button></div>${duelTip}`;
     pb.onclick = e => {
       const b = e.target.closest('[data-b]');
       if (b) { const o = bots[+b.dataset.b]; bots = null; G.net = null; G.startDuel({ online: false, opp: o }); }

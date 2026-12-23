@@ -674,6 +674,7 @@ export class Game {
   }
   foes(u) { return this.units.filter(x => x.team !== u.team && !x.dead); }
   dodge(u = this.player) { if (this.med) { breathe(this); return; }
+    if (u?.wind && !(u.dodgeCd > 0)) SK.unwind(this, u);
     if (!u || u.dead || u.dodgeCd > 0 || u.castT > 0 || (this.duel && this.duel.start > 0)) return;
     const mv = u.isPlayer ? this.moveInput() : null;
     u.dodgeDir.copy(mv || u.aiDodgeDir || dirOf(u.yaw)).normalize();
@@ -1078,6 +1079,8 @@ export class Game {
   netFxRecv(m) {
     const e = this.enemyHero; if (!e || !e.remote) return;
     if (m.k === 'sk') SK.castFx(this, e, m);
+    else if (m.k === 'warn') { const y = +m.y; if (Number.isFinite(y)) SK.duelMark(this, e, String(m.id || ''), new V3(+m.x || 0, 0, +m.z || 0), y, Math.max(0.3, SK.windOf(String(m.id || '')) - 0.05), e.windNet = {}); }
+    else if (m.k === 'warnoff') { if (e.windNet) e.windNet.off = true; }
     else if (m.k === 's1') this.wave(e, 0, 1, true);
     else if (m.k === 's2') this.swordRain(e, new V3(+m.x || e.pos.x, 0, +m.z || e.pos.z), 0, true);
     else if (m.k === 's3') { this.goldShield(e); this.ring(e.pos, 0xffd76a, 4.5, 0.5); }
@@ -1141,7 +1144,7 @@ export class Game {
     if (u.remote) return this.updateRemote(u, dt);
     let move = null;
     const duelWait = this.duel && (this.duel.start > 0 || this.duel.over);
-    const held = !u.isPlayer && SK.tickStatus(this, u, dt);
+    const held = !u.isPlayer && SK.tickStatus(this, u, dt); SK.tickWind(this, u, dt, held);
     if (held) u.atkT = -1;
     if (!duelWait && !held) {
       if (u.isPlayer) {

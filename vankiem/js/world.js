@@ -520,7 +520,7 @@ export class World {
     const stone = tmat(tw ? T.st : 0xd8d0bf), stone2 = tmat(tw ? T.st2 : 0xa89c86), red = tmat(tw ? T.col : 0xb8352c), gold = tmat(tw ? T.cap : 0xe6c068);
     const plat = new THREE.Mesh(new THREE.CylinderGeometry(18, 18, 1.2, 48), stone); plat.position.y = -0.6; plat.receiveShadow = true; G.add(plat);
     const under = new THREE.Mesh(new THREE.ConeGeometry(18, 22, 12), stone2); under.position.y = -12.2; under.rotation.x = Math.PI; G.add(under);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(7.5, 8, 64), new THREE.MeshBasicMaterial({ color: tw ? T.ring : 0xd9463b, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; G.add(ring);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(7.5, 8, 64), new THREE.MeshBasicMaterial({ color: tw ? T.ring : 0x3f9c8c, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; G.add(ring);
     const yy = new THREE.Mesh(new THREE.RingGeometry(2.6, 2.8, 64), new THREE.MeshBasicMaterial({ color: 0x2a2a2a, side: THREE.DoubleSide })); yy.rotation.x = -Math.PI / 2; yy.position.y = 0.02; G.add(yy);
     for (let i = 0; i < 12; i++) {
       const a = i / 12 * Math.PI * 2;

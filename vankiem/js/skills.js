@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { ELEM, SKILLS, SKILL_BY, LINKS, GUARDS, ULTS, REACTIONS, QI_MAX, BREAK, SHIELD, ZONES } from './data.js';
 import { S, emit, rnd, track, discover } from './state.js';
 import { sfx, vib } from './audio.js';
-import { crescentGeo, crescentMat, sigilMesh, flyingSword, setOpacity, FXK } from './fxlib.js';
+import { crescentGeo, crescentMat, sigilMesh, flyingSword, setOpacity, FXK, warnDisc, warnLine } from './fxlib.js';
 
 const V3 = THREE.Vector3;
 const LINK_T = 2.5;
@@ -50,6 +50,7 @@ export function castSlot(g, u, slot) {
   if (slot === 'ult') {
     if ((u.qi || 0) < QI_MAX) { if (u.isPlayer) emit('toast', 'Khí tổ hợp chưa đầy: hãy kích nổ phản ứng ngũ hành'); return false; }
     const el = ultOf(kit.slots), U = ULTS[el];
+    if (wind(g, u, slot, 'ult:' + el, 16)) return true;
     u.qi = 0;
     aim(g, u, 16);
     const ctx = mkCtx(g, u, U.mul * (1 + spell / 100), el, 16);
@@ -76,6 +77,7 @@ export function castSlot(g, u, slot) {
   if (!sk) { if (u.isPlayer) emit('toast', 'Ô chiêu trống: mở Tâm pháp để gắn chiêu'); return false; }
   // chiêu nối đang sáng: không tốn hồi chiêu, không tốn linh lực
   if (u.links[id] > 0 && sk.link) {
+    if (wind(g, u, slot, 'link:' + sk.link.to, 14)) { u.links[id] += 0.8; return true; }
     delete u.links[id];
     const L = LINKS[sk.link.to];
     u.atkT = -1;
@@ -93,6 +95,7 @@ export function castSlot(g, u, slot) {
   }
   if ((u.cds[id] || 0) > 0) return false;
   if (u.mp < sk.mp) { if (u.isPlayer) emit('toast', 'Không đủ linh lực'); return false; }
+  if (wind(g, u, slot, id, sk.rng + 2)) return true;
   u.mp -= sk.mp; u.cds[id] = sk.cd * (1 - (u.st.cdr || 0) / 100);
   u.atkT = -1;
   if (u.isPlayer) track('skills');
@@ -106,16 +109,52 @@ export function castSlot(g, u, slot) {
 const tierMul = (kit, id) => 1 + 0.12 * ((kit.tier ? kit.tier(id) : 1) - 1);
 const pos = ctx => ({ x: +ctx.c.x.toFixed(2), z: +ctx.c.z.toFixed(2) });
 function aim(g, u, range) {
+  if (u.wound) { u.yaw = u.wound.yaw; u._tgt = u.wound.tgt; return; } // đã khoá hướng lúc vận công
   const t = g.softTarget(u, range);
   if (t) u.yaw = Math.atan2(t.pos.x - u.pos.x, t.pos.z - u.pos.z);
   u._tgt = t;
 }
 function mkCtx(g, u, mul, el, range) {
   const t = u._tgt;
+  if (u.wound) return { mul: mul * 1.5, el, t, c: u.wound.c.clone(), cos: false, locked: true };
   const c = t ? t.pos.clone() : u.pos.clone().addScaledVector(fwd(u.yaw), Math.min(range, 7));
   return { mul, el, t, c, cos: false };
 }
 // đối thủ trực tuyến: chỉ vẽ hiệu ứng, không gây sát thương
+// chiêu đã báo trước thì khó trúng hơn, nên trúng được thì mạnh gấp rưỡi (mkCtx)
+// ---------- luận kiếm: vận công rồi mới ra chiêu, vùng trúng đòn hiện trước cho đối thủ thấy ----------
+// hình vùng: self = quanh người, at = chỗ nhắm, line = dải thẳng [dài, rộng]; thêm giây = đòn còn rơi sau khi ra chiêu
+const ZONES_D = {
+  kiemkhi: ['line', 14, 3.2], vankiem: ['at', 3.8, 0, 0.7], tuloi: ['line', 11.5, 2], hanbang: ['self', 4.7], toanphong: ['self', 3.7, 0, 0.6], lietdiem: ['at', 3.2, 0, 0.42], loidon: ['line', 10, 4], hoalong: ['fan', 11.5, 2], phongdon: ['line', 9, 4.4], suongtoa: ['at', 4.2],
+  'link:tamlien': ['fan', 14, 3.2, 0, 0.38], 'link:loidinh': ['at', 3.2, 0, 0.1], 'link:bangphong': ['self', 6.2], 'link:longviem': ['at', 4.2, 0, 0.25], 'link:phonganh': ['at', 3.4, 0, 0.3], 'link:phongthang': ['self', 4.7],
+  'ult:kiem': ['self', 7.4, 0, 0.8], 'ult:loi': ['at', 2.6], 'ult:bang': ['self', 8, 0, 0.6], 'ult:hoa': ['line', 17, 5.4, 0.3], 'ult:phong': ['self', 5.2, 0, 0.6], tia: ['at', 2.6],
+};
+export const windOf = id => id === 'ult:loi' ? 0.2 : id.startsWith('ult:') ? 0.6 : 0.42;
+export function duelMark(g, u, id, c, yaw, T, W) {
+  const Z = Object.prototype.hasOwnProperty.call(ZONES_D, id) && ZONES_D[id]; if (!Z) return; const [kind, a, b, ex = 0, off = 0.24] = Z, mine = u.isPlayer, col = mine ? 0x2fb4e0 : 0xf01818, gy = g.gy, all = T + ex, sideOf = o => o.team === u.team;
+  const L = kind === 'line' || kind === 'fan', yaws = kind === 'fan' ? [yaw - off, yaw, yaw + off] : [yaw], from = () => kind === 'at' ? c : u.pos;
+  yaws.forEach((y, i) => {
+    const m = L ? warnLine(col, gy, u.pos.x, u.pos.z, y, a, b) : warnDisc(col, gy, from().x, from().z, a), U = m.material.uniforms, sn = Math.sin(y), cs = Math.cos(y), o0 = u.pos.clone(); m.material.fragmentShader = m.material.fragmentShader.replace('vec4(c * a * 1.5, min(a * 0.9, 1.0))', 'vec4(mix(c, uC, 0.8) * min(a, 1.0) * 0.95, min(a, 1.0))'); g.scene.add(m); // sàn đấu sáng màu: vẽ đè hẳn lên chứ không cộng sáng
+   
+    const inside = o => { if (!L) return d2(o.pos, from()) < a + o.r * 0.6; const dx = o.pos.x - o0.x, dz = o.pos.z - o0.z, q = dx * sn + dz * cs; return q > -0.5 && q < a && Math.abs(dx * cs - dz * sn) < b / 2 + o.r * 0.6; };
+    g.fx.push({ kind: 'x', mesh: m, t: 0,
+      danger(o) { if (sideOf(o) || this.off || this.t < T - 0.24 || this.t > all || !inside(o)) return null; this.gut ??= Math.random() < (o.isPlayer ? 0.35 : 0.25); if (!this.gut) return null; if (L) { const s = (o.pos.x - o0.x) * cs - (o.pos.z - o0.z) * sn >= 0 ? 1 : -1; return new V3(cs * s, 0, -sn * s); } const v = new V3(o.pos.x - from().x, 0, o.pos.z - from().z); return v.lengthSq() < 0.05 ? new V3(1, 0, 0) : v.normalize(); },
+      upd: f => { if (W && W.off || u.dead) f.off = true; if (f.off) return true; if (f.t < T && (L || kind === 'self')) { if (Math.hypot(u.pos.x - o0.x, u.pos.z - o0.z) > 0.05) { o0.copy(u.pos); L ? m.place(o0.x, o0.z, y) : m.place(o0.x, o0.z); } } else if (kind === 'self' && ex && id !== 'ult:kiem' && id !== 'ult:bang') m.place(u.pos.x, u.pos.z); U.uK.value = Math.min(1, f.t / T); U.uT.value = f.t; U.uOp.value = Math.min(1, f.t * 12) * (mine ? 0.5 : 1.4) * (f.t > T ? Math.max(0, 1 - (f.t - T) / (ex + 0.12)) : 1); return f.t >= all + 0.1; } });
+  });
+}
+function wind(g, u, slot, id, range) {
+  if (!g.duel || u.remote || u.wound) return false; aim(g, u, range); const ctx = mkCtx(g, u, 0, null, range), T = windOf(id);
+  const w = u.wind = { slot, id, t: T, c: ctx.c, yaw: u.yaw, tgt: ctx.t }; u.castT = T + 0.05; u.atkT = -1;
+  if (id !== 'ult:loi') duelMark(g, u, id, w.c, w.yaw, T, w); // sét tuyệt kỹ tự báo từng tia
+  if (u.isPlayer) { g.netFx('warn', { id, x: +w.c.x.toFixed(2), z: +w.c.z.toFixed(2), y: +w.yaw.toFixed(2) }); sfx('whoosh', 0.7); } else if (d2(u.pos, g.player.pos) < 22) sfx('whoosh', 0.8);
+  return true;
+}
+// lướt giữa lúc vận công thì huỷ chiêu, chiêu đó phải chờ một nhịp mới dùng lại được
+export function unwind(g, u) { const w = u.wind; if (!w) return; w.off = true; u.wind = null; u.castT = 0; if (!w.id.includes(':')) u.cds[w.id] = Math.max(u.cds[w.id] || 0, 1.2); if (u.isPlayer) g.netFx('warnoff'); }
+export function tickWind(g, u, dt, held) {
+  const w = u.wind; if (!w) return; if (u.dead || held || !g.duel || g.duel.over) { unwind(g, u); return; }
+  u.yaw = w.yaw; if ((w.t -= dt) > 0) return; u.wind = null; u.castT = 0; u.wound = w; try { castSlot(g, u, w.slot); } finally { u.wound = null; }
+}
 export function castFx(g, u, m) {
   const id = String(m.id || '');
   const c = new V3(+m.x || u.pos.x, 0, +m.z || u.pos.z);
@@ -396,7 +435,7 @@ const LINK = {
   },
   loidinh(g, u, ctx) {
     u.castT = 0.4;
-    const list = ctx.cos ? [] : g.foes(u).filter(o => d2(o.pos, u.pos) < 10).sort((a, b) => d2(a.pos, u.pos) - d2(b.pos, u.pos)).slice(0, 6);
+    const list = ctx.cos ? [] : g.foes(u).filter(o => ctx.locked ? d2(o.pos, ctx.c) < 3 + o.r * 0.6 : d2(o.pos, u.pos) < 10).sort((a, b) => d2(a.pos, u.pos) - d2(b.pos, u.pos)).slice(0, 6);
     if (ctx.cos) for (let i = 0; i < 4; i++) g.lightning(new V3(ctx.c.x + rnd(-3, 3), 0, ctx.c.z + rnd(-3, 3)), ELEM.loi.c);
     list.forEach((o, i) => {
       let done = false;
@@ -427,7 +466,7 @@ const LINK = {
   },
   phonganh(g, u, ctx) {
     u.castT = 0.55; u.invul = Math.max(u.invul, 0.6);
-    const c = (ctx.t ? ctx.t.pos : ctx.c).clone(), col = ELEM.phong.c;
+    const c = (ctx.t && !ctx.locked ? ctx.t.pos : ctx.c).clone(), col = ELEM.phong.c;
     for (let i = 0; i < 5; i++) later(g, i * 0.1, () => {
       const a = i * 2.513 + 0.4, p = new V3(c.x + Math.cos(a) * 2.2, 0, c.z + Math.sin(a) * 2.2), q = new V3(c.x - Math.cos(a) * 2.2, 0, c.z - Math.sin(a) * 2.2);
       const y = g.ground(c.x, c.z) + 1.1;
@@ -469,6 +508,11 @@ const ULT = {
     const c = u.pos.clone();
     g.pillar(c, ELEM.loi.c, 1.6, 1.2);
     sigil(g, c, ELEM.loi.c, 7, 1.8, 2);
+    if (g.duel) { // luận kiếm: ba tia sét, tia nào cũng có vòng báo ngay chỗ đối thủ đang đứng
+      const foe = () => u.remote ? g.player : g.foes(u)[0];
+      for (let w = 0; w < 3; w++) later(g, 0.02 + w * 0.5, () => { const o = foe(); if (!o) return; const q = o.pos.clone(); duelMark(g, u, 'tia', q, u.yaw, 0.5); later(g, 0.5, () => { g.lightning(q, 0xe0c8ff); ring(g, q, ELEM.loi.c, 2.6, 0.3); if (!ctx.cos) for (const e of foesNear(g, u, q, 2.6)) hit(g, u, e, ctx); g.shake = Math.max(g.shake, 0.3); }); });
+      if (u.isPlayer) emit('ultFlash', ELEM.loi.css); return;
+    }
     for (let w = 0; w < 3; w++) {
       let done = false;
       fx(g, null, (f) => {
