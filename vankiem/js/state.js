@@ -1,7 +1,7 @@
 // Vân Kiếm Lục — trạng thái người chơi: lưu, chỉ số, trang bị, gacha, tiến trình
 import {
   SLOTS, SLOT_BY, GRADES, SUBS, ITEM_NAMES, GRADE_PREFIX, DIVINE, DIVINE_BY, STORY, SETS, DUNGEONS, DUN_FREE, MED, medHp, medDef, BEASTS, BEAST_BY, CRAR,
-  GACHA, LEVEL_CAP, PILLS, expNeed, ACH, DAILY, SKILLS, SKILL_BY, GUARDS, PAGES_LEARN, tierCost, TIER_MAX,
+  TRIB, GACHA, LEVEL_CAP, PILLS, expNeed, ACH, DAILY, SKILLS, SKILL_BY, GUARDS, PAGES_LEARN, tierCost, TIER_MAX,
 } from './data.js';
 
 const KEY = 'vankiem_save_v1';
@@ -35,6 +35,7 @@ export function newSave() {
     set: { autoSalvage: 0, autoPotion: true, quality: 'auto', qv: 1, camShake: true, style: 'vivid', sfx: 0.8, mus: 0.5, vib: true },
     tutorial: 0,
     dun: { date: '', n: 0, clear: {} }, // Bí Cảnh: lượt nhận thưởng trong ngày & số lần thông quan
+    kiep: 0, // số lần vượt kiếp hụt liên tiếp, bồi thêm Căn Cơ
     med: { t: 0, x: 0 }, // tọa thiền: tầng Sinh Lực & chân nguyên
     quest: { i: 0, base: 0 }, // chính tuyến: bước hiện tại & mốc đếm lúc nhận
     // kỹ năng: own = { id: bậc }, pages = tàn trang bí kíp, slots = 4 ô chủ động, codex = phản ứng đã khám phá
@@ -224,6 +225,12 @@ let expAcc = 0;
 export function gainMedExp(dt) { expAcc += dt * (8 + 3 * S.lv) * 0.09; if (expAcc >= 1) { const n = Math.floor(expAcc); expAcc -= n; gainExp(n); } }
 export function pillFor() { return S.lv / 10 - 1; }
 export function canBreak() { return maxedRealm() && S.pills[pillFor()] > 0; }
+// Căn Cơ cho lần đột phá sắp tới
+export function foundation(pots = 0) {
+  const k = Math.max(0, Math.min(TRIB.n.length - 1, pillFor())), art = S.skills.slots.reduce((a, id) => a + (id ? S.skills.own[id] || 0 : 0), 0);
+  const F = { exp: TRIB.base, art: Math.round(TRIB.art * Math.min(1, art / TRIB.artAt[k])), med: Math.round(TRIB.med * Math.min(1, S.med.t / S.lv)), pot: Math.min(TRIB.pot, pots), kiep: Math.min(TRIB.kiepMax, S.kiep || 0) * TRIB.kiep, artN: art, artMax: TRIB.artAt[k] };
+  F.sum = Math.min(100, F.exp + F.art + F.med + F.pot + F.kiep); return F;
+}
 export function breakthrough() {
   if (!canBreak()) return false;
   S.pills[pillFor()]--; S.lv++; S.exp = 0; S.stones += 100;

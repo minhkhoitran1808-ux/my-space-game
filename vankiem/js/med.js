@@ -6,6 +6,7 @@ import { inVillage } from './village.js';
 import { sfx, vib } from './audio.js';
 import { sigilMesh, flyingSword } from './fxlib.js';
 import { Void, MERIDIANS } from './void.js';
+import { guardTap, tickTrib } from './trib.js';
 
 const d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const CHAKRA = 0x8ff0d8, GOLD = 0xffe08a;
@@ -20,9 +21,10 @@ export function medBlock(g) {
 }
 export const onAltar = g => { const a = g.world.altar; return !!a && d2(a, g.player.pos) < a.r; };
 
-export function startMed(g) {
+// trib: trạng thái thiên kiếp (trib.js) — dùng chung chỗ ngồi, góc máy và hư không
+export function startMed(g, trib = null) {
   if (g.med) return true;
-  const why = medBlock(g); if (why) { emit('toast', why); return false; }
+  const why = trib ? null : medBlock(g); if (why) { emit('toast', why); return false; }
   const p = g.player;
   g.toggleAuto(false); g.input.atk = false; p.queued = 0; p.atkT = -1;
   p.yaw = g.cam.yaw + Math.PI + 0.35; // quay mặt về phía camera
@@ -32,13 +34,13 @@ export function startMed(g) {
   p.model.sword.visible = false;
   if (!g.void) { g.void = new Void(); g.void.setQuality(g.qNow); }
   g.void.setQi(S.set.qi | 0); g.void.open.fill(0.3);
-  g.med = { view: 0, glide: true, dist: Math.min(g.cam.dist, 6.5), ty: 1.2, pitch0: g.cam.pitch, t: 0, phase: 0, combo: 0, best: 0, sec: 0, tapped: false, grp, sg, sw, orb: 0, altar: onAltar(g) };
+  g.med = { trib, view: 0, glide: true, dist: Math.min(g.cam.dist, 6.5), ty: 1.2, pitch0: g.cam.pitch, t: 0, phase: 0, combo: 0, best: 0, sec: 0, tapped: false, grp, sg, sw, orb: 0, altar: onAltar(g) };
   sfx('guard'); emit('med', g.med);
   return true;
 }
 export function stopMed(g, why) {
   const m = g.med; if (!m) return;
-  g.med = null; g.scene.remove(m.grp); g.cam.pitch = m.pitch0;
+  g.med = null; g.void.storm?.stop(); g.scene.remove(m.grp); g.cam.pitch = m.pitch0;
   m.grp.traverse(o => o.material?.dispose?.());
   if (g.player) g.player.model.sword.visible = true;
   emit('med', null); if (why) emit('toast', why);
@@ -47,6 +49,7 @@ export function stopMed(g, why) {
 // một nhịp thở: vòng khí co lại từ 1 về 0 rồi nở ra; chạm lúc vòng khít nhất
 export const breathR = m => Math.abs(Math.cos(Math.PI * m.phase));
 export function breathe(g) {
+  if (g.med?.trib) return guardTap(g);
   const m = g.med; if (!m || m.tapped) return null;
   m.tapped = true;
   const off = Math.abs(m.phase - 0.5) * MED.breath, r = off <= MED.perfect ? 'perfect' : off <= MED.good ? 'good' : 'miss';
@@ -76,6 +79,7 @@ export function tickMed(g, dt) {
   const m = g.med; if (!m) return;
   const p = g.player;
   if (!p || p.dead || g.mode !== 'zone') return stopMed(g);
+  if (m.trib) { p.queued = 0; m.t += dt; m.phase = (m.phase + dt / 4) % 1; m.sg.material.opacity = 0.3; m.sw.position.set(0, -50, 0); return tickTrib(g, dt); }
   if (g.moveInput() || p.atkT >= 0 || p.castT > 0 || p.dodgeT > 0 || g.auto) return stopMed(g);
   m.t += dt; m.phase += dt / MED.breath;
   if (m.phase >= 1) { m.phase -= 1; if (!m.tapped) { if (m.combo > 0) m.combo--; m.open = 0; } m.tapped = false; }

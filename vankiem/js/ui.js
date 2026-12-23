@@ -1,6 +1,7 @@
 // Vân Kiếm Lục — giao diện: HUD, bảng chức năng, gacha, luận kiếm
 import { QI, VIEWS } from './void.js';
 import { breathe, breathR, medRate } from './med.js';
+import { initTribUi, openTribPrep, closeTribPrep, tribHud } from './tribui.js';
 import {
   ZONES, MOBS, SKILLS, SKILL_BY, ELEM, LINKS, LINK_WHEN, GUARDS, ULTS, REACTIONS, QI_MAX, BOOK_DROPS, PAGES_LEARN, TIER_MAX, tierCost, STORY, SLOTS, SLOT_BY, GRADES, STAT_NAMES, PCT_STATS, DIVINE, DIVINE_BY, BEASTS, BEAST_BY, CRAR,
   ROLE_NAMES, BSTAT_NAMES, SHIELD, TOWER_UNLOCK, towerFloor, DUNGEONS, DUN_FREE, SETS, MED, medHp, medDef, GACHA, PILLS, REALMS, realmOf, ACH, DAILY, RANKS, rankOf, DAO_NAMES, LEVEL_CAP, VERSION,
@@ -8,7 +9,7 @@ import {
 import {
   S, on, emit, calcStats, power, powerSplit, powerWith, itemMain, itemName, equip, unequip, bestEquip, enhance, enhCost,
   ENH_MAX, refine, refineCost, salvage, salvageValue, pullBeast, pullWeapon, canStar, starUp, toggleTeam, teamSlots, achState, claimAch,
-  claimDaily, claimLogin, readyCount, ensureDaily, canBreak, breakthrough, maxedRealm, pillFor, expNeed, saveLocal, wipe,
+  claimDaily, claimLogin, readyCount, ensureDaily, canBreak, foundation, maxedRealm, pillFor, expNeed, saveLocal, wipe,
   setState, rnd, ri, pick, track, beastMult, BAG_CAP, skillTier, canUpgrade, upgradeSkill, setSlot, storyState, claimStory, setCount, dunLeft, medState, rewardText,
 } from './state.js';
 import { defaultKit, ultOf } from './skills.js';
@@ -116,8 +117,10 @@ export function initUI(game, net) {
   }
   $('bossBtn').onclick = () => { if (!G.summonBoss()) toast('Chưa thể khiêu chiến lúc này'); };
   $('modal').addEventListener('pointerdown', e => { if (e.target.id === 'modal' && modalDismiss) closeModal(); });
+  initTribUi({ G: game, openPanel, closePanel, modal, closeModal, fmt });
   addEventListener('keydown', e => {
     if (e.target.closest && e.target.closest('input,textarea,select')) return;
+    if (G.med?.trib || document.body.classList.contains('trb')) { if (e.key === 'Escape') closeTribPrep(); return; }
     const k = e.key.toLowerCase();
     if (k === 'escape') { if ($('modal').classList.contains('open')) { if (modalDismiss) closeModal(); } else closePanel(); }
     const map = { c: 'char', v: 'skill', b: 'beast', g: 'gacha', m: 'map', p: 'duel', n: 'quest' };
@@ -146,7 +149,7 @@ export function initUI(game, net) {
   $('vdQi').onclick = e => { const i = e.target.dataset.q; if (i === undefined) return; S.set.qi = +i; G.void?.setQi(+i); voidUi(); saveLocal(); };
   $('vdCam').onclick = () => { const m = G.med; if (!m) return; m.view = m.glide ? (m.view + 1) % VIEWS.length : m.view; m.glide = true; voidUi(); };
   $('vdHide').onclick = () => { const z = $('hud').classList.toggle('zen'); $('vdHide').setAttribute('aria-label', z ? 'Hiện giao diện' : 'Ẩn giao diện'); };
-  on('med', m => { $('hud').classList.toggle('sit', !!m); $('hud').classList.remove('zen'); document.body.classList.toggle('void', !!m); if (m) voidUi(); $('med').hidden = !m; $('medBtn').classList.toggle('on', !!m); if (m) { medSig = ''; $('medMsg').className = ''; $('medMsg').textContent = 'Chạm màn hình khi vòng khí thu nhỏ nhất'; medHud(); } });
+  on('med', m => { $('hud').classList.toggle('sit', !!m); $('hud').classList.toggle('kiep', !!m?.trib); $('hud').classList.remove('zen'); document.body.classList.toggle('void', !!m); if (m) voidUi(); $('med').hidden = !m || !!m.trib; $('medBtn').classList.toggle('on', !!m); if (m) { medSig = ''; $('medMsg').className = ''; $('medMsg').textContent = 'Chạm màn hình khi vòng khí thu nhỏ nhất'; medHud(); } });
   on('breath', ({ r }) => { const s = medState(), n = G.med?.combo || 0, el = $('medMsg'); el.className = r; el.textContent = r === 'perfect' ? (s.gate ? `Thông mạch ${G.med?.open || 0}/${MED.gate}` : `Hoàn mỹ! Khí tụ nhanh hơn ${n * 20}%`) : r === 'good' ? 'Khá, canh kỹ thêm chút nữa' : 'Lệch nhịp, làm lại nào'; });
   on('medup', ({ t, big, mer }) => { feed(`Sinh Lực tầng ${t}`, '#8ff0d8'); if (big) banner(`Thông ${mer}`, `Sinh lực +${pct(medHp(t))}% · Phòng +${medDef(t)}%`); });
   on('bless', opts => {
@@ -489,7 +492,8 @@ function pChar(pb, t) {
     pb.innerHTML = `<div class="card"><div class="muted">Cảnh giới hiện tại</div><div class="big" style="color:${r.c}">${esc(r.n)}</div><div>Tầng ${r.t} · Cấp ${S.lv}</div>
       <div class="pg" style="height:10px;margin-top:8px"><i style="width:${Math.min(100, S.exp / need * 100)}%"></i></div><div class="muted">${fmt(S.exp)} / ${fmt(need)} tu vi</div>
       ${pill ? `<p style="margin:10px 0 6px">${mx ? 'Tu vi đã viên mãn. ' : ''}Đột phá lên <b style="color:${REALMS[r.i + 1].c}">${REALMS[r.i + 1].n}</b> cần 1 <b>${pill}</b> (đang có ${S.pills[pillFor()]}). Rơi từ yêu vương vùng ${esc(ZONES[pillFor()].n)}.</p>
-        <button class="btn gold" id="brk" ${canBreak() ? '' : 'disabled'}>Độ kiếp đột phá</button>` : ''}
+        <p class="muted" style="margin:0 0 8px">Căn Cơ hiện tại: <b style="color:var(--gold)">${foundation().sum}/100</b>. Căn Cơ càng dày thì càng chịu được nhiều thiên lôi.</p>
+        <button class="btn gold" id="brk">${canBreak() ? 'Chuẩn bị độ kiếp' : 'Xem Căn Cơ'}</button>` : ''}
       ${S.lv >= LEVEL_CAP ? '<p class="tip">Bản 0.1 dừng ở cấp 60. Cảnh giới tiếp theo sẽ mở ở bản cập nhật sau.</p>' : ''}</div>
       ${medCard()}<h3>Lộ trình tu luyện</h3><div class="list">${REALMS.slice(0, 7).map((x, i) => `<div class="li" style="${i > r.i ? 'opacity:.55' : ''}"><div class="t"><b style="color:${x.c}">${x.n}</b><span class="muted">Cấp ${i * 10 + 1}–${i * 10 + 10}${i ? ` · cần ${PILLS[i - 1]}` : ''} · mọi chỉ số gốc +${i * 10}%</span></div>${i < r.i ? '<span class="up">Đã đạt</span>' : i === r.i ? '<span style="color:var(--gold)">Hiện tại</span>' : ''}</div>`).join('')}</div>
       <h3>Đan dược</h3><div class="list">${PILLS.slice(0, 6).map((n, i) => `<div class="li"><div class="t"><b>${n}</b><span class="muted">Yêu vương ${esc(MOBS[ZONES[i].boss].n)}, tinh anh ${esc(ZONES[i].n)}</span></div><b>${S.pills[i]}</b></div>`).join('')}</div>
@@ -497,7 +501,7 @@ function pChar(pb, t) {
     pb.querySelector('#medGo').onclick = () => { closePanel(); G.toggleMed(); };
     pb.querySelector('#toSk').onclick = () => openPanel('skill');
     const b = pb.querySelector('#brk');
-    if (b) b.onclick = () => { closePanel(); G.tribulation(() => { if (breakthrough()) { banner(realmOf(S.lv).n, 'Đột phá thành công'); saveLocal(); } }); };
+    if (b) b.onclick = () => { closePanel(); openTribPrep(); };
   } else {
     const potC = 50 + S.lv * 8, ironC = 120 + S.lv * 10;
     pb.innerHTML = `<p class="muted">Thương hội nhận Bạc. Linh thạch không mua được ở đây: hãy cày quái, làm nhiệm vụ hoặc luận kiếm.</p><div class="list">
@@ -770,6 +774,7 @@ function voidUi() {
 }
 function medHud() {
   const m = G.med; if (!m) return;
+  if (m.trib) return tribHud(m.trib);
   const s = medState(), k = breathR(m);
   $('medAir').style.transform = `scale(${(0.42 + 0.58 * k).toFixed(3)})`;
   $('medAir').classList.toggle('hot', !m.tapped && Math.abs(m.phase - 0.5) * MED.breath <= MED.perfect);

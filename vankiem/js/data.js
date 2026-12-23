@@ -20,6 +20,14 @@ export const PILLS = [
   'Trúc Cơ Đan', 'Kết Đan Quả', 'Nguyên Anh Tinh Hoa', 'Hóa Thần Lộ', 'Hư Không Thạch',
   'Hợp Thể Linh Chi', 'Đại Thừa Kim Liên', 'Độ Kiếp Lôi Châu', 'Tiên Linh Dịch',
 ];
+// thiên kiếp: Căn Cơ (0–100) cho Đạo Tâm, tay nghề quyết định mất bao nhiêu. Chỉ số theo lần đột phá thứ 1..5
+export const TRIB = {
+  base: 40, art: 20, med: 20, pot: 20, kiep: 10, kiepMax: 2,       // nguồn Căn Cơ: tu vi, tâm pháp, Sinh Lực, đan hộ thân, ngộ ra sau mỗi lần thất bại
+  artAt: [4, 6, 9, 12, 15],                                        // tổng bậc 4 chiêu đang mang để đạt trọn điểm tâm pháp
+  hp0: 60, hp1: 0.4, dmg: [11, 15, 22], mul: [0.7, 0.9, 1, 1.05, 1.1], n: [6, 9, 9, 12, 12],
+  gather: 2.4, rest: 0.9, lead: [1.45, 1.2, 1], gap: [1.8, 1.5, 1.25], // giây: tụ khí, nghỉ giữa đợt, thời gian vòng co, khoảng cách hai tia
+  perfect: 0.14, good: 0.36, late: 0.2, cut: 0.35, auto: 0.85, loss: 0.3,
+};
 export const LEVEL_CAP = 60; // bản 0.1 mở tới 6 vùng đất
 
 export function realmOf(lv) {

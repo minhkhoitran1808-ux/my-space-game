@@ -10,6 +10,7 @@ import { World, heightAt, BOUND, inVillage } from './world.js';
 import { Post, U as LOOK } from './look.js';
 import { sfx, vib } from './audio.js';
 import { startMed, stopMed, tickMed, breathe, breathR } from './med.js';
+import { TVIEW } from './trib.js';
 import { VIEWS, VFOV } from './void.js';
 import { crescentGeo, crescentMat, sigilMesh, shieldMat, flyingSword, setOpacity, FXK } from './fxlib.js';
 
@@ -212,6 +213,7 @@ export class Game {
       const p = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: 0, btn: e.button, joy: false };
       if (touch && !this.med && e.clientX < this.W * 0.45 && this.joyId == null) { p.joy = true; this.joyId = e.pointerId; this.joyShow(e.clientX, e.clientY); }
       ptrs.set(e.pointerId, p);
+      if (this.med?.trib) { if (touch || e.button === 0) breathe(this); p.done = true; return; } // độ kiếp cần canh nhịp: tính ngay lúc chạm xuống
       if (!touch && e.button === 0) { this.clickT = performance.now(); }
     });
     cv.addEventListener('pointermove', e => {
@@ -228,7 +230,7 @@ export class Game {
         const l = Math.hypot(jx, jy); if (l > 1) { jx /= l; jy /= l; }
         this.input.joy.x = jx; this.input.joy.z = -jy;
         this.joyKnob(jx, jy);
-      } else if (p.moved > 4) {
+      } else if (p.moved > 4 && !this.med?.trib) {
         this.cam.yaw -= dx * 0.0062; this.cam.pitch = this.med ? clamp(this.cam.pitch + dy * 0.0045, -0.2, 1.35) : clamp(this.cam.pitch + dy * 0.0045, 0.05, 1.25);
         if (this.med) this.med.glide = false;
         this.cam.touched = this.t;
@@ -237,7 +239,7 @@ export class Game {
     });
     const up = e => {
       const p = ptrs.get(e.pointerId); if (!p) return;
-      ptrs.delete(e.pointerId);
+      ptrs.delete(e.pointerId); if (p.done) return;
       if (p.joy) { this.joyId = null; this.input.joy.x = this.input.joy.z = 0; this.joyHide(); }
       else if (this.med && e.type === 'pointerup' && e.pointerType === 'touch' && p.moved <= 8) breathe(this); // đang ngồi: chạm chỗ nào cũng là điều tức
       if (e.pointerType === 'mouse' && p.btn === 0) {
@@ -249,7 +251,7 @@ export class Game {
     cv.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button === 0) { this.holdT = setTimeout(() => { const p = ptrs.get(e.pointerId); if (p && p.moved <= 4 && !this.med) this.input.atk = true; }, 180); } });
     cv.addEventListener('wheel', e => { this.zoom(e.deltaY * 0.01); e.preventDefault(); }, { passive: false });
   }
-  zoom(d) { const C = this.cam; if (this.med) { this.med.dist = clamp(this.med.dist + d * 0.5, 1.9, 9); this.med.glide = false; } else C.dist = clamp(C.dist + d, 3.5, 16); }
+  zoom(d) { const C = this.cam; if (this.med?.trib) return; if (this.med) { this.med.dist = clamp(this.med.dist + d * 0.5, 1.9, 9); this.med.glide = false; } else C.dist = clamp(C.dist + d, 3.5, 16); }
   joyShow(x, y) { const j = this.joyEl; j.style.display = 'block'; j.style.left = x + 'px'; j.style.top = y + 'px'; this.joyKnob(0, 0); }
   joyKnob(x, y) { this.joyEl.firstChild.style.transform = `translate(${x * 40}px,${y * 40}px)`; }
   joyHide() { this.joyEl.style.display = 'none'; }
@@ -262,7 +264,7 @@ export class Game {
       else if (k === 'pot') this.potion();
     }
   }
-  toggleMed() { if (this.med) stopMed(this); else startMed(this); }
+  toggleMed() { if (this.med?.trib) return; if (this.med) stopMed(this); else startMed(this); }
   toggleAuto(v) { this.auto = v ?? !this.auto; emit('auto', this.auto); }
 
   moveInput() {
@@ -855,6 +857,7 @@ export class Game {
     return d;
   }
   applyDamage(tgt, raw, lv, crit, kb, dot = false) {
+    if (tgt.isPlayer && this.med?.trib) return 0; // trong hư không độ kiếp, đòn ngoài đời không chạm tới
     let d = this.mitigate(raw, lv, tgt);
     if (tgt.boss && tgt.invul > 0) d = 0;
     if (tgt.stunT > 0) d *= 1.35;
@@ -977,13 +980,6 @@ export class Game {
     this.pillar(p.pos, 0xffd76a, 1.4, 1.1);
     this.parts.emit(p.pos.x, p.pos.y + 1, p.pos.z, { n: 60, col: 0xffd76a, col2: 0xffffff, spd: 5, up: 4, life: 1.2, size: 0.35, grav: -1 });
   }
-  tribulation(done) {
-    // độ kiếp: lôi kiếp giáng xuống khi đột phá cảnh giới
-    const p = this.player; if (!p) return done?.();
-    this.tribT = 0; this.tribDone = done;
-    emit('banner', { t: 'Lôi kiếp giáng thế', s: 'Đột phá cảnh giới' });
-  }
-
   // ======================================================================
   // CẬP NHẬT
   // ======================================================================
@@ -1009,7 +1005,6 @@ export class Game {
       tickMed(this, sdt);
       if (this.mode === 'zone') this.updateZone(sdt);
       else if (this.mode === 'tower') this.updateTower(sdt);
-      if (this.tribT !== undefined) this.updateTrib(sdt);
     }
     if (p) {
       const active = p.atkT >= 0 && p.atkT / p.atkDur > 0.15 && p.atkT / p.atkDur < 0.8;
@@ -1301,7 +1296,7 @@ export class Game {
     }
     const p = this.player;
     // tọa thiền trong làng thì được yên: yêu thú không để ý
-    const tgt = p && !p.dead && !(this.med && this.mode === 'zone' && inVillage(p.pos.x, p.pos.z)) ? p : null;
+    const tgt = p && !p.dead && !(this.med && this.mode === 'zone' && (this.med.trib || inVillage(p.pos.x, p.pos.z))) ? p : null; // đang độ kiếp thì yêu thú không dám lại gần
     const dist = tgt ? d2(u.pos, tgt.pos) : 999;
     if (!u.aggro && tgt && (dist < (u.elite ? 14 : 11) || u.hp < u.mhp)) u.aggro = true;
     if (u.aggro && (!tgt || (!u.boss && d2(u.pos, u.home) > 34))) { u.aggro = false; u.hp = Math.min(u.mhp, u.hp + u.mhp * 0.3); }
@@ -1734,28 +1729,6 @@ export class Game {
       if (k >= 1) { this.scene.remove(t.mesh); this.teles.splice(this.teles.indexOf(t), 1); t.cb(t); }
     }
   }
-  updateTrib(dt) {
-    const p = this.player;
-    const prev = this.tribT; this.tribT += dt;
-    for (let i = 0; i < 6; i++) {
-      const at = 0.3 + i * 0.45;
-      if (prev < at && this.tribT >= at && p) {
-        const a = rnd(0, 6.28), r = i === 5 ? 0 : rnd(1, 3);
-        const q = p.pos.clone().add(new V3(Math.cos(a) * r, 0, Math.sin(a) * r));
-        this.lightning(q, i === 5 ? 0xfff0a0 : 0xc8b0ff);
-        this.ring(q, 0xc8b0ff, 3, 0.4);
-        this.shake = Math.max(this.shake, i === 5 ? 1 : 0.4);
-      }
-    }
-    if (this.tribT > 3.1) {
-      if (p) {
-        this.pillar(p.pos, 0xfff0a0, 2.2, 1.8);
-        this.parts.emit(p.pos.x, p.pos.y + 1, p.pos.z, { n: 140, col: 0xfff0a0, col2: 0xc8b0ff, spd: 9, up: 5, life: 1.5, size: 0.45, grav: 1 });
-      }
-      const d = this.tribDone; this.tribT = undefined; this.tribDone = null; d?.();
-    }
-  }
-
   updateCamera(dt) {
     const p = this.player; if (!p) return;
     const C = this.cam;
@@ -1765,7 +1738,7 @@ export class Game {
     const fov = 55 + (VFOV - 55) * (m ? Math.min(1, this.void.mix * 1.4) : this.void?.mix || 0);
     if (Math.abs(fov - this.camera.fov) > 0.01) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
     if (m) { // tọa thiền: lướt tới góc máy đã chọn, rồi đung đưa rất nhẹ
-      const V = VIEWS[m.view], k = 1 - Math.exp(-dt * 3.2);
+      const V = m.trib ? TVIEW : VIEWS[m.view], k = 1 - Math.exp(-dt * 3.2);
       if (m.glide) { C.yaw += angDiff(C.yaw, p.yaw + Math.PI + V.yaw + Math.sin(m.t * 0.16) * 0.16) * k; C.pitch += (V.pitch - C.pitch) * k; m.dist += (V.dist - m.dist) * k; m.ty += (V.ty - m.ty) * k; }
     }
     C.look.lerp(target, Math.min(1, dt * 10));

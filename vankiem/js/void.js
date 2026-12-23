@@ -230,9 +230,11 @@ export class Void {
     this.waves = this.waves.filter(w => (w.t += dt / 1.3) < 1);
     this.wv.forEach((o, i) => { const w = this.waves[this.waves.length - 1 - i]; o.visible = !!w && w.t > 0; if (o.visible) { const e = 1 - Math.pow(1 - w.t, 3); o.scale.setScalar(0.6 + w.r * e); o.material.opacity = w.o * (1 - w.t) * lit; } });
     this.hemi.intensity = lit * 0.1; this.key.intensity = lit * 0.19; this.rim.intensity = lit * 0.8; this.rim2.intensity = lit * 0.45; this.dan.intensity = lit * (0.045 + b * 0.05 + F * 0.1);
+    this.storm?.update(dt, sky);
   }
   // vẽ thay cho cảnh thường: nửa đầu phủ tối dần lên thế giới, nửa sau chỉ còn hư không và người ngồi
   render(r, world, cam, who) {
+    this.storm?.face(cam);
     const m = this.mix;
     if (m < 0.5) {
       r.render(world, cam); r.autoClear = false;
