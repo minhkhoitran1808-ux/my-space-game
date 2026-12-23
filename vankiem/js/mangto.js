@@ -32,7 +32,7 @@ export class Gorge {
   get site() { return this.g.mode === 'zone' && SITE[this.g.world.map?.qs]; }
   get open() { return S.unlocked > 2 || S.q2.i >= SEAL_Q; }
   enter() {
-    this.W = []; this.seal = null; const g = this.g, w = g.world, M = g.mode === 'zone' && w.map; if (M?.qs === 2) { this.respawn(); return; } if (!M?.walls) return; M.sealed = !this.open;
+    this.W = []; this.seal = null; const g = this.g, w = g.world, M = g.mode === 'zone' && w.map; if (M?.qs === 2) { this.respawn(); return; } if (!M?.walls || M.qs > 1) return; M.sealed = !this.open;
     if (M.sealed) {
       const s = M.gate, o = new THREE.Group(), m = new THREE.MeshBasicMaterial({ map: tex ||= webTex(), color: new THREE.Color(0xff3a2a).multiplyScalar(1.4), transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), k = new THREE.MeshBasicMaterial({ color: 0xb01420, transparent: true, opacity: 0.34, depthWrite: false, side: THREE.DoubleSide });
       const a = new THREE.Mesh(new THREE.PlaneGeometry(9.4, 5.4).translate(0, 2.7, 0), k), b = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6), m); b.position.set(0, 2.7, 0.05); o.add(a, b); o.position.set(s.x, g.ground(s.x, s.z), s.z); o.rotation.y = s.a; w.group.add(o); this.seal = { o, b, m, k, t: 0 };

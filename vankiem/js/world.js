@@ -6,6 +6,7 @@ import { patch } from './look.js';
 import { decorate, PONDS, pondLevel, fallers, butterflies, groundMist, ZCFG } from './decor.js';
 import { buildMap2, field as field2, M2 } from './map2.js';
 import { buildMap3, field as field3, M3 } from './map3.js';
+import { buildMap4, field as field4, M4 } from './map4.js';
 import { buildMap1, field as field1, M1 } from './map1.js';
 import { buildVillage, villageDist, inVillage } from './village.js';
 export { inVillage };
@@ -170,6 +171,12 @@ export class World {
     buildMap3(this, G, pal, { decor: () => { this.embers(G, 0xffffff, 1, 0.8, 420); this.embers(G, 0xbfe8ff, 3, 1.4, 90); groundMist(this, G, 0xe4f2ff, 0.16); } });
     this.pavilion(G, pal); this.portal = this.circle(G, 0, 6, 0x9fe8ff); return G;
   }
+  buildFourth(pal, rand) {
+    const G = this.group; field = field4; this.map = M4; this.pathB = null; this.lava = []; pools = [];
+    this.scene.fog.near = 46; this.scene.fog.far = 330; this.sun.color.set(0xffe2cc); this.skyMat.uniforms.sunC.value.set(0xffb070); this.skyMat.uniforms.sunK.value = 0.9; this.skyMat.uniforms.cloudK.value = 0.8; this.lit();
+    buildMap4(this, G, pal, { decor: () => { this.embers(G, 0xff9a3a, 0, 1.1, 200); this.embers(G, 0xb8a8a4, 1, 0.8, 160); groundMist(this, G, 0xffb48a, 0.12); } });
+    this.pavilion(G, pal); this.portal = this.circle(G, 0, 6, 0x9fe8ff); return G;
+  }
   buildFirst(pal, rand) {
     const G = this.group; field = field1; this.map = M1; this.pathB = null; this.lava = []; pools = [];
     this.scene.fog.near = 24; this.scene.fog.far = 215; this.lit();
@@ -206,6 +213,7 @@ export class World {
     if (zi === 0) { this.farHills(G, pal, rand, 6, -84, 1.25); this.clouds(G, zi, night, rand); return this.buildFirst(pal, rand); }
     if (zi === 1) { this.clouds(G, zi, night, rand); return this.buildSecond(pal, rand); }
     if (zi === 2) { this.farHills(G, pal, rand, 0, -98, 1.2); this.clouds(G, zi, night, rand); return this.buildThird(pal, rand); }
+    if (zi === 3) { this.farHills(G, pal, rand, 0, -110, 1.25); return this.buildFourth(pal, rand); }
     this.makePaths(Z, rand);
     const PATHC = { bamboo: 0xc2a878, maple: 0x9a7650, pine: 0xaebcc6, dead: 0x251a16, grave: 0x4a4438, cloud: 0xe4d8bc };
     const cp = new THREE.Color(PATHC[Z.flora] || 0xc2a878);

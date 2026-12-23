@@ -488,7 +488,7 @@ export class Game {
       x = (initial ? 0 : p.pos.x) + Math.cos(a) * d; z = (initial ? 0 : p.pos.z) + Math.sin(a) * d; tries++;
     } while (tries < 24 && !(this.world.spawnOk(x, z) && this.roomAt(x, z)));
     if (!this.world.spawnOk(x, z) || !this.roomAt(x, z)) return;
-    const M = this.world.map, lv = clamp(S.lv + ri(-2, 1) + (M ? Math.round(M.depth(z) * 2.4 - 1.2) : 0), Z.lv[0], Z.lv[1]); // càng vào sâu càng mạnh
+    const M = this.world.map, lv = clamp(S.lv + ri(-2, 1) + (M ? Math.round(M.depth(z, x) * 2.4 - 1.2) : 0), Z.lv[0], Z.lv[1]); // càng vào sâu càng mạnh
     const elite = Math.random() < 0.06;
     const s = this.q1.on && this.q1.step(), wk = s?.k && !['mangto', 'cotbang'].includes(s.k) && Math.random() < 0.4 ? s.k : null; // đang cần loài nào thì loài đó hay gặp hơn
     this.addMob(wk || (M ? Z.mobs[M.mob(x, z)] : pick(Z.mobs)), lv + (elite ? 1 : 0), x, z, { elite });
@@ -496,7 +496,7 @@ export class Game {
   // không đứng sát con khác: yêu thú rải lẻ, không tụ thành bãi
   roomAt(x, z) { return !this.units.some(u => u.kind === 'mob' && !u.dead && Math.hypot(u.pos.x - x, u.pos.z - z) < 7); }
   // hai điểm có nhìn thấy nhau không (chỉ tính vách của map mê cung)
-  los(a, b) { const M = this.world.map; if (this.mode !== 'zone' || !M?.walls) return true; const dx = b.x - a.x, dz = b.z - a.z, n = Math.ceil(Math.hypot(dx, dz) / 1.2); for (let i = 1; i < n; i++) if (!M.inside(a.x + dx * i / n, a.z + dz * i / n, -1)) return false; return true; }
+  los(a, b) { const M = this.world.map; if (this.mode !== 'zone' || !M?.walls) return true; const dx = b.x - a.x, dz = b.z - a.z, n = Math.ceil(Math.hypot(dx, dz) / 1.2); for (let i = 1; i < n; i++) if (!M.inside(a.x + dx * i / n, a.z + dz * i / n, -1) || M.lava?.(a.x + dx * i / n, a.z + dz * i / n)) return false; return true; }
   summonBoss() {
     if (this.mode !== 'zone' || this.boss || this.zoneKills < BOSS_KILLS || !this.player || this.player.dead) return false;
     const Z = ZONES[S.zone], p = this.player;
@@ -1199,6 +1199,7 @@ export class Game {
     }
     if (u.iv && !spd && u.iv.lengthSq() > 0.04) { if (this.mode === 'zone' && this.world.map?.ice?.(u.pos.x, u.pos.z) && u.dodgeT <= 0) { u.pos.addScaledVector(u.iv, dt); u.iv.multiplyScalar(Math.exp(-dt * 2.4)); } else u.iv.set(0, 0, 0); }
     if (u.isPlayer && this.mode === 'zone' && this.world.map?.warm?.(u.pos.x, u.pos.z) && u.hp < u.mhp && !u.dead) { u.hp = Math.min(u.mhp, u.hp + u.mhp * 0.04 * dt); if ((u.warmT = (u.warmT || 0) - dt) <= 0) { u.warmT = 1; this.text(u.pos, `+${Math.round(u.mhp * 0.04)}`, 'heal'); } } // ngâm suối nóng
+    if (u.isPlayer && this.mode === 'zone' && !u.dead && u.dodgeT <= 0 && this.world.map?.lava?.(u.pos.x, u.pos.z)) { u.slowT = Math.max(u.slowT, 0.05); if (Math.random() < dt * 20) this.parts.emit(u.pos.x, u.pos.y + 0.3, u.pos.z, { n: 3, col: 0xffa02a, col2: 0xff4a10, spd: 2, up: 3, life: 0.6, size: 0.24 }); if ((u.lavaT = (u.lavaT || 0) - dt) <= 0) { u.lavaT = 0.5; const q = Math.round(u.mhp * 0.05); u.hp = Math.max(1, u.hp - q); this.text(u.pos, `-${q}`, 'hurt'); } } // giẫm vào dung nham: bỏng, đi chậm, không chết hẳn
     u.spd += (spd - u.spd) * Math.min(1, dt * 10);
     // bị đẩy lùi
     if (u.kb.lengthSq() > 0.01) { u.pos.addScaledVector(u.kb, dt); u.kb.multiplyScalar(Math.pow(0.02, dt)); }

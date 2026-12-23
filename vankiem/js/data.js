@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — dữ liệu game (cảnh giới, vùng đất, yêu thú, trang bị, linh thú, thần binh)
 
-export const VERSION = '0.24.0';
+export const VERSION = '0.25.0';
 
 // ---------- Cảnh giới tu luyện: mỗi cảnh giới 10 tầng (10 cấp) ----------
 export const REALMS = [
@@ -226,8 +226,8 @@ export const ZONES = [
     pal: { sky: 0xc8dcef, fog: 0xe4eef7, ground: 0xe8eef4, ground2: 0xcfdbe6, rock: 0x8fa3b5, leaf: 0x3f6a5f, trunk: 0x4a3a30 },
     d: 'Vòng tròn quanh hồ băng. Đi đường bờ thì chắc chân, cắt ngang hồ thì nhanh mà trơn.' },
   { n: 'Hỏa Diệm Sơn', res: 'hoa', weak: 'bang', lv: [30, 40], mobs: ['hoalinh', 'dungnham', 'hoanhayeu'], boss: 'hoakylan', flora: 'dead',
-    pal: { sky: 0x8a3a26, fog: 0x8a4430, ground: 0x4e3a32, ground2: 0x6a3a26, rock: 0x2e2422, leaf: 0xff6a2a, trunk: 0x1a1210 },
-    d: 'Núi lửa cháy ngàn năm, dung nham chảy giữa những tảng đá đen.' },
+    pal: { sky: 0x4a4070, fog: 0x9a6468, ground: 0x6e5048, ground2: 0x7a4a36, rock: 0x4a3a3e, leaf: 0xff6a2a, trunk: 0x1a1210 },
+    d: 'Đường xoắn ốc hai vòng lên miệng núi lửa. Dung nham cắt ngang đường, chỉ qua được bằng cầu.' },
   { n: 'U Minh Cổ Mộ', res: 'kiem', weak: 'loi', lv: [40, 50], mobs: ['oanhon', 'cuongthi', 'cotma'], boss: 'quyvuong', flora: 'grave',
     pal: { sky: 0x2e3a4e, fog: 0x3e5058, ground: 0x46503f, ground2: 0x56604e, rock: 0x5a5e62, leaf: 0x7affd0, trunk: 0x2a2626 },
     d: 'Nghĩa địa cổ của một tông môn đã diệt vong, âm khí dày đặc.' },

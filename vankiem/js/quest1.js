@@ -15,7 +15,7 @@ const G0 = 1.5; let GX = -90, GZ = -222, GW = 126, GH = 182; // khung lưới l�
 class Nav {
   constructor(g) {
     [GX, GZ, GW, GH] = g.world.map.nav; const n = GW * GH, w = g.world; this.g = g; this.ok = new Uint8Array(n); this.h = new Float32Array(n); this.wet = new Uint8Array(n);
-    for (let j = 0, i = 0; j < GH; j++) for (let k = 0; k < GW; k++, i++) { const x = GX + k * G0, z = GZ + j * G0; if (!w.map.inside(x, z, 1)) continue; let f = 1; for (const c of w.near(x, z)) if (Math.hypot(c.x - x, c.z - z) < c.r + 0.5) { f = 0; break; } this.ok[i] = f; this.h[i] = g.ground(x, z); this.wet[i] = w.map.wet(x, z) ? 1 : 0; }
+    for (let j = 0, i = 0; j < GH; j++) for (let k = 0; k < GW; k++, i++) { const x = GX + k * G0, z = GZ + j * G0; if (!w.map.inside(x, z, 1) || w.map.lava?.(x, z, 1.1)) continue; let f = 1; for (const c of w.near(x, z)) if (Math.hypot(c.x - x, c.z - z) < c.r + 0.5) { f = 0; break; } this.ok[i] = f; this.h[i] = g.ground(x, z); this.wet[i] = w.map.wet(x, z) ? 1 : 0; }
     // chỉ giữ vùng đi tới được từ cổng thôn: hốc kín sát tường không được nhận làm điểm xuất phát
     const seen = new Uint8Array(n), Q = [this.cell(0, -8)]; seen[Q[0]] = 1; for (let q = 0; q < Q.length; q++) for (const d of [1, -1, GW, -GW]) { const j = Q[q] + d; if (j >= 0 && j < n && this.ok[j] && !seen[j]) { seen[j] = 1; Q.push(j); } } if (Q.length > 2000) this.ok = seen;
   }
