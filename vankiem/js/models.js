@@ -62,6 +62,62 @@ const ease = p => p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
 // ======================================================================
 // NHÂN VẬT KIẾM TU
 // ======================================================================
+// bộ "Học Sinh": thay phần thân bằng đồng phục & tóc ngắn, giữ nguyên khung xương
+const SHIRT = () => geo('shirt', () => new THREE.LatheGeometry([[0.2, -0.1], [0.212, -0.09], [0.205, 0.08], [0.208, 0.25], [0.222, 0.4], [0.215, 0.49], [0.17, 0.56], [0.1, 0.6], [0.06, 0.615]].map(p => new THREE.Vector2(...p)), 24));
+const SLV = () => geo('slv', () => new THREE.LatheGeometry([[0.012, 0.085], [0.05, 0.075], [0.082, 0.035], [0.09, -0.04], [0.1, -0.21], [0.092, -0.215]].map(p => new THREE.Vector2(...p)), 16));
+const TROU = () => geo('trou', () => new THREE.LatheGeometry([[0.02, 0.06], [0.1, 0.04], [0.108, -0.1], [0.09, -0.42], [0.082, -0.8], [0.07, -0.805]].map(p => new THREE.Vector2(...p)), 16));
+const GRIN = () => geo('grin', () => { const s = new THREE.Shape(); s.moveTo(-1, 0.25); s.quadraticCurveTo(0, -0.12, 1, 0.25); s.quadraticCurveTo(0.62, -0.85, 0, -0.85); s.quadraticCurveTo(-0.62, -0.85, -1, 0.25); return new THREE.ShapeGeometry(s, 12); });
+const GRIN2 = () => geo('grin2', () => { const s = new THREE.Shape(); s.moveTo(-0.86, 0.13); s.quadraticCurveTo(0, -0.18, 0.86, 0.13); s.quadraticCurveTo(0.55, -0.42, 0, -0.42); s.quadraticCurveTo(-0.55, -0.42, -0.86, 0.13); return new THREE.ShapeGeometry(s, 12); });
+function dressStudent(h) {
+  const M = h.M, DS = { side: THREE.DoubleSide }, strip = g => { for (const c of g.children.slice()) if (c.isMesh) g.remove(c); };
+  h.tail[0].removeFromParent(); h.rib[0].removeFromParent();
+  for (const g of [h.skirt, h.chest, h.head, ...h.legs, ...h.arms.flatMap(a => [a.sh, a.el, a.hand])]) strip(g);
+  const skin = M.get(0xf0c49e), hair = M.get(0x211d20), white = M.get(0xf7f6fb, DS), blue = M.get(0x3344cc, DS), pants = M.get(0x20222e, DS),
+    shoe = M.get(0xeceef2), dark = M.get(0x1a161c), teeth = M.get(0xffffff, DS), mouth = M.get(0x8a3a3a, DS);
+  // quần đen sọc trắng & giày thể thao
+  h.legs.forEach((g, i) => {
+    const s = i ? 1 : -1;
+    part(g, TROU(), pants, [0, 0, 0]);
+    part(g, BOX(), white, [0.092 * s, -0.42, 0], [0.012, 0.7, 0.03], [0, 0, -0.03 * s]);
+    part(g, SPH(), shoe, [0, -0.85, 0.045], [0.07, 0.06, 0.14]); part(g, SPH(), M.get(0xc8a070), [0, -0.888, 0.045], [0.074, 0.026, 0.146]);
+    for (let k = 0; k < 3; k++) part(g, BOX(), dark, [0.064 * s, -0.85, 0.0 + k * 0.035], [0.012, 0.055, 0.012], [0.4, 0, 0]);
+  });
+  // áo polo: thân thuôn, vai xuôi, tay ngắn xanh
+  const c = h.chest;
+  part(c, SHIRT(), white, [0, 0, 0], [1, 1, 0.74]);
+  part(c, CYL(), skin, [0, 0.63, 0.005], [0.06, 0.16, 0.06]);
+  part(c, CONE(), skin, [0, 0.555, 0.098], [0.045, 0.12, 0.02], [Math.PI - 0.75, 0, 0]);
+  part(c, TOR(), blue, [0, 0.622, -0.008], [0.076, 0.07, 0.12], [Math.PI / 2 - 0.2, 0, 0]);
+  for (const s of [-1, 1]) part(c, BOX(), blue, [0.068 * s, 0.583, 0.1], [0.095, 0.075, 0.02], [-0.85, 0.35 * s, -0.5 * s]);
+  part(c, BOX(), M.get(0xdcdcea), [0, 0.43, 0.163], [0.032, 0.16, 0.012], [-0.03, 0, 0]);
+  for (const y of [0.46, 0.4]) part(c, SPH(), M.get(0x9a9cb0), [0, y, 0.172], 0.008);
+  const bd = grp(c, [0.105, 0.42, 0.143]); bd.rotation.y = 0.42; // phù hiệu hình thoi, không ghi tên trường
+  part(bd, BOX(), M.get(0x24407a), [0, 0, 0], [0.066, 0.066, 0.01], [0, 0, Math.PI / 4]); part(bd, BOX(), M.get(0x46a8e0), [0, 0, 0.004], [0.052, 0.052, 0.01], [0, 0, Math.PI / 4]); part(bd, BOX(), white, [0, -0.006, 0.009], [0.034, 0.018, 0.01]);
+  h.arms.forEach((a, i) => {
+    const s = i ? 1 : -1; a.sh.position.x = 0.215 * s; a.sh.position.y = 0.49;
+    part(a.sh, SLV(), blue, [0, 0, 0]);
+    part(a.sh, CAP(), skin, [0, -0.21, 0], [0.09, 0.12, 0.09]);
+    part(a.el, CAP(), skin, [0, -0.13, 0], [0.08, 0.17, 0.08]);
+    part(a.hand, SPH(), skin, [0, -0.02, 0.005], [0.036, 0.058, 0.046]); part(a.hand, CAP(), skin, [-0.02 * s, -0.01, 0.04], [0.022, 0.035, 0.022], [0.4, 0, 0]);
+  });
+  // đầu to hơn chút cho dáng hoạt hình; mắt cười, mày đậm, cười tươi
+  const e = h.head; e.position.y = 0.79; e.scale.setScalar(1.14);
+  part(e, SPH(), skin, [0, 0.03, 0], [0.15, 0.165, 0.158]); part(e, SPH(), skin, [0, -0.055, 0.03], [0.112, 0.1, 0.122]);
+  for (const s of [-1, 1]) {
+    part(e, SPH(), skin, [0.152 * s, 0.005, -0.005], [0.022, 0.042, 0.032]);
+    part(e, SPH(), dark, [0.057 * s, 0.022, 0.143], [0.02, 0.024, 0.012], [0, 0.35 * s, 0]); part(e, SPH(), teeth, [0.053 * s, 0.031, 0.155], 0.006);
+    part(e, CAP(), hair, [0.058 * s, 0.068, 0.146], [0.013, 0.031, 0.014], [0, 0.3 * s, Math.PI / 2 - 0.16 * s]);
+    part(e, SPH(), M.get(0xe8a088), [0.085 * s, -0.03, 0.122], [0.024, 0.013, 0.008], [0, 0.6 * s, 0]);
+  }
+  part(e, SPH(), skin, [0, -0.012, 0.157], [0.018, 0.017, 0.017]);
+  part(e, GRIN(), mouth, [0, -0.062, 0.153], [0.05, 0.036, 1], [0.12, 0, 0]); part(e, GRIN2(), teeth, [0, -0.0615, 0.156], [0.05, 0.036, 1], [0.12, 0, 0]);
+  // tóc ngắn dày: mũ tóc ôm đầu, mái rẽ lệch hất hai bên, chỏm tơ dựng trên đỉnh
+  part(e, SPH_TOP(), hair, [0, 0.055, -0.02], [0.163, 0.172, 0.17], [-0.42, 0, 0]);
+  part(e, SPH(), hair, [0, 0.03, -0.06], [0.15, 0.14, 0.12]);
+  for (const [x, y, z, l, w, r] of [[-0.128, 0.125, 0.07, 0.075, 0.042, -0.35], [-0.1, 0.14, 0.105, 0.085, 0.045, -0.6], [-0.058, 0.158, 0.125, 0.085, 0.045, -0.85], [-0.01, 0.175, 0.122, 0.075, 0.045, -1.1],
+    [0.055, 0.172, 0.115, 0.075, 0.045, 1.0], [0.1, 0.15, 0.09, 0.075, 0.042, 0.65], [0.13, 0.125, 0.05, 0.065, 0.038, 0.35]]) part(e, SPH(), hair, [x * 0.95, y - 0.004, z - 0.012], [w * 0.8, l * 0.95, 0.03], [-0.35, x * 3, r]);
+  for (const [r, l, z] of [[-0.05, 0.16, 0], [-0.45, 0.14, 0.01], [0.25, 0.1, -0.02], [-0.8, 0.1, -0.01]]) { const g = grp(e, [0.045, 0.2, -0.05 + z]); g.rotation.set(-0.25, 0, r); part(g, CONE(), hair, [0, l / 2, 0], [0.016, l, 0.01]); }
+}
 export function buildHero(o = {}) {
   const M = new Mats();
   const root = new THREE.Group();
@@ -244,6 +300,7 @@ export function buildHero(o = {}) {
       }
     },
   };
+  if (o.kit === 'student') dressStudent(h);
   return h;
 }
 

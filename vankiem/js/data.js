@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — dữ liệu game (cảnh giới, vùng đất, yêu thú, trang bị, linh thú, thần binh)
 
-export const VERSION = '0.8.1';
+export const VERSION = '0.8.2';
 
 // ---------- Cảnh giới tu luyện: mỗi cảnh giới 10 tầng (10 cấp) ----------
 export const REALMS = [
@@ -326,6 +326,8 @@ export const NPCS = [
     say: ['Bị thương thì ghé ta, không lấy tiền đâu.', 'Đan dược chỉ cứu người biết né đòn.'] },
   { id: 'kiemsu', n: 'Hàn Tử', job: 'Kiếm sư', x: 3.4, z: 7.6, yaw: -1.6, prop: 'sword', look: { robe: 0x3a4a6a, robe2: 0xc8d4e8 }, btn: 'Luận kiếm', act: ['duel'], btn2: 'Học tâm pháp', act2: ['skill', 'kit'],
     say: ['Ba nhát: trái, phải, rồi đâm. Nhát thứ ba mới là nhát giết người.', 'Hai hệ khác nhau chạm vào nhau ắt sinh phản ứng. Hãy thử.'] },
+  { id: 'hocsinh', n: 'Bạn Học', job: 'Học sinh', x: 3.5, z: 2.7, yaw: -2.3, prop: 'student', look: { kit: 'student' }, btn: 'Điểm danh & nhiệm vụ ngày', act: ['quest'],
+    say: ['Điểm danh chưa đó? Ngày nào cũng có quà, bỏ là tiếc lắm!', 'Đang ngồi trong lớp mà mở mắt ra đã thấy cổng làng này rồi.', 'Bài tập thì chưa làm, chứ nhiệm vụ ngày thì xong hết rồi nha!'] },
 ];
 
 // ---------- Chính tuyến ----------

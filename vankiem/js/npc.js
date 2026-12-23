@@ -98,6 +98,8 @@ function person(D) {
     for (let i = 0; i < 4; i++) part(h.chest, cone, M.get(0x6fb050), [-0.14 + i * 0.09, 0.64, -0.32], [0.05, 0.22, 0.05], [0, 0, (i - 1.5) * 0.2]);
   } else if (D.prop === 'sword') {
     h.sword.visible = true; h.arms[1].sh.rotation.set(-0.5, 0, 0.15); h.arms[1].el.rotation.x = -0.5; h.sword.rotation.set(-0.2 + Math.PI / 2 * 1.5, 0, 0);
+  } else if (D.prop === 'student') {
+    L.sh.rotation.set(0.1, 0, -0.16); L.el.rotation.x = -0.25; R.sh.rotation.set(-0.35, 0, 2.45); R.el.rotation.x = -0.45; // giơ tay chào
   } else if (D.prop === 'pet') {
     L.sh.rotation.set(-0.6, 0, -0.25); L.el.rotation.x = -0.9;
     const c = buildCreature('quad', { body: 0xf4f1ea, acc: 0xffb3c6, ear: 'long', size: 0.6, legs: 0.5 }); c.root.position.set(0.8, 0, 0.35); c.root.rotation.y = -0.4; h.root.add(c.root);
