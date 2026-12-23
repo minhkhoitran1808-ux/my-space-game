@@ -14,6 +14,7 @@ import { sfx, vib } from './audio.js';
 import { startMed, stopMed, tickMed, breathe, breathR } from './med.js';
 import { TVIEW } from './trib.js';
 import { VIEWS, VFOV } from './void.js';
+import { eye, sight, autoSees, dodged, watch, hint } from './nedon.js';
 import { crescentGeo, crescentMat, sigilMesh, shieldMat, flyingSword, setOpacity, FXK, warnDisc, warnLine, warnWave } from './fxlib.js';
 
 const V3 = THREE.Vector3;
@@ -804,7 +805,7 @@ export class Game {
   }
   gy = (x, z) => this.ground(x, z);
   telegraph(x, z, r, dur, cb, col = 0xff3a3a) {
-    const mesh = warnDisc(col, this.gy, x, z, r), t = { x, z, r, t: 0, dur, cb, mesh };
+    const mesh = warnDisc(col, this.gy, x, z, r), t = { x, z, r, t: 0, dur, cb, mesh, src: this.caster };
     this.scene.add(mesh); this.teles.push(t);
     return t;
   }
@@ -835,7 +836,7 @@ export class Game {
     return { atk: src.atk, crit: src.elite || src.boss ? 10 : 5, cdmg: 150, lv: src.lv, ls: 0 };
   }
   damage(src, tgt, mul, o = {}) {
-    if (tgt && tgt.isPlayer && !tgt.dead && tgt.invul > 0 && !o.force) { this.perfectDodge(tgt, src); return 0; }
+    if (tgt && tgt.isPlayer && !tgt.dead && tgt.invul > 0 && !o.force) { this.perfectDodge(tgt, src); if (tgt.dodgeT > 0 || tgt.dodgeCd > 0.5) dodged(this, src, true); return 0; }
     if (!tgt || tgt.dead || (tgt.invul > 0 && !o.force)) return 0;
     const s = this.statsOf(src);
     let raw = s.atk * mul;
@@ -852,7 +853,7 @@ export class Game {
       if (o.kb) tgt.kb.add(o.kb);
       return est;
     }
-    const d = this.applyDamage(tgt, raw, s.lv, crit, o.kb, o.dot);
+    const d = this.applyDamage(tgt, raw, s.lv, crit, o.kb, o.dot); if (tgt.isPlayer && !o.dot) src.hitP = this.t;
     if (src?.isPlayer && d > 0 && !o.dot) vib(crit ? 'crit' : 'hit');
     if (s.ls && src.kind === 'hero' && d > 0 && !o.dot) src.hp = Math.min(src.mhp, src.hp + d * s.ls / 100);
     if (tgt.dead) this.onKill(tgt, src);
@@ -1261,7 +1262,7 @@ export class Game {
     }
     // né vòng cảnh báo
     for (const t of this.teles) {
-      if (t.dur - t.t < 0.75 && Math.hypot(u.pos.x - t.x, u.pos.z - t.z) < t.r + 0.4 && u.dodgeCd <= 0) {
+      if (t.dur - t.t < 0.75 && autoSees(t, t.src, t.t / t.dur) && Math.hypot(u.pos.x - t.x, u.pos.z - t.z) < t.r + 0.4 && u.dodgeCd <= 0) {
         u.aiDodgeDir = new V3(u.pos.x - t.x, 0, u.pos.z - t.z).normalize();
         if (u.aiDodgeDir.lengthSq() < 0.1) u.aiDodgeDir.set(1, 0, 0);
         this.dodge(u); u.aiDodgeDir = null; return null;
@@ -1306,6 +1307,7 @@ export class Game {
   }
 
   updateMob(u, dt) {
+    this.caster = u;
     const st = u.state;
     u.flash = Math.max(0, u.flash - dt * 6);
     u.model.M.flash(u.flash * (u.model.rig ? 0.5 : 0.8)); st.hurt = u.flash; if (u.flash > 0.95) st.hs = Math.random() < 0.5 ? 1 : -1;
@@ -1343,7 +1345,7 @@ export class Game {
     // tọa thiền trong làng thì được yên: yêu thú không để ý
     const tgt = p && !p.dead && !(this.med && this.mode === 'zone' && (this.med.trib || inVillage(p.pos.x, p.pos.z))) ? p : null; // đang độ kiếp thì yêu thú không dám lại gần
     const dist = tgt ? d2(u.pos, tgt.pos) : 999;
-    if (!u.aggro && tgt && (dist < (u.elite ? 14 : 11) || u.hp < u.mhp)) u.aggro = true;
+    if (!u.aggro && tgt && (dist < (u.elite ? 14 : 11) || u.hp < u.mhp)) { u.aggro = true; if (!S.ne.tip && !eye(u)) { S.ne.tip = 1; emit('toast', `${u.name} mạnh hơn thân pháp của bạn nên không hiện dấu đỏ. Nhìn tư thế lấy đà mà né, né trúng thì lên bậc Né Đòn.`); } }
     if (u.aggro && (!tgt || (!u.boss && d2(u.pos, u.home) > 34))) { u.aggro = false; u.hp = Math.min(u.mhp, u.hp + u.mhp * 0.3); }
     const spd = u.spd * (u.slowT > 0 ? 0.6 : 1) * (u.boss && u.hp < u.mhp * 0.3 ? 1.25 : 1);
     let mv = 0;
@@ -1387,13 +1389,14 @@ export class Game {
           u.atkT = 0; u.atkDur = u.boss ? 1.4 : 1.2; u.atkKind = 'slam'; u.hitDone = true;
         }
       }
+      if (eye(u) >= 4 && u.atkT < 0 && u.cd > 0 && u.cd < 0.6 && dist < (u.at === 'ranged' ? 13 : u.r + tgt.r + 2)) { hint(this, u, '', u.at === 'ranged' ? 9 : 3, () => u.cd < 0.7 && (u.atkT < 0 ? u.cd > -0.3 : u.atkT / u.atkDur < 0.5)); }
       if (u.atkT < 0) {
         const reach = u.r + tgt.r + 0.9;
         const ranged = u.at === 'ranged';
         if (u.at === 'charge' && u.chargeCd <= 0 && dist > 4 && dist < 11) {
           u.atkT = 0; u.atkDur = 1.25; u.atkKind = 'charge'; u.hitDone = false; u.chargeCd = rnd(4, 6);
           u.chargeDir = new V3(tgt.pos.x - u.pos.x, 0, tgt.pos.z - u.pos.z).normalize(); u.yaw = face;
-          if (u.elite || u.boss) this.telegraphLine(u, 11);
+          if (u.elite || u.boss || eye(u) >= 2) this.telegraphLine(u, 11);
         } else if (ranged && dist < 13 && u.cd <= 0) {
           u.atkT = 0; u.atkDur = 0.8; u.atkKind = 'cast'; u.hitDone = false;
         } else if (!ranged && dist <= reach && u.cd <= 0) {
@@ -1485,13 +1488,14 @@ export class Game {
     this.scene.add(mesh);
     const dir = new V3(Math.sin(yaw), 0, Math.cos(yaw));
     const danger = function (o) {
-      if (this.fired || this.t < delay - 0.55 || o.team === u.team) return null;
+      if (this.fired || this.t < delay - 0.55 || o.team === u.team || !autoSees(this, u, this.t / delay)) return null;
       const dx = o.pos.x - ox, dz = o.pos.z - oz, along = dx * dir.x + dz * dir.z, side = dx * dir.z - dz * dir.x;
       if (along < -0.5 || along > len + 0.5 || Math.abs(side) > w / 2 + o.r * 0.6 + 0.3) return null;
       return new V3(dir.z, 0, -dir.x).multiplyScalar(side >= 0 ? 1 : -1);
     };
+    const inside = o => { const dx = o.pos.x - ox, dz = o.pos.z - oz, a = dx * dir.x + dz * dir.z; return a > -0.5 && a < len + 0.5 && Math.abs(dx * dir.z - dz * dir.x) < w / 2 + o.r * 0.6; };
     this.fx.push({ kind: 'x', mesh, t: 0, danger, upd: (f) => {
-      if (f.t < delay) { LU.uK.value = f.t / delay; LU.uT.value = f.t; LU.uOp.value = Math.min(1, f.t * 7); return false; }
+      if (f.t < delay) { LU.uK.value = f.t / delay; LU.uT.value = f.t; LU.uOp.value = Math.min(1, f.t * 7) * sight(u, f.t / delay); watch(this, u, inside, f.t / delay, f); return false; }
       if (!f.fired) {
         f.fired = true;
         for (const o of this.foes(u)) {
@@ -1519,7 +1523,7 @@ export class Game {
   }
   bossSig(u, tgt) {
     const key = u.key;
-    this.text(u.root.position, BOSS_SIG[key], 'sig', u.h + 1.3);
+    if (eye(u)) this.text(u.root.position, BOSS_SIG[key], 'sig', u.h + 1.3);
     const face = Math.atan2(tgt.pos.x - u.pos.x, tgt.pos.z - u.pos.z);
     if (key === 'gau') {
       // ba vòng sóng chấn động lan ra: lướt né xuyên qua
@@ -1569,7 +1573,7 @@ export class Game {
     }
   }
   shockRing(u, delay, rMax, spd, mul, col) {
-    const c = u.pos.clone(), mesh = warnWave(col, this.gy, c.x, c.z); mesh.visible = false;
+    const c = u.pos.clone(), mesh = warnWave(col, this.gy, c.x, c.z); mesh.visible = false; mesh.userData.wave = 1; // sóng đất là đòn thật nên lúc nào cũng thấy
     this.scene.add(mesh);
     const hitS = new Set();
     const danger = function (o) {
@@ -1602,8 +1606,11 @@ export class Game {
     } });
   }
   telegraphLine(u, len, w = 1.4, dur = 0.6) {
+    const x = u.pos.x, z = u.pos.z, sn = Math.sin(u.yaw), cs = Math.cos(u.yaw), inside = o => { const dx = o.pos.x - x, dz = o.pos.z - z, a = dx * sn + dz * cs; return a > 0 && a < len && Math.abs(dx * cs - dz * sn) < w / 2 + o.r; };
     const mesh = warnLine(0xff3a3a, this.gy, u.pos.x, u.pos.z, u.yaw, len, w), U = mesh.material.uniforms; this.scene.add(mesh);
-    this.fx.push({ kind: 'x', mesh, t: 0, upd: f => { const k = f.t / dur; U.uK.value = k * 1.6; U.uT.value = f.t; U.uOp.value = Math.min(1, f.t * 10) * (1 - Math.max(0, k - 0.6) / 0.4) || 0; return k >= 1 || u.dead; } });
+    // Tự động: đứng trong dải mà nhìn thấy thì lướt ngang ra
+    const danger = function (o) { const k = this.t / dur; if (o.team === u.team || k < 0.3 || k > 0.9 || !inside(o) || !autoSees(this, u, Math.min(1, k * 1.5))) return null; const s = (o.pos.x - x) * cs - (o.pos.z - z) * sn >= 0 ? 1 : -1; return new V3(cs * s, 0, -sn * s); };
+    this.fx.push({ kind: 'x', mesh, t: 0, danger, upd: f => { const k = f.t / dur; U.uK.value = k * 1.6; U.uT.value = f.t; U.uOp.value = Math.min(1, f.t * 10) * (1 - Math.max(0, k - 0.6) / 0.4) * sight(u, Math.min(1, k * 1.5)) || 0; watch(this, u, inside, k, f); return k >= 1 || u.dead; } });
   }
   blast(src, x, z, r, mul) {
     this.ring({ x, z }, 0xff6a3a, r, 0.45);
@@ -1767,8 +1774,8 @@ export class Game {
     for (const t of this.teles.slice()) {
       t.t += dt;
       const k = Math.min(1, t.t / t.dur);
-      const U = t.mesh.material.uniforms; U.uK.value = k; U.uT.value = t.t; U.uOp.value = Math.min(1, t.t * 8);
-      if (k >= 1) { this.scene.remove(t.mesh); t.mesh.userData.free(); this.teles.splice(this.teles.indexOf(t), 1); t.cb(t); }
+      const U = t.mesh.material.uniforms; U.uK.value = k; U.uT.value = t.t; U.uOp.value = Math.min(1, t.t * 8) * sight(t.src, k); watch(this, t.src, o => d2(o.pos, t) < t.r + o.r * 0.5, k, t);
+      if (k >= 1) { this.caster = t.src; this.scene.remove(t.mesh); t.mesh.userData.free(); this.teles.splice(this.teles.indexOf(t), 1); t.cb(t); }
     }
   }
   updateCamera(dt) {

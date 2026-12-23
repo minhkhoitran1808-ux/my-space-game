@@ -12,6 +12,7 @@ import {
   claimDaily, claimLogin, readyCount, ensureDaily, canBreak, foundation, maxedRealm, pillFor, expNeed, saveLocal, wipe,
   setState, rnd, ri, pick, track, beastMult, BAG_CAP, skillTier, canUpgrade, upgradeSkill, setSlot, storyState, claimStory, setCount, dunLeft, medState, rewardText,
 } from './state.js';
+import { neState, nePower, tierOf, EYES, NE_MAX } from './nedon.js';
 import { defaultKit, ultOf } from './skills.js';
 import { portrait } from './models.js';
 import { sfx, vib, applyVol } from './audio.js';
@@ -155,6 +156,7 @@ export function initUI(game, net) {
   $('vdHide').onclick = () => { const z = $('hud').classList.toggle('zen'); $('vdHide').setAttribute('aria-label', z ? 'Hiện giao diện' : 'Ẩn giao diện'); };
   on('med', m => { $('hud').classList.toggle('sit', !!m); $('hud').classList.toggle('kiep', !!m?.trib); $('hud').classList.remove('zen'); document.body.classList.toggle('void', !!m); if (m) voidUi(); $('med').hidden = !m || !!m.trib; $('medBtn').classList.toggle('on', !!m); if (m) { medSig = ''; $('medMsg').className = ''; $('medMsg').textContent = 'Chạm màn hình khi vòng khí thu nhỏ nhất'; medHud(); } });
   on('breath', ({ r }) => { const s = medState(), n = G.med?.combo || 0, el = $('medMsg'); el.className = r; el.textContent = r === 'perfect' ? (s.gate ? `Thông mạch ${G.med?.open || 0}/${MED.gate}` : `Hoàn mỹ! Khí tụ nhanh hơn ${n * 20}%`) : r === 'good' ? 'Khá, canh kỹ thêm chút nữa' : 'Lệch nhịp, làm lại nào'; });
+  on('neup', n => { feed(`Né Đòn bậc ${n}`, '#7fe6ff'); if (n % 4 === 0) banner(`Né Đòn bậc ${n}`, 'Nhìn chiêu của yêu thú sớm hơn'); });
   on('medup', ({ t, big, mer }) => { feed(`Sinh Lực tầng ${t}`, '#8ff0d8'); if (big) banner(`Thông ${mer}`, `Sinh lực +${pct(medHp(t))}% · Phòng +${medDef(t)}%`); });
   on('bless', opts => {
     const T = G.tower;
@@ -527,7 +529,7 @@ function pChar(pb, t) {
       toast(n ? `Phân giải ${n} món: +${iron} Tinh thiết, +${fmt(silver)} Bạc` : 'Không có món nào phù hợp'); render();
     };
   } else if (t === 'cult') {
-    pb.innerHTML = `${realmCard()}${medCard()}
+    pb.innerHTML = `${realmCard()}${neCard()}${medCard()}
       <h3>Đan dược</h3><div class="list">${PILLS.slice(0, 6).map((n, i) => `<div class="li"><div class="t"><b>${n}</b><span class="muted">Yêu vương ${esc(MOBS[ZONES[i].boss].n)}, tinh anh ${esc(ZONES[i].n)}</span></div><b>${S.pills[i]}</b></div>`).join('')}</div>
       <h3>Kiếm pháp</h3><div class="card"><p class="muted" style="margin:0 0 8px">Chiêu thức, chiêu nối và tổ hợp ngũ hành nằm trong bảng Tâm pháp.</p><button class="btn sm" id="toSk">Mở Tâm pháp</button></div>`;
     pb.querySelector('#medGo').onclick = () => { closePanel(); G.toggleMed(); };
@@ -785,6 +787,17 @@ function dunResult({ win, dun, wave, loot, rewarded, left }) {
       : `<p class="muted">Thua không mất lượt nhận thưởng. Thử mang chiêu hệ ${ELEM[D.weak].n} và chọn phúc duyên phòng thủ sớm hơn.</p>`}
     <div class="acts"><button class="btn" data-a="again">${win ? `Đi lại (còn ${left} lượt thưởng)` : 'Thử lại'}</button><button class="btn ghost" data-a="back">Về ${esc(ZONES[S.zone].n)}</button></div>`, false);
   $('mb').onclick = e => { const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return; closeModal(); if (a === 'again') G.startDungeon(dun); else G.leaveTower(); };
+}
+// Né Đòn: bậc hiện tại, cách luyện, và đang nhìn thấu yêu thú vùng này tới đâu
+function neCard() {
+  const s = neState(), Z = ZONES[S.zone], P = nePower(), row = (n, d) => { const t = EYES[tierOf(P - d)]; return `<div class="row" style="padding:5px 0;border-top:1px solid var(--line)"><div class="grow">${n}</div><b style="color:${t.c}">${t.n}</b></div>`; };
+  const top = Math.min(Z.lv[1], Math.max(Z.lv[0], S.lv));
+  return `<h3>Né Đòn</h3><div class="card"><div class="row"><div class="grow"><b style="color:#7fe6ff;font-size:17px">Né Đòn bậc ${s.n}</b><span class="muted"> / ${NE_MAX}</span></div><span>Thân pháp <b>${P}</b></span></div>
+    <div class="pg" style="height:10px;margin-top:8px"><i style="width:${s.full ? 100 : Math.min(100, s.x / s.need * 100)}%;background:linear-gradient(90deg,#2f8fae,#7fe6ff)"></i></div>
+    <div class="muted">${s.full ? 'Đã đạt bậc cao nhất' : `${Math.floor(s.x)} / ${s.need} điểm. Né trúng lúc một đòn sắp đánh vào người thì được điểm, quái càng mạnh điểm càng nhiều.`}</div>
+    ${s.capped ? `<p style="margin:8px 0 0;color:var(--gold)">Bậc Né Đòn đã chạm mức tu vi cho phép. Lên cấp ${S.lv + 1} để luyện tiếp.</p>` : ''}
+    <div style="margin-top:10px">${row(`Yêu thú cấp ${top}`, top)}${row(`Tinh anh cấp ${top}`, top + 3)}${row(`Yêu vương cấp ${Z.lv[1]}`, Z.lv[1] + 6)}</div>
+    <p class="tip">Thân pháp bằng cấp nhân vật cộng bậc Né Đòn. Kém con quái thì dấu đỏ không hiện. Hơn nó càng nhiều, dấu hiện càng sớm. Hơn từ 12 điểm thì thấy trước cả tên chiêu lẫn hướng đánh.</p></div>`;
 }
 function medCard() {
   const s = medState(), t = s.t, n = t + 1;

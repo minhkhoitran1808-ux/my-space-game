@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { rnd } from './state.js';
 import { sfx } from './audio.js';
 import { crescentGeo, crescentMat, warnFan } from './fxlib.js';
+import { eye, sight, autoSees, watch, hint, MOVE } from './nedon.js';
 import { softRamp } from './foliage.js';
 
 const V3 = THREE.Vector3, TAU = 6.2832, d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), cl = (v, a, b) => Math.min(b, Math.max(a, v)), sst = (a, b, x) => { x = cl((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
@@ -52,10 +53,10 @@ export function claw(g, u, o = {}) {
 // đòn quét trước mặt: hình quạt
 function sweep(g, u, r, arc, mul, kb = 3) { for (const o of g.foes(u)) { const d = d2(o.pos, u.pos); if (d < r + o.r && Math.abs(angD(u.yaw, Math.atan2(o.pos.x - u.pos.x, o.pos.z - u.pos.z))) < arc / 2 + (d < u.r + 0.6 ? 0.8 : 0)) g.damage(u, o, mul, { kb: new V3(o.pos.x - u.pos.x, 0, o.pos.z - u.pos.z).normalize().multiplyScalar(kb) }); } }
 // vệt quạt báo trước, đi theo thân cho tới lúc đòn giáng xuống (mốc p1 của chiêu)
-function fan(g, u, r, arc, p1, col = 0xff3a3a) {
+function fan(g, u, r, arc, p1, col = 0xff3a3a, soft) {
   const a = u.act, m = warnFan(col, r, arc), p0 = Math.max(0, u.atkT / u.atkDur), U = m.material.uniforms; m.place(g.gy, u.pos.x, u.pos.z, u.yaw); g.scene.add(m);
-  g.fx.push({ kind: 'x', mesh: m, t: 0, danger: o => { if (o.team === u.team || u.act !== a || p1 - u.atkT / u.atkDur > 0.3 / u.atkDur || u.atkT / u.atkDur > p1) return null; const dx = o.pos.x - u.pos.x, dz = o.pos.z - u.pos.z, d = Math.hypot(dx, dz) || 1; return d < r + o.r + 0.4 && Math.abs(angD(u.yaw, Math.atan2(dx, dz))) < arc / 2 + 0.2 ? new V3(dx / d, 0, dz / d) : null; },
-    upd: f => { const p = u.atkT / u.atkDur; if (u.act !== a || u.dead || p >= p1) return true; const k = (p - p0) / (p1 - p0); U.uK.value = k; U.uOp.value = Math.min(1, k * 6); m.place(g.gy, u.pos.x, u.pos.z, u.yaw); return false; } });
+  g.fx.push({ kind: 'x', mesh: m, t: 0, danger: soft ? null : function (o) { if (o.team === u.team || u.act !== a || !autoSees(this, u, 0.7) || p1 - u.atkT / u.atkDur > 0.3 / u.atkDur || u.atkT / u.atkDur > p1) return null; const dx = o.pos.x - u.pos.x, dz = o.pos.z - u.pos.z, d = Math.hypot(dx, dz) || 1; return d < r + o.r + 0.4 && Math.abs(angD(u.yaw, Math.atan2(dx, dz))) < arc / 2 + 0.2 ? new V3(dx / d, 0, dz / d) : null; },
+    upd: f => { const p = u.atkT / u.atkDur; if (u.act !== a || u.dead || p >= p1) return true; const k = (p - p0) / (p1 - p0); U.uK.value = k; U.uOp.value = Math.min(1, k * 6) * sight(u, k) * (soft ? 0.7 : 1); if (soft !== 2) watch(g, u, o => { const dx = o.pos.x - u.pos.x, dz = o.pos.z - u.pos.z; return Math.hypot(dx, dz) < r + o.r && Math.abs(angD(u.yaw, Math.atan2(dx, dz))) < arc / 2; }, k, f); m.place(g.gy, u.pos.x, u.pos.z, u.yaw); return false; } });
 }
 // chùm rễ nhọn trồi lên rồi rút xuống
 function roots(g, u, x, z, r, delay, mul) {
@@ -78,24 +79,24 @@ function rock(g, u, x, z, delay, mul) {
 // nhảy vọt theo cung từ chỗ đang đứng tới đích
 function leap(u, a, p, p0, p1, h) { if (p < p0 || !a.to) return; const k = cl((p - p0) / (p1 - p0), 0, 1); a.from ||= { x: u.pos.x, z: u.pos.z }; if (k < 1) { u.pos.x = a.from.x + (a.to.x - a.from.x) * k; u.pos.z = a.from.z + (a.to.z - a.from.z) * k; u.hop = 4 * h * k * (1 - k); } else u.hop = 0; }
 const aim = (u, tgt, max, short = 0) => { const dx = tgt.pos.x - u.pos.x, dz = tgt.pos.z - u.pos.z, d = Math.hypot(dx, dz) || 1, k = cl(d - short, 0, max) / d; return { x: u.pos.x + dx * k, z: u.pos.z + dz * k }; };
-const mix = (g, u, n) => { if (u.boss) { g.text(u.root.position, n, 'sig', u.h + 1.1); u.sigN = (u.sigN || 0) + 1; } };
+const mix = (g, u, n) => { if (u.boss) { if (eye(u)) g.text(u.root.position, n, 'sig', u.h + 1.1); u.sigN = (u.sigN || 0) + 1; } };
 
 // ---------- bảng chiêu ----------
 // a: tư thế, dur: độ dài, lock: mốc khoá hướng, ev: [mốc, việc], cd: hồi, min/max: tầm, w: độ hay dùng, open: mốc hở sườn
 export const YSK = {
   tho: { want: 1.5, gap: [0.9, 1.5], sk: [
-    { a: 'can', dur: 0.85, lock: 0.35, cd: 0, min: 0, max: 1.9, w: 3, ev: [[0.46, (g, u) => { sweep(g, u, u.r + 1.35, 1.7, 1, 2); claw(g, u, { s: 0.4, y: 0.55, col: 0xffc9a0 }); }]] },
+    { a: 'can', dur: 0.85, lock: 0.35, cd: 0, min: 0, max: 1.9, w: 3, ev: [[0.04, (g, u) => fan(g, u, u.r + 1.35, 1.7, 0.46, 0xff3a3a, 1)], [0.46, (g, u) => { sweep(g, u, u.r + 1.35, 1.7, 1, 2); claw(g, u, { s: 0.4, y: 0.55, col: 0xffc9a0 }); }]] },
     { a: 'nhay', dur: 1.35, lock: 0.3, cd: 5, min: 2.6, max: 9, w: 3, start(g, u, t, a) { a.to = aim(u, t, 8.5, 0.3); g.telegraph(a.to.x, a.to.z, u.elite ? 2.3 : 1.5, 0.63 * 1.35, k => { g.blast(u, k.x, k.z, k.r, 1.15); dust(g, k, 12); if (u.elite) g.shockRing(u, 0.05, 6, 10, 0.5, 0xffb070); }); }, tick: (g, u, t, a, p) => leap(u, a, p, 0.38, 0.63, 1.8), ev: [[0.38, (g, u) => { dust(g, u.pos, 8); snd(g, u, 'hop'); }]], open: 0.68 },
     // Thổ Độn: chui xuống đất, ụ đất đuổi theo rồi trồi lên dưới chân
     { a: 'dao', dur: 2.3, lock: 1, cd: 13, min: 3, max: 12, w: 1.2, ok: u => u.lv >= 3 || u.elite, tick(g, u, t, a, p, dt) { if (p < 0.1) return; u.invul = Math.max(u.invul, p < 0.7 ? 0.1 : 0); u.hop = p < 0.22 ? -1.9 * sst(0.1, 0.22, p) : p < 0.68 ? -1.9 : -1.9 * (1 - sst(0.68, 0.72, p)); if (p < 0.24) { if (Math.random() < 0.6) dust(g, u.pos, 3, 0x7a5a3a, 5); } else if (p < 0.52) { const d = d2(t.pos, u.pos); if (d > 0.4) { const k = Math.min(1, dt * 7.5 / d); u.pos.x += (t.pos.x - u.pos.x) * k; u.pos.z += (t.pos.z - u.pos.z) * k; } dust(g, u.pos, 2, 0x8a6a44, 2); } }, ev: [[0.1, (g, u) => { snd(g, u, 'root'); mound(g, u); }], [0.52, (g, u) => g.telegraph(u.pos.x, u.pos.z, 1.8, 0.17 * 2.3, k => { g.blast(u, k.x, k.z, k.r, 1.35); dust(g, k, 26, 0x7a5a3a, 8); snd(g, u, 'root'); })]], open: 0.76 }] },
   moclinh: { want: 7.5, back: 4, gap: [1.4, 2.1], sk: [
     { a: 'quat', dur: 1.25, lock: 0.42, cd: 3, min: 0, max: 3.1, w: 6, ev: [[0.1, (g, u) => fan(g, u, 3.4, 2.7, 0.46)], [0.46, (g, u) => { snd(g, u, 'whoosh'); claw(g, u, { s: 1.35, y: 1.2, col: 0xd8ff9a, tilt: 0.12, f: 0.7 }); sweep(g, u, 3.2, 2.7, 1.2, 8); }]], open: 0.7 },
-    { a: 'hat', dur: 1.05, lock: 0.5, cd: 0, min: 0, max: 13, w: 2.4, ev: [[0.52, (g, u, t) => g.mobShot(u, t, { col: 0xffc64a, mul: 1 })]] },
-    { a: 'la', dur: 1.3, lock: 0.5, cd: 6, min: 3, max: 13, w: 2, ev: [[0.56, (g, u, t) => { for (const a of u.elite ? [-0.5, -0.25, 0, 0.25, 0.5] : [-0.27, 0, 0.27]) leaf(g, u, t, a, 0.75); g.parts.emit(u.pos.x, u.pos.y + u.h, u.pos.z, { n: 16, col: 0x8fd06a, col2: 0xe0ff9a, spd: 4, life: 0.9, size: 0.3 }); snd(g, u, 'whoosh'); }]] },
+    { a: 'hat', dur: 1.05, lock: 0.5, cd: 0, min: 0, max: 13, w: 2.4, ev: [[0.06, (g, u) => fan(g, u, 11, 0.16, 0.52, 0xff3a3a, 2)], [0.52, (g, u, t) => g.mobShot(u, t, { col: 0xffc64a, mul: 1 })]] },
+    { a: 'la', dur: 1.3, lock: 0.5, cd: 6, min: 3, max: 13, w: 2, ev: [[0.06, (g, u) => fan(g, u, 11, u.elite ? 1.15 : 0.7, 0.56, 0xff3a3a, 2)], [0.56, (g, u, t) => { for (const a of u.elite ? [-0.5, -0.25, 0, 0.25, 0.5] : [-0.27, 0, 0.27]) leaf(g, u, t, a, 0.75); g.parts.emit(u.pos.x, u.pos.y + u.h, u.pos.z, { n: 16, col: 0x8fd06a, col2: 0xe0ff9a, spd: 4, life: 0.9, size: 0.3 }); snd(g, u, 'whoosh'); }]] },
     // Rễ Xuyên Địa: nện đất, rễ trồi ba lần đuổi theo bước chân
     { a: 're', dur: 2.1, lock: 0.38, cd: 9, min: 0, max: 12, w: 1.8, ok: u => u.lv >= 2 || u.elite, ev: [[0.4, (g, u, t) => { snd(g, u, 'slam'); dust(g, fwd(u, 1), 16, 0x7a5a3a, 5); roots(g, u, t.pos.x, t.pos.z, 1.4, 0.75, 1); }], [0.52, (g, u, t) => roots(g, u, t.pos.x, t.pos.z, 1.4, 0.75, 1)], [0.64, (g, u, t) => { roots(g, u, t.pos.x, t.pos.z, 1.4, 0.75, 1); if (u.elite) for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; roots(g, u, t.pos.x + Math.sin(a) * 3.2, t.pos.z + Math.cos(a) * 3.2, 1.2, 1.05, 0.9); } }]], open: 0.7 }] },
   soi: { want: 1.7, gap: [0.9, 1.7], pack: 1, sk: [
-    { a: 'can', dur: 1.25, lock: 0.26, cd: 0, min: 0, max: 2.4, w: 3, lock2: [0.42, 0.54], ev: [[0.31, (g, u) => { sweep(g, u, u.r + 1.5, 1.5, 0.5, 1.5); claw(g, u, { s: 0.55, y: 0.95, col: 0xbfeaff, side: 1 }); snd(g, u, 'whoosh'); }], [0.66, (g, u) => { sweep(g, u, u.r + 1.6, 1.5, 0.65, 3); claw(g, u, { s: 0.65, y: 0.95, col: 0xbfeaff, side: -1 }); snd(g, u, 'whoosh'); }]], tick(g, u, t, a, p, dt) { if ((p > 0.24 && p < 0.33) || (p > 0.56 && p < 0.68)) { const d = d2(t.pos, u.pos); if (d > u.r + t.r + 0.2) { u.pos.x += Math.sin(u.yaw) * 6 * dt; u.pos.z += Math.cos(u.yaw) * 6 * dt; } } }, open: 0.74 },
+    { a: 'can', dur: 1.25, lock: 0.26, cd: 0, min: 0, max: 2.4, w: 3, lock2: [0.42, 0.54], ev: [[0.03, (g, u) => fan(g, u, u.r + 1.5, 1.5, 0.31, 0xff3a3a, 1)], [0.31, (g, u) => { sweep(g, u, u.r + 1.5, 1.5, 0.5, 1.5); claw(g, u, { s: 0.55, y: 0.95, col: 0xbfeaff, side: 1 }); snd(g, u, 'whoosh'); }], [0.36, (g, u) => fan(g, u, u.r + 1.6, 1.5, 0.66, 0xff3a3a, 1)], [0.66, (g, u) => { sweep(g, u, u.r + 1.6, 1.5, 0.65, 3); claw(g, u, { s: 0.65, y: 0.95, col: 0xbfeaff, side: -1 }); snd(g, u, 'whoosh'); }]], tick(g, u, t, a, p, dt) { if ((p > 0.24 && p < 0.33) || (p > 0.56 && p < 0.68)) { const d = d2(t.pos, u.pos); if (d > u.r + t.r + 0.2) { u.pos.x += Math.sin(u.yaw) * 6 * dt; u.pos.z += Math.cos(u.yaw) * 6 * dt; } } }, open: 0.74 },
     { a: 'vo', dur: 1.5, lock: 0.34, cd: 5.5, min: 3.6, max: 10.5, w: 4, start(g, u) { snd(g, u, 'growl'); }, tick(g, u, t, a, p) { if (p > 0.36 && !a.to) { a.to = fwd(u, cl(d2(t.pos, u.pos) + 1.6, 4, 11)); } leap(u, a, p, 0.38, 0.58, 1.1); if (a.to && !a.hit && p > 0.42 && p < 0.62) for (const o of g.foes(u)) if (d2(o.pos, u.pos) < u.r + o.r + 0.55) { a.hit = 1; g.damage(u, o, 1.15, { kb: new V3(Math.sin(u.yaw), 0, Math.cos(u.yaw)).multiplyScalar(6) }); } }, ev: [[0.33, (g, u) => g.telegraphLine(u, 10, 1.6, 0.4)], [0.5, (g, u) => { claw(g, u, { s: 0.75, y: 0.9, col: 0x9fe0ff, pitch: 0.5 }); snd(g, u, 'whoosh'); }], [0.59, (g, u) => dust(g, u.pos, 10)]], open: 0.62 },
     // Hú Nguyệt: đẩy lùi kẻ đứng sát, cả bầy hăng máu
     { a: 'hu', dur: 1.9, lock: 0, cd: 18, min: 0, max: 14, w: 1.6, ok: (u, g) => u.elite || g.units.some(o => o !== u && o.key === 'soi' && !o.dead && d2(o.pos, u.pos) < 14), ev: [[0.42, (g, u) => { snd(g, u, 'howl'); g.ring(u.pos, 0x7fd8ff, 5, 0.9); }], [0.5, (g, u) => { g.shockRing(u, 0, 4.2, 9, 0.35, 0x8fdcff); for (const o of g.units) if (o.key === 'soi' && !o.dead && d2(o.pos, u.pos) < 14) { o.howlT = 6; o.aggro = true; g.ring(o.pos, 0x7fd8ff, 1.6, 0.6); } }]], open: 0.8 }] },
@@ -104,7 +105,7 @@ export const YSK = {
     { a: 'lao', dur: 2.3, lock: 0.32, cd: 7, min: 5, max: 16, w: 4, start(g, u) { snd(g, u, 'growl', 0.6); }, ev: [[0.3, (g, u) => g.telegraphLine(u, 15, 3, 0.75)], [0.4, (g, u) => snd(g, u, 'roar', 1.2)], [0.8, (g, u) => dust(g, fwd(u, 2), 26, 0xb79a6a, 7)]], tick(g, u, t, a, p, dt) { if (p > 0.18 && p < 0.34 && Math.random() < 0.3) dust(g, fwd(u, 1.6), 3); if (p > 0.38 && p < 0.79) { const v = 15.5 * sst(0.37, 0.44, p) * (1 - sst(0.72, 0.8, p) * 0.7); u.pos.x += Math.sin(u.yaw) * v * dt; u.pos.z += Math.cos(u.yaw) * v * dt; a.sp = v; if (Math.random() < 0.6) dust(g, u.pos, 3); if (!a.hit) for (const o of g.foes(u)) if (d2(o.pos, u.pos) < u.r + o.r + 0.9) { a.hit = 1; g.damage(u, o, 1.5, { kb: new V3(Math.sin(u.yaw), 0, Math.cos(u.yaw)).multiplyScalar(12) }); g.shake = Math.max(g.shake, 0.5); } } else a.sp = 0; }, open: 0.82 },
     // Địa Chấn: đứng dậy bổ cả người xuống
     { a: 'dam', dur: 2.3, lock: 0.38, cd: 8, min: 0, max: 7, w: 3.5, n: 'Địa Chấn', start(g, u) { snd(g, u, 'growl', 0.5); }, ev: [[0.18, (g, u, t, a) => { a.p = fwd(u, 2.6); a.T = g.telegraph(a.p.x, a.p.z, 4.6, 0.33 * 2.3, k => { g.blast(u, k.x, k.z, 4.6, 1.8); dust(g, k, 50, 0xb79a6a, 11); snd(g, u, 'slam', 1.4); g.shake = Math.max(g.shake, 0.6); g.shockAt?.({ x: k.x, y: u.pos.y, z: k.z }, 0.6); if (u.rage) { g.shockRing(u, 0.1, 12, 13, 0.6, 0xff9a4a); for (let i = 0; i < 5; i++) { const A = rnd(0, TAU), r = i ? rnd(2.5, 7) : 0, q = g.player?.pos || k; rock(g, u, q.x + Math.cos(A) * r, q.z + Math.sin(A) * r, 1.2 + i * 0.16, 1.1); } } }); }]], tick(g, u, t, a, p) { if (a.T && p < 0.38) { const q = fwd(u, 2.6); a.T.x = q.x; a.T.z = q.z; a.T.mesh.place(q.x, q.z); } }, open: 0.55 },
-    { a: 'gam', dur: 2.0, lock: 0, cd: 13, min: 0, max: 14, w: 2.5, n: 'Gầm Chấn Sơn', ev: [[0.3, (g, u) => { snd(g, u, 'roar'); g.shake = Math.max(g.shake, 0.45); for (let k = 0; k < 3; k++) g.shockRing(u, 0.15 + k * 0.5, u.rage ? 14 : 11, 13, 0.6, 0xffb070); }]], open: 0.8 },
+    { a: 'gam', dur: 2.0, lock: 0, cd: 13, min: 0, max: 14, w: 2.5, n: 'Gầm Chấn Sơn', ev: [[0.04, (g, u) => fan(g, u, 6, 6.28, 0.3, 0xff3a3a, 2)], [0.3, (g, u) => { snd(g, u, 'roar'); g.shake = Math.max(g.shake, 0.45); for (let k = 0; k < 3; k++) g.shockRing(u, 0.15 + k * 0.5, u.rage ? 14 : 11, 13, 0.6, 0xffb070); }]], open: 0.8 },
     // Liệt Địa Trảo: ba rãnh đất nứt chạy thẳng
     { a: 'cao', dur: 1.9, lock: 0.36, cd: 6.5, min: 3.5, max: 15, w: 3.5, n: 'Liệt Địa Trảo', ev: [[0.36, (g, u) => { for (const a of u.rage ? [-0.5, -0.25, 0, 0.25, 0.5] : [-0.3, 0, 0.3]) g.lineAttack(u, u.pos.x, u.pos.z, u.yaw + a, 15, 1.7, 0.38, 1.15, 0xff8a3a); }], [0.5, (g, u) => { claw(g, u, { s: 2.1, y: 1.4, f: 1.6, side: 1, col: 0xff9a4a }); snd(g, u, 'whoosh'); }], [0.56, (g, u) => { snd(g, u, 'slam'); g.shake = Math.max(g.shake, 0.35); for (let i = 2; i < 15; i += 2.4) for (const a of [-0.3, 0, 0.3]) dust(g, { x: u.pos.x + Math.sin(u.yaw + a) * i, z: u.pos.z + Math.cos(u.yaw + a) * i }, 4, 0x9a7a4a, 4); }]], open: 0.62 },
     // Thái Sơn Áp Đỉnh: nhảy bổ từ trên cao, chỉ khi nổi cuồng
@@ -114,7 +115,11 @@ export const YSK = {
 };
 for (const k in YSK) YSK[k].sk.forEach((s, i) => { s.id ||= s.a; });
 
-function begin(g, u, s, tgt) { u.act = { s, ev: 0 }; u.atkT = 0; u.atkDur = s.dur; u.atkKind = 'yeu'; u.hitDone = true; (u.scd ||= {})[s.id] = s.cd * (u.elite ? 0.75 : u.rage ? 0.75 : 1) * rnd(0.85, 1.2); if (s.n) mix(g, u, s.n); s.start?.(g, u, tgt, u.act); }
+function begin(g, u, s, tgt) { g.caster = u; u.plan = null; u.act = { s, ev: 0 }; u.atkT = 0; u.atkDur = s.dur; u.atkKind = 'yeu'; u.hitDone = true; (u.scd ||= {})[s.id] = s.cd * (u.elite ? 0.75 : u.rage ? 0.75 : 1) * rnd(0.85, 1.2); if (s.n) mix(g, u, s.n); s.start?.(g, u, tgt, u.act); if (s.w && eye(u) >= 3) foresee(g, u, s, tgt); }
+// mũi tên đón hướng: hiện từ lúc lấy đà (Nhạy bén) hoặc trước cả lúc đó (Đón trước), tắt khi hướng đã khoá
+function foresee(g, u, s, tgt) { const early = !u.act; hint(g, u, early ? MOVE[u.key]?.[s.id] : '', cl(Math.max(s.max, d2(tgt.pos, u.pos) + 1), 3, 14), () => u.act ? u.act.s === s && u.atkT / u.atkDur < Math.max(0.3, s.lock) + 0.06 : u.plan?.s === s, ZONE[u.key]?.[s.id]); }
+// vùng trúng đòn để vẽ vòng đỏ đón trước: [bán kính, cách thân mấy mét], không ghi khoảng cách là rơi ngay chỗ người chơi
+const ZONE = { tho: { nhay: [1.5], dao: [1.8] }, moclinh: { re: [1.4] }, gau: { dam: [4.6, 2.6], troi: [5] } };
 
 export { begin as yeuCast }; // để phòng thử gọi thẳng một chiêu
 
@@ -131,10 +136,15 @@ export function yeuStep(g, u, tgt, dist, spd, dt) {
   if (u.boss && !u.rage && u.hp < u.mhp * 0.5 && !u.stunT) { u.rage = true; begin(g, u, K.sk.find(s => s.id === 'bien'), tgt); return 0; }
   // bầy sói: chỉ hai con lao vào một lúc, số còn lại vờn quanh
   let turn = true; if (K.pack && u.cd <= 0) { let n = 0; for (const o of g.units) if (o !== u && o.key === u.key && !o.dead && o.act && o.act.s.a !== 'hu') n++; turn = n < 2; }
-  const diff = Math.abs(angD(u.yaw, face)); if (u.cd <= 0 && turn && diff < 0.7) { const L = K.sk.filter(s => s.w && dist >= s.min && dist <= s.max && !(u.scd[s.id] > 0) && (!s.ok || s.ok(u, g))); if (L.length) { let r = Math.random() * L.reduce((a, s) => a + s.w, 0); const s = L.find(s => (r -= s.w) <= 0) || L[0]; begin(g, u, s, tgt); st.mode = 'atk'; st.k = s.a; st.p = 0; return 0; } }
+  const can = s => s.w && dist >= s.min && dist <= s.max && !(u.scd[s.id] > 0) && (!s.ok || s.ok(u, g)), choose = () => { const L = K.sk.filter(can); if (!L.length) return null; let r = Math.random() * L.reduce((a, s) => a + s.w, 0); return L.find(s => (r -= s.w) <= 0) || L[0]; };
+  // thân pháp vượt xa nó: thấy được chiêu nó định dùng trước khi nó lấy đà
+  if (u.plan && ((u.plan.t += dt) > 1.1 || !can(u.plan.s))) u.plan = null;
+  if (!u.plan && u.cd > 0.1 && u.cd < 0.6 && eye(u) >= 4) { const s = choose(); if (s) { u.plan = { s, t: 0 }; foresee(g, u, s, tgt); } }
+  const diff = Math.abs(angD(u.yaw, face)); if (u.cd <= 0 && turn && diff < 0.7) { const s = u.plan?.s || choose(); if (s) { begin(g, u, s, tgt); st.mode = 'atk'; st.k = s.a; st.p = 0; return 0; } }
   let dx = tgt.pos.x - u.pos.x, dz = tgt.pos.z - u.pos.z, m = Math.hypot(dx, dz) || 1, v = 0, want = u.r + tgt.r + (K.want - 1); dx /= m; dz /= m; let yw = face;
-  const wait = u.cd > 0.15 || !turn;
+  const wait = (u.cd > 0.15 || !turn) && !u.plan;
   if (K.pack && wait && dist < 7) { u.orb ||= Math.random() < 0.5 ? 1 : -1; if ((u.orbT = (u.orbT ?? rnd(2, 5)) - dt) < 0) { u.orbT = rnd(2, 5); u.orb *= -1; } const R = turn ? 3.4 : 5, k = cl((dist - R) / 1.5, -1, 1), X = dx * k + dz * u.orb, Z = dz * k - dx * u.orb, q = Math.hypot(X, Z) || 1; v = spd * 0.55; u.pos.x += X / q * v * dt; u.pos.z += Z / q * v * dt; yw = face + angD(face, Math.atan2(X, Z)) * 0.55; }
+  else if (u.plan && u.cd > 0) v = 0; // đã định ra chiêu thì khựng lại, lời báo trước mới đúng
   else if (dist > want) { v = spd * (K.pack && dist > 7 ? 1.25 : 1); u.pos.x += dx * v * dt; u.pos.z += dz * v * dt; }
   else if (K.back && dist < K.back && u.cd > 0.2) { v = spd * 0.6; u.pos.x -= dx * v * dt; u.pos.z -= dz * v * dt; }
   u.yaw += angD(u.yaw, yw) * Math.min(1, dt * (u.boss ? 4 : 8)); return v;

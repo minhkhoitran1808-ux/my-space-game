@@ -37,6 +37,7 @@ export function newSave() {
     dun: { date: '', n: 0, clear: {} }, // Bí Cảnh: lượt nhận thưởng trong ngày & số lần thông quan
     q1: { i: 0, cur: null, n: 0 }, // nhiệm vụ map 1: đã xong tới đâu, việc đang làm, số cáo thị đã xong
     seen: {}, // nơi đã khám phá trên map
+    ne: { n: 0, x: 0 }, // Né Đòn: bậc & điểm luyện
     kiep: 0, // số lần vượt kiếp hụt liên tiếp, bồi thêm Căn Cơ
     med: { t: 0, x: 0 }, // tọa thiền: tầng Sinh Lực & chân nguyên
     quest: { i: 0, base: 0 }, // chính tuyến: bước hiện tại & mốc đếm lúc nhận
@@ -50,6 +51,7 @@ export let S = newSave();
 
 function migrate(o) {
   const d = newSave();
+  if (!o.ne || !(o.ne.n >= 0)) o.ne = { n: Math.min(8, Math.floor((o.lv || 1) / 3)), x: 0 }; // người chơi cũ đã quen né: cho sẵn vài bậc
   for (const k in d) if (o[k] === undefined) o[k] = d[k];
   for (const k of ['tickets', 'pity', 'cnt', 'pvp', 'set', 'daily']) o[k] = { ...d[k], ...o[k] };
   while (o.pills.length < PILLS.length) o.pills.push(0);

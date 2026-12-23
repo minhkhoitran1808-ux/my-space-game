@@ -134,8 +134,8 @@ export function warnDisc(col, gy, x, z, r) {
 // dải thẳng: mũi tên chạy dọc theo hướng đòn
 export function warnLine(col, gy, x, z, yaw, len, w) {
   const NL = Math.max(4, Math.ceil(len / 0.9)), rk = []; for (let i = 0; i <= NL; i++) for (let j = 0; j <= 2; j++) rk.push(i / NL * len, j / 2);
-  const m = warnMesh(rk, lattice(NL, 2), warnMat(col, `float s = abs(v.y - 0.5) * 2.0; float ed = smoothstep(0.86, 0.93, s); float L = ${len.toFixed(2)}; float h = v.x / L; float ch = smoothstep(0.55, 0.62, fract(v.x * 0.42 + s * 0.45 - uT * 1.7)); float f = 1.0 - smoothstep(uK - 0.03, uK, h); a = (ed * 0.75 + 0.12 + ch * 0.22 * (1.0 - ed) + f * 0.2) * smoothstep(0.0, 0.05, h) * smoothstep(1.0, 0.94, h);`)), P = m.geometry.attributes.position, sn = Math.sin(yaw), cs = Math.cos(yaw);
-  let k = 0; m.position.set(x, 0, z); for (let i = 0; i <= NL; i++) for (let j = 0; j <= 2; j++) { const a = i / NL * len, b = (j / 2 - 0.5) * w, X = sn * a + cs * b, Z = cs * a - sn * b; P.setXYZ(k++, X, gy(x + X, z + Z) + 0.13, Z); } return m;
+  const m = warnMesh(rk, lattice(NL, 2), warnMat(col, `float s = abs(v.y - 0.5) * 2.0; float ed = smoothstep(0.86, 0.93, s); float L = ${len.toFixed(2)}; float h = v.x / L; float ch = smoothstep(0.55, 0.62, fract(v.x * 0.42 + s * 0.45 - uT * 1.7)); float f = 1.0 - smoothstep(uK - 0.03, uK, h); a = (ed * 0.75 + 0.12 + ch * 0.22 * (1.0 - ed) + f * 0.2) * smoothstep(0.0, 0.05, h) * smoothstep(1.0, 0.94, h);`)), P = m.geometry.attributes.position;
+  m.place = (x, z, yaw) => { const sn = Math.sin(yaw), cs = Math.cos(yaw); let k = 0; m.position.set(x, 0, z); for (let i = 0; i <= NL; i++) for (let j = 0; j <= 2; j++) { const a = i / NL * len, b = (j / 2 - 0.5) * w, X = sn * a + cs * b, Z = cs * a - sn * b; P.setXYZ(k++, X, gy(x + X, z + Z) + 0.13, Z); } P.needsUpdate = true; }; m.place(x, z, yaw); return m;
 }
 // sóng đất: gờ sáng nhô lên, lan ra và men theo địa hình
 export function warnWave(col, gy, x, z) {

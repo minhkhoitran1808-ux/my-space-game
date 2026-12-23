@@ -88,7 +88,7 @@ const start = async st => {
   try { say('Đang tải thao trường…', 8); T = await import('three'); [G, M, Y, C, D, ST, A] = await Promise.all(['game', 'models', 'yeuthu', 'yeuchieu', 'data', 'state', 'audio'].map(f => import(`./js/${f}.js`))); } catch (e) { console.error(e); return fail('Không tải được trò chơi. Hãy kiểm tra mạng rồi mở lại trang.'); }
   for (let i = 0; i < 4; i++) { say(`Đang nặn ${Q[i].n} (${i + 1}/4)`, 22 + i * 15); await nap(); Y.yeuGeo(Q[i].y); }
   say('Đang trồng cỏ…', 84); await nap();
-  const S = ST.S; S.name = 'Bạn'; S.lv = 10; S.potions = 0; S.q1 = { i: 12, cur: null, n: 3 }; S.set.autoPotion = false; S.seen = new Proxy({}, { get: () => 1 });
+  const S = ST.S; S.name = 'Bạn'; S.lv = 10; S.potions = 0; S.ne = { n: 14, x: 0, tip: 1 }; S.q1 = { i: 12, cur: null, n: 3 }; S.set.autoPotion = false; S.seen = new Proxy({}, { get: () => 1 });
   let g; try { g = new G.Game($('cv'), $('ov')); } catch (e) { console.error(e); return fail('Máy này chưa bật WebGL nên không vẽ được 3D. Hãy thử Chrome, Edge hoặc Safari bản mới.'); }
   A.initAudio(); g.setQuality('auto'); g.spawnMob = () => {}; g.summonBoss = () => false; g.q1.update = () => {}; g.startZone(0); g.q1.beam.visible = false;
   for (const n of g.world.npcs) { n.root.removeFromParent(); g.world.anim = g.world.anim.filter(x => x.o !== n.root); } g.world.npcs = []; g.scanNpc = () => {}; // chỉ có quái, không có dân làng

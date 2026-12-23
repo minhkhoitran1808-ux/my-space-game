@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Luyện Né Đòn</title>
+<meta name="claude:search" content="Sân tập 3D cho kỹ năng Né Đòn của game tiên hiệp Vân Kiếm Lục. Người xem kéo thanh bậc Né Đòn để thấy dấu đỏ báo chiêu của yêu thú hiện muộn, hiện sớm, hiện trước cả hướng đánh hoặc không hiện gì, rồi chuyển sang tập né thật để lên bậc. Bối cảnh đồng cỏ xanh cạnh thác nước. Còn gọi là phòng tập né, dodge trainer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Noto+Serif:wght@700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#10231f;--pan:rgba(13,32,28,.86);--ink:#f3efe2;--dim:#b9d4c4;--gold:#ffe3a0;--red:#e2513f;--line:rgba(185,212,196,.24);--t:max(10px,env(safe-area-inset-top,0px));--b:max(14px,env(safe-area-inset-bottom,0px));--l:max(14px,env(safe-area-inset-left,0px));--r:max(14px,env(safe-area-inset-right,0px))}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.45 'Be Vietnam Pro','DejaVu Sans',sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px}button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#cv,#ov{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0}#ov{pointer-events:none;overflow:hidden}
+#ui{position:fixed;inset:0;pointer-events:none}#ui>*{pointer-events:auto}
+#top{position:absolute;top:var(--t);left:var(--l);right:var(--r);display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+h1{font:900 24px/1.05 'Noto Serif','DejaVu Serif',serif;color:var(--gold);margin:0;text-shadow:0 2px 6px #0009;flex:1 1 auto}
+.seg{display:flex;background:var(--pan);border-radius:12px;padding:3px}.seg button{padding:0 16px;border-radius:9px;font-weight:600;min-height:40px}.seg .on{background:var(--gold);color:#24180a}
+#tabs{display:flex;gap:6px;flex:1 1 100%;max-width:520px}#tabs button{flex:1;background:var(--pan);border-radius:12px;padding:4px 2px 7px;font-size:13px;font-weight:600;line-height:1.2;border:2px solid transparent}#tabs img{display:block;height:54px;margin:auto}#tabs .on{border-color:var(--gold);color:var(--gold)}
+#card{position:absolute;left:var(--l);bottom:var(--b);width:min(430px,calc(100% - var(--l) - var(--r)));background:var(--pan);border-radius:16px;padding:14px 16px}
+#card h2{font:700 21px/1.15 'Noto Serif','DejaVu Serif',serif;margin:0;color:var(--gold)}#card p{margin:5px 0 0;font-size:15px}#card p+p{color:var(--dim)}
+#sk{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px}#sk button{border:1px solid var(--line);border-radius:10px;padding:0 13px;font-size:15px;font-weight:500}#sk .on{background:var(--red);border-color:var(--red);font-weight:700}
+#opt{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;border-top:1px solid var(--line);padding-top:10px}#opt button{border-radius:10px;padding:0 12px;font-size:14px;color:var(--dim);background:rgba(185,212,196,.1)}#opt .on{color:#24180a;background:var(--gold);font-weight:600}
+#hp{position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--t) + 152px);width:min(440px,72%);text-align:center;pointer-events:none;font-weight:700;text-shadow:0 1px 4px #000}
+.bar{height:9px;border-radius:5px;background:#0009;overflow:hidden;margin-top:3px}.bar i{display:block;height:100%;background:var(--red);width:100%}#me .bar i{background:#6fd08a}
+#me{margin-bottom:9px;display:grid;grid-template-columns:auto 1fr;gap:0 12px;align-items:center;font-size:14px;font-weight:600}#me span{grid-column:1/-1;font-size:14px;font-weight:500;color:var(--dim);margin-top:3px}
+#act{position:absolute;right:var(--r);bottom:var(--b);width:176px;height:176px}#act button{position:absolute;border-radius:50%;font-weight:700;background:var(--pan);border:2px solid var(--line);touch-action:none}#act .a{width:104px;height:104px;right:0;bottom:0;background:var(--red);border-color:#ffb3a5;font-size:18px}#act .d{width:72px;height:72px;right:104px;bottom:4px}#act .k{width:72px;height:72px;right:4px;bottom:108px}#act button:active{transform:scale(.94)}
+#load{position:fixed;inset:0;background:var(--bg);display:grid;place-content:center;gap:14px;text-align:center;padding:24px;z-index:9}#load h1{font-size:40px}#load .bar{width:min(300px,70vw);margin:auto}#load .bar i{background:var(--gold);width:4%}#load p{margin:0;color:var(--dim)}
+.dmg{position:absolute;left:0;top:0;display:none;font:800 18px/1 'Be Vietnam Pro',sans-serif;color:#fff;text-shadow:0 2px 0 #000,0 0 6px #0009;white-space:nowrap;will-change:transform}.dmg.crit{color:#ffd23a;font-size:26px}.dmg.hurt{color:#ff6a5a}.dmg.heal{color:#7aff9a}.dmg.miss{color:#bfe8ff}.dmg.exp{visibility:hidden}.dmg.sig{font:800 21px/1 'Noto Serif',serif;color:#ff7a6a}.dmg.link{font:800 19px/1 'Noto Serif',serif}
+.hpb{position:absolute;left:0;top:0;display:none;width:74px;height:6px;background:#0009;border-radius:3px}.hpb b,.hpb i{position:absolute;left:0;top:0;bottom:0;border-radius:3px}.hpb b{background:var(--red);z-index:1}.hpb i{background:#f8e3b0}.hpb s{position:absolute;left:0;top:8px;height:3px;background:#ffd76a;width:0}.hpb span,.hpb em{display:none}.hpb.boss{display:none!important}
+.joy{position:absolute;display:none;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:2px solid #f3efe255;background:#10231f55}.joy i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:#f3efe277}
+#card h2{font-size:24px;transition:color .2s}#rng{width:100%;height:44px;margin:4px 0 0;accent-color:var(--gold);touch-action:pan-x;display:block}
+#scale{display:grid;grid-template-columns:4fr 4fr 4fr 4fr 5fr;gap:3px;font-size:13px;line-height:1.2;color:var(--dim)}#scale span{border-top:5px solid var(--line);padding-top:4px}#scale .on{color:var(--ink);font-weight:700;border-color:currentColor}
+#lead{display:grid;grid-template-columns:auto 1fr;gap:0 12px;align-items:center;margin-top:9px;font-size:15px;font-weight:600}#lead .bar i{transition:width .2s}
+#hp{top:calc(var(--t) + 154px)}#hp .bar+.bar{height:7px;margin-top:4px}#hp .bar+.bar i{background:#6fd08a}
+body.fight #card{width:min(360px,calc(100% - 210px - var(--l)));padding:11px 13px}body.fight #sk,body.fight #lead,body.fight #dT{display:none}body.fight #scale span{font-size:0;padding:0}body.fight #opt{margin-top:8px;padding-top:8px}
+@media(max-width:759px) and (min-height:521px){h1{font-size:19px;flex:1 1 0;white-space:nowrap}.seg button{font-size:14px;padding:0 10px}#tabs{order:3}body.fight #card h2{font-size:19px}body.fight #card p{font-size:14px}body.fight #opt button{font-size:13px;padding:0 8px}}
+@media(min-width:760px) and (min-height:521px){#top{flex-wrap:nowrap}#tabs{flex:0 1 460px;order:1}h1{font-size:30px}.seg{order:2}#hp{top:calc(var(--t) + 104px)}}
+@media(max-height:520px){#top{flex-wrap:nowrap}h1{display:none}#tabs{flex:0 1 430px}#tabs button{display:flex;align-items:center;gap:3px;padding:2px 6px 2px 0;text-align:start}#tabs img{height:38px;width:32px;object-fit:cover;margin:0;flex:none}.seg{margin-inline-start:auto}#card{width:min(370px,46%);padding:8px 12px;max-height:calc(100% - 78px);overflow:auto}#card h2{font-size:19px}#card p{font-size:14px;margin-top:2px}#scale span{font-size:0;padding:0}#rng{height:36px}#sk{margin-top:6px}#sk button{min-height:38px;padding:0 9px;font-size:13px}#opt{margin-top:6px;padding-top:6px}#opt button{min-height:38px}#hp{top:calc(var(--t) + 58px);width:34%}body.fight #card{width:min(300px,36%)}}
+</style>
+<script>
+/* phòng thử không được đụng vào dữ liệu chơi thật */
+{ const f = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (!/vankiem/.test(k)) f.call(this, k, v); }; }
+</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="cv" tabindex="0" aria-label="Sân tập 3D"></canvas><div id="ov"></div>
+<div id="ui" hidden>
+  <div id="top"><h1>Luyện Né Đòn</h1><div id="tabs"></div><div class="seg"><button id="mView">Xem thử</button><button id="mFight">Tập né</button></div></div>
+  <div id="hp" hidden><span id="hpN"></span><div class="bar"><i id="hpB"></i></div><div class="bar"><i id="meB"></i></div></div>
+  <div id="card"><h2 id="dN"></h2><p id="dT"></p>
+    <input id="rng" type="range" min="0" max="20" step="1" aria-label="Bậc Né Đòn"><div id="scale"></div>
+    <div id="lead"><span id="ldN"></span><div class="bar"><i id="ldI"></i></div></div><p id="stat" hidden></p>
+    <div id="sk"></div><div id="opt"></div></div>
+  <div id="act" hidden><button class="k" data-p="s1">Chiêu</button><button class="d" data-p="dodge">Lướt</button><button class="a" data-p="atk">Chém</button></div>
+</div>
+<div id="load"><h1>Luyện Né Đòn</h1><div class="bar"><i id="ldB"></i></div><p id="ldT">Đang tải…</p></div>
+<script type="module">
+const $ = i => document.getElementById(i), nap = () => new Promise(r => setTimeout(r, 30)), say = (t, k) => { $('ldT').textContent = t; $('ldB').style.width = k + '%'; };
+const Q = [['tho', 'tho', 'Thỏ Yêu', 5], ['moclinh', 'moc', 'Mộc Linh', 6], ['soi', 'lang', 'Lang Yêu', 6], ['gau', 'hung', 'Hắc Hùng Vương', 7]].map(([k, y, n, far]) => ({ k, y, n, far }));
+const FIRST = { tho: 'nhay', moclinh: 're', soi: 'vo', gau: 'dam' }, NEAR = { can: 1.7, quat: 2.8, tat: 3.6, dam: 4, hu: 3 };
+const fail = m => { $('ldT').textContent = m; $('ldB').parentElement.hidden = true; }, vn = v => v.toFixed(1).replace('.', ',');
+const start = async st => {
+  let G, M, Y, C, D, ST, A, N;
+  try { say('Đang tải sân tập…', 8); [G, M, Y, C, D, ST, A, N] = await Promise.all(['game', 'models', 'yeuthu', 'yeuchieu', 'data', 'state', 'audio', 'nedon'].map(f => import(`./js/${f}.js`))); } catch (e) { console.error(e); return fail('Không tải được trò chơi. Hãy kiểm tra mạng rồi mở lại trang.'); }
+  for (let i = 0; i < 4; i++) { say(`Đang nặn ${Q[i].n} (${i + 1}/4)`, 22 + i * 15); await nap(); Y.yeuGeo(Q[i].y); }
+  say('Đang trồng cỏ…', 84); await nap();
+  // người chơi cấp 16, quái khó 20: kém 4 bậc thì mù, đúng cách tính trong game
+  const S = ST.S; S.name = 'Bạn'; S.lv = 16; S.potions = 0; S.q1 = { i: 12, cur: null, n: 3 }; S.set.autoPotion = false; S.seen = new Proxy({}, { get: () => 1 }); S.ne = { n: st.n ?? 16, x: st.x || 0, tip: 1 };
+  let g; try { g = new G.Game($('cv'), $('ov')); } catch (e) { console.error(e); return fail('Máy này chưa bật WebGL nên không vẽ được 3D. Hãy thử Chrome, Edge hoặc Safari bản mới.'); }
+  A.initAudio(); g.setQuality('auto'); g.spawnMob = () => {}; g.summonBoss = () => false; g.q1.update = () => {}; g.scanNpc = () => {}; g.startZone(0); g.q1.beam.visible = false;
+  for (const n of g.world.npcs) { n.root.removeFromParent(); g.world.anim = g.world.anim.filter(x => x.o !== n.root); } g.world.npcs = [];
+  const HOME = [-20, -161], BOOK = Object.fromEntries(Q.map(q => [q.k, C.YSK[q.k].sk]));
+  let q = Q.find(x => x.k === st.k) || Q[3], fight = false, pick = FIRST[q.k], u = null, wait = 0, tDead = 0, tNew = 0, see = null, castT = null, lead = null, rec = { ok: 0, bad: 0 }; const O = { slow: false, god: true, auto: false };
+  Q.forEach(x => x.img = M.portrait('yeu', D.MOBS[x.k].look, 120));
+  const wipe = () => { for (const o of g.units.filter(o => o.kind === 'mob')) g.removeUnit(o); for (const t of g.teles) { g.scene.remove(t.mesh); t.mesh.userData.free(); } g.teles = []; for (const f of g.fx) if (f.kind === 'x' && f.mesh) f.upd = () => true; g.boss = null; };
+  const place = () => { const p = g.player; p.pos.set(HOME[0], 0, HOME[1]); p.hp = p.mhp; p.dead = false; p.yaw = Math.PI; p.kb.set(0, 0, 0); p.slowT = 0; g.reviveT = 0; };
+  const spawn = () => { wipe(); C.YSK[q.k].sk = pick ? BOOK[q.k].filter(s => s.id === pick || s.id === 'bien') : BOOK[q.k]; const far = fight ? q.far + 1 : NEAR[pick] || q.far; u = g.addMob(q.k, q.k === 'gau' ? 14 : 20, HOME[0], HOME[1] - far, { elite: pick === 'hu' }); if (u.elite) u.lv = 17; u.at0 = HOME[1] - far; u.yaw = 0; u.noLoot = true; u.aggro = true; u.cd = fight ? 1.2 : 0.75; if (pick === 'troi') { u.rage = true; } if (u.boss && fight) g.boss = u; see = castT = null; tNew = 0; wait = 0; };
+  const again = () => { place(); spawn(); };
+  const paint = () => {
+    const n = S.ne.n, t = N.tierOf(n - 4), E = N.EYES[t]; document.body.classList.toggle('fight', fight); $('mView').className = fight ? '' : 'on'; $('mFight').className = fight ? 'on' : ''; for (const i of ['act', 'hp', 'stat']) $(i).hidden = !fight;
+    $('tabs').innerHTML = Q.map(x => `<button data-k="${x.k}" class="${x === q ? 'on' : ''}"><img src="${x.img}" alt="">${x.n}</button>`).join('');
+    $('dN').textContent = `Bậc ${n}: ${E.n}`; $('dN').style.color = E.c; $('dT').textContent = E.d + '.'; $('rng').value = n;
+    $('scale').innerHTML = N.EYES.map((e, i) => `<span class="${i === t ? 'on' : ''}" style="${i === t ? `border-color:${e.c}` : ''}">${e.n}</span>`).join('');
+    $('sk').innerHTML = BOOK[q.k].filter(s => s.w).map(s => `<button data-s="${s.id}" class="${s.id === pick ? 'on' : ''}">${N.MOVE[q.k][s.id]}</button>`).join('');
+    $('opt').innerHTML = [['slow', 'Quay chậm'], ...(fight ? [['god', 'Bất tử'], ['auto', 'Tự đánh']] : [])].map(([k, t]) => `<button data-o="${k}" class="${O[k] ? 'on' : ''}">${t}</button>`).join('');
+    showLead(); window.claude?.hot?.snapshot(() => ({ k: q.k, fight, n: S.ne.n, x: S.ne.x }));
+  };
+  const showLead = () => { $('ldN').textContent = lead === null ? 'Đang đo…' : lead <= 0 ? 'Không báo trước' : `Báo trước ${vn(lead)} giây`; $('ldI').style.width = Math.min(100, (lead || 0) / 2.4 * 100) + '%'; $('ldI').style.background = N.EYES[N.tierOf(S.ne.n - 4)].c; };
+  const stat = () => { const s = N.neState(); $('stat').textContent = `${s.full || s.capped ? 'Đã đạt bậc cao nhất của sân tập' : `${Math.floor(s.x)}/${s.need} điểm`}. Né ${rec.ok}, trúng ${rec.bad}`; };
+  const setMode = f => { fight = f; O.auto = false; g.toggleAuto(false); pick = f ? null : FIRST[q.k]; rec = { ok: 0, bad: 0 }; lead = null; again(); g.cam.init = false; g.cam.yaw = Math.PI - (f ? 0 : 0.5); g.cam.pitch = f ? 0.42 : 0.5; g.cam.dist = (q.k === 'gau' ? 11 : 9.5) * (f ? 1 : innerWidth < innerHeight ? 1.45 : 1.25); paint(); stat(); };
+  $('mView').onclick = () => setMode(false); $('mFight').onclick = () => { if (S.ne.n > 8 && !st.fight) { S.ne.n = 2; S.ne.x = 0; } setMode(true); };
+  $('tabs').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { q = Q.find(x => x.k === b.dataset.k); setMode(fight); } };
+  $('sk').onclick = e => { const b = e.target.closest('[data-s]'); if (b) { pick = b.dataset.s; lead = null; again(); paint(); } };
+  $('opt').onclick = e => { const k = e.target.closest('[data-o]')?.dataset.o; if (!k) return; O[k] = !O[k]; if (k === 'auto') g.toggleAuto(O.auto); paint(); };
+  $('rng').oninput = () => { S.ne.n = +$('rng').value; S.ne.x = 0; lead = null; if (!fight) again(); paint(); stat(); };
+  for (const b of $('act').children) { const k = b.dataset.p; b.onpointerdown = e => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); g.press(k, true); }; b.onpointerup = b.onpointercancel = () => g.press(k, false); }
+  for (const f of ['dodge', 'useSkill', 'queueAttack', 'moveInput']) { const o = g[f].bind(g); g[f] = (...a) => fight ? o(...a) : null; } g.toggleMed = () => {}; g.potion = () => {};
+  const auto0 = g.toggleAuto.bind(g); g.toggleAuto = v => { auto0(fight ? v ?? !g.auto : false); if (O.auto !== g.auto) { O.auto = g.auto; paint(); } };
+  // đo thời gian từ lúc thấy dấu đầu tiên tới lúc trúng đòn
+  const dmg = g.damage.bind(g); g.damage = (a, b, m, o) => { if (b?.isPlayer && a === u && !fight) { if (castT !== null && !u.done) { u.done = 1; lead = see === null ? 0 : g.t - see; showLead(); } sfxHit(b); return 0; } const r = dmg(a, b, m, o); if (b?.isPlayer && r > 0) { rec.bad++; stat(); } return r; };
+  const sfxHit = p => { p.flash = 1; g.shake = Math.max(g.shake, 0.12); };
+  ST.on('dodged', d => { if (!fight) return; rec.ok++; if (d.pts >= 0.5 && !N.neState().capped) S.ne.x += d.pts * 4; stat(); }); ST.on('neup', () => paint()); // sân tập cho điểm gấp 5 để xem nhanh
+  const step = dt => {
+    const p = g.player; S.lv = 16; S.exp = 0; if (!fight || O.god) p.hp = Math.max(p.hp, p.mhp * (O.god && fight ? 0.35 : 1)); p.mp = p.mmp;
+    if (!fight) { p.pos.set(HOME[0], 0, HOME[1]); p.kb.set(0, 0, 0); p.slowT = 0; p.yaw = Math.atan2(u.pos.x - p.pos.x, u.pos.z - p.pos.z); u.hp = u.mhp; if (!u.act && castT === null) { u.pos.set(HOME[0], 0, u.at0); if (pick === 'troi') u.rage = true; } if (u.act && castT === null) castT = g.t; if (castT !== null && !u.act) { u.cd = 9; if ((wait += dt) > 1.1) { if (!u.done) { lead = see === null ? 0 : lead; showLead(); } again(); } } }
+    else { u.aggro = true; if (u.dead && (tNew += dt) > 1.8) { p.hp = p.mhp; spawn(); } if (p.dead) { g.reviveT = 9; if ((tDead += dt) > 1.6) { tDead = 0; again(); } }
+      const hx = p.pos.x - HOME[0], hz = p.pos.z - HOME[1], hd = Math.hypot(hx, hz); if (hd > 22) { p.pos.x = HOME[0] + hx / hd * 22; p.pos.z = HOME[1] + hz / hd * 22; } }
+    g.update(dt);
+    if (!fight && see === null) for (const f of [...g.teles, ...g.fx]) { const U = f.mesh?.material?.uniforms; if (U?.uK && !f.mesh.userData.wave && U.uOp.value > 0.15 && f.upd?.toString() !== '() => true') { see = g.t; break; } }
+  };
+  let last = performance.now(), hud = 0, rdt = 0.016; const frame = now => { const r = (now - last) / 1000; last = now; rdt = Math.min(0.05, r); if (r < 1) g.perfTick(r); try { step(rdt * (O.slow ? 0.3 : 1)); A.tick(g, rdt); } catch (e) { console.error(e); }
+    if (fight && (hud -= rdt) <= 0) { hud = 0.1; const p = g.player; $('hpB').style.width = Math.max(0, u.hp) / u.mhp * 100 + '%'; $('meB').style.width = Math.max(0, p.hp) / p.mhp * 100 + '%'; $('hpN').textContent = `${q.n} và bạn`; }
+    requestAnimationFrame(frame); };
+  // chế độ xem: dời khung hình để bảng không che nhân vật
+  const cam0 = g.updateCamera.bind(g); g.updateCamera = dt => { const W = g.W, H = g.H, side = W > 760 || H < 521; cam0(dt); if (fight) { if (g.camera.view?.enabled) g.camera.clearViewOffset(); } else g.camera.setViewOffset(W, H, side ? -W * 0.15 : 0, side ? 0 : H * 0.13, W, H); };
+  window.__ne = { g, S, step, get u() { return u; }, get lead() { return lead; }, get rec() { return rec; } };
+  say('Xong', 100); setMode(!!st.fight); st = {}; $('ui').hidden = false; requestAnimationFrame(frame); await nap(); $('load').hidden = true;
+};
+window.claude?.hot?.ready ? window.claude.hot.ready(d => start(d || {})) : start(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>
