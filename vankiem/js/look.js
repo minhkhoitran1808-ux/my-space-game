@@ -35,7 +35,7 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
   { vec3 vkFd = transpose(mat3(viewMatrix)) * vFogV; float vkFy = cameraPosition.y + vkFd.y;
     fogFactor = clamp(fogFactor * mix(1.12, 0.62, smoothstep(2.0, 46.0, vkFy)), 0.0, 1.0);
     float vkFs = max(dot(normalize(vkFd), vec3(-0.62, 0.62, 0.48)), 0.0);
-    gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor * mix(vec3(0.74, 0.92, 1.1), vec3(1.0), smoothstep(0.1, 0.75, fogFactor)) * (vec3(1.0) + vec3(0.2, 0.11, -0.04) * vkFs * vkFs), fogFactor ); }
+    gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor * mix(vec3(0.74, 0.92, 1.1), vec3(1.0), smoothstep(0.1, 0.75, fogFactor)) * (vec3(1.0) + vec3(0.1, 0.06, -0.02) * vkFs * vkFs), fogFactor ); }
 #endif`;
 // bóng mây trôi trên mặt đất, cỏ và tán cây
 export const CLOUDS = `float vkCloud(vec2 p, float t){ vec2 q = p * 0.017 + vec2(t * 0.012, t * 0.005); float n = vkNoise(q) * 0.65 + vkNoise(q * 2.3 + 5.0) * 0.35; return mix(1.0, 0.74, smoothstep(0.5, 0.68, n)); }`;
@@ -273,7 +273,7 @@ export class Post {
   blend(k) {
     if (k === this.vk) return; this.vk = k;
     const S = this.S, u = this.mComp.uniforms, m = (a, b) => a + (b - a) * k;
-    u.uSplit.value = 1 - k; u.uEdgeA.value = m(S.edgeA, 0); u.uInk.value = m(S.ink, 0); u.uSat.value = m(S.sat, 1.04); u.uCon.value = m(S.con, 1.04); u.uExpo.value = m(S.expo, 1);
+    u.uEdgeA.value = m(S.edgeA, 0); u.uInk.value = m(S.ink, 0); u.uSat.value = m(S.sat, 1.04); u.uCon.value = m(S.con, 1.04); u.uExpo.value = m(S.expo, 1);
     u.uTint.value.set(m(S.tint[0], 1), m(S.tint[1], 1), m(S.tint[2], 1)); u.uVig.value = m(S.vig, 0.22); u.uBloom.value = m(S.bloom, 0.7); this.mBright.uniforms.thr.value = m(S.thr, 0.72);
   }
 
@@ -306,7 +306,7 @@ export class Post {
     const u = this.mComp.uniforms, ray = this.hq && !vd ? scene.userData.ray || 0 : 0; u.uAO.value = this.hq && !vd ? 1 : 0; u.uRay.value = 0;
     if (ray) { const P = this.sunP.set(-0.62, 0.62, 0.48).transformDirection(camera.matrixWorldInverse), f = -P.z; if (f > 0.05) { P.multiplyScalar(500).applyMatrix4(camera.projectionMatrix); const m = this.mRay.uniforms; m.uS.value.set(P.x * 0.5 + 0.5, P.y * 0.5 + 0.5); m.uA.value = this.bw / this.bh; m.t.value = this.rt.texture; m.tD.value = this.rt.depthTexture; this.pass(this.mRay, this.rb); u.tRay.value = this.rb.texture; u.uRay.value = 0.42 * ray * Math.min(1, (f - 0.05) * 3); } }
     u.tCol.value = this.rt.texture; u.tBloom.value = this.ra.texture; u.tDepth.value = this.rt.depthTexture;
-    u.uNear.value = camera.near; u.uFar.value = camera.far; u.uTime.value = t;
+    u.uSplit.value = vd ? 0 : scene.userData.split ?? 1; u.uNear.value = camera.near; u.uFar.value = camera.far; u.uTime.value = t;
     this.pass(this.mComp, null);
   }
 }

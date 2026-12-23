@@ -159,7 +159,7 @@ export class World {
     this.pavilion(G, pal); this.portal = this.circle(G, 0, 6, 0x9fe8ff); return G;
   }
   build(zi) {
-    this.clear(); this.scene.userData.ray = zi === 4 ? 0 : zi === 3 ? 0.5 : 1;
+    this.clear(); this.scene.userData.ray = [1, 0.35, 0, 0.4, 0, 0.18][zi]; this.scene.userData.split = zi ? 0.25 : 1; // đất trống nhiều trời thì nắng nhẹ tay
     this.mode = 'zone';
     const Z = ZONES[zi], pal = Z.pal;
     zoneSeed = zi * 17.3 + 3.1;
@@ -506,7 +506,7 @@ export class World {
 
   // ---------- Luận Kiếm Đài (PvP) ----------
   buildArena(style = 'duel') {
-    this.clear(); this.scene.userData.ray = 0.4;
+    this.clear(); this.scene.userData.ray = 0; this.scene.userData.split = 0.25;
     this.mode = 'arena';
     zoneSeed = 999; pools = []; this.lava = [];
     const T = ARENAS[style], tw = !!T;
