@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — dữ liệu game (cảnh giới, vùng đất, yêu thú, trang bị, linh thú, thần binh)
 
-export const VERSION = '0.14.0';
+export const VERSION = '0.15.0';
 
 // ---------- Cảnh giới tu luyện: mỗi cảnh giới 10 tầng (10 cấp) ----------
 export const REALMS = [
@@ -376,6 +376,30 @@ export const MED = {
 };
 export const medHp = t => t * MED.hp + Math.floor(t / 10) * MED.hpGate;
 export const medDef = t => Math.floor(t / 10) * MED.defGate;
+// ---------- map 1: người giao việc & 12 nhiệm vụ ----------
+// q.s: các bước. kill = hạ, drop = nhặt đồ rơi, use = bấm vào vật, wave = giữ chỗ qua nhiều đợt, escort = hộ tống, boss = yêu vương. pct = % tu vi của cấp hiện tại.
+export const NPC1 = [
+  { id: 'tuong', n: 'A Tường', job: 'Lính gác cổng', x: 4.2, z: -14.6, yaw: 3.0, prop: 'sword', q1: 1, look: { robe: 0x7a4a36, robe2: 0xc8a25a, hs: 3, wide: 0, stern: 1 }, say: ['Ta đứng gác từ sáng, chân tê cứng cả rồi.', 'Ra khỏi cổng thì nhớ ngó trước ngó sau nhé.'] },
+  { id: 'tra', n: 'Trà Nương', job: 'Chủ đồi trà', x: 34.6, z: -20.2, yaw: -1.9, prop: 'hat', q1: 1, look: { robe: 0xbfe0a8, robe2: 0x4a8a4a, sex: 1, hs: 4, eye: 0x6ab87a }, say: ['Trà hái lúc còn sương là thơm nhất.', 'Uống một chén rồi hãy đi, đường còn dài.'] },
+  { id: 'thu', n: 'Thụ Bà', job: 'Người giữ Cổ Thụ', x: -5.4, z: -69.8, yaw: 0.35, prop: 'elder', q1: 1, look: { robe: 0x8aa06a, robe2: 0x5a4632, hair: 0xdfe6d4, eye: 0x7ab86a, sex: 1, hs: 3 }, say: ['Cái cây này lớn tuổi hơn cả thôn, cả núi.', 'Suỵt. Nghe đi, lá đang kể chuyện đấy.'] },
+  { id: 'dao', n: 'Huyền Thanh', job: 'Đạo sĩ canh miếu', x: 50.8, z: -128.6, yaw: -0.9, prop: 'gourd', q1: 1, look: { robe: 0xd8dce4, robe2: 0x4a5a7a, hs: 1, stern: 1 }, say: ['Miếu hoang nhưng thần linh vẫn còn đó.', 'Bần đạo canh ở đây đã mười hai mùa lá rụng.'] },
+  { id: 'ngu', n: 'Ngư Ông', job: 'Người đánh cá', x: -4.6, z: -100.6, x0: -4.6, z0: -100.6, yaw: 2.8, prop: 'fish', q1: 1, look: { robe: 0x9a8a6a, robe2: 0x5a7a8a, hair: 0xe8e8e0, hs: 3 }, say: ['Cá trên thượng nguồn béo lắm, chỉ sợ sói thôi.', 'Nước chảy đá mòn, người đợi cá cắn câu.'] },
+];
+const _mieu = [52, -124];
+export const Q1 = [
+  { n: 'Dọn cổng thôn', by: 'tuong', to: 'tuong', lv: 1, pct: 50, s: [{ t: 'kill', k: 'tho', n: 6, x: 'Hạ Thỏ Yêu' }], d: 'Lũ Thỏ Yêu gặm nát cả hàng rào. Ngươi đuổi bớt sáu con giúp ta, ta không bỏ cổng đi được.', e: 'Yên ắng hẳn! Tay kiếm của ngươi khá lắm.', r: { silver: 200, potions: 3 } },
+  { n: 'Lông thỏ may áo', by: 'tuong', to: 'tuong', lv: 2, pct: 42, s: [{ t: 'drop', k: 'tho', n: 5, it: 'lông thỏ', c: 0xf4e8d2, x: 'Nhặt lông thỏ' }], d: 'Mẹ ta muốn may cho ta cái áo ấm. Đem về năm nhúm lông thỏ nhé, hạ thỏ là có.', e: 'Mềm thật! Mẹ ta gửi ngươi chút quà. À, Trà Nương trên đồi trà đang tìm người giúp.', r: { silver: 300, iron: 8 } },
+  { n: 'Cứu đồi trà', by: 'tra', to: 'tra', lv: 3, pct: 34, s: [{ t: 'kill', k: 'moclinh', n: 8, x: 'Hạ Mộc Linh' }], d: 'Mộc Linh nhổ trà của ta để đắp lên đầu cho đẹp! Hạ tám con cho chúng chừa.', e: 'Cảm ơn ngươi! Mấy luống trà non còn cứu được.', r: { silver: 400, iron: 10 } },
+  { n: 'Canh trà ban đêm', by: 'tra', to: 'tra', lv: 4, pct: 34, s: [{ t: 'wave', at: [38.5, -21], w: [3, 3, 4], night: 1, x: 'Giữ chòi trà' }], d: 'Đêm nào chúng cũng kéo tới. Ngươi đứng cạnh chòi canh giúp ta một đêm được không?', e: 'Trời sáng rồi! Uống chén trà nóng đi, ngươi xứng đáng mà.', r: { silver: 500, stones: 60 } },
+  { n: 'Thư gửi Cổ Thụ', by: 'tra', to: 'thu', lv: 5, pct: 20, s: [], d: 'Mang giúp ta lá thư này cho Thụ Bà ở dưới gốc Cổ Thụ. Bà ấy không thích ồn ào, đi nhẹ thôi.', e: 'Thư của Trà Nương à? Con bé vẫn nhớ tới bà già này.', r: { silver: 300, potions: 3 } },
+  { n: 'Nhựa Mộc Linh', by: 'thu', to: 'thu', lv: 5, pct: 30, s: [{ t: 'drop', k: 'moclinh', n: 6, it: 'nhựa Mộc Linh', c: 0xffb84a, x: 'Lấy nhựa Mộc Linh' }], d: 'Cổ Thụ bị nứt vỏ. Phải có sáu cục nhựa Mộc Linh mới hàn lại được.', e: 'Tốt. Cây đang thở lại rồi, ngươi có nghe không?', r: { silver: 500, iron: 14 } },
+  { n: 'Dấu chân trong Trúc Hải', by: 'thu', to: 'thu', lv: 6, pct: 32, s: [{ t: 'use', o: 'track', on: 'Dấu chân sói', act: 'Soi dấu chân', n: 4, p: [[-27, -58], [-41, -67], [-52, -80], [-53, -98]], m: [0, 0, 0, ['soi', 'soi', 'soi', 'soi']], elite: 1, x: 'Lần theo dấu chân', w: 'Sói đầu đàn đã ở đây!' }], d: 'Có con sói đầu đàn lảng vảng trong Trúc Hải. Lần theo dấu chân của nó, rồi hạ cả bầy.', e: 'Trúc Hải lại nghe được tiếng gió. Huyền Thanh ở Phế Miếu cũng đang cần người.', r: { silver: 700, weapon: 1 } },
+  { n: 'Ba đỉnh hương', by: 'dao', to: 'dao', lv: 7, pct: 32, s: [{ t: 'use', o: 'dinh', on: 'Đỉnh hương', act: 'Thắp hương', n: 3, p: [[44.5, -121], [68, -122.5], [51.5, -142.5]], m: [2, 2, 2], x: 'Thắp ba đỉnh hương', w: 'Mùi hương dẫn yêu thú tới!' }], d: 'Ba đỉnh hương quanh miếu đã tắt, yêu khí mới tràn vào. Thắp lại giúp bần đạo, coi chừng thứ gì kéo tới.', e: 'Hương đã cháy. Thần linh ghi nhận công của đạo hữu.', r: { silver: 800, stones: 80 } },
+  { n: 'Bầy sói quanh miếu', by: 'dao', to: 'dao', lv: 8, pct: 30, s: [{ t: 'kill', k: 'soi', n: 10, at: _mieu, x: 'Hạ Lang Yêu' }], d: 'Bầy sói đêm nào cũng hú quanh miếu. Hạ mười con, chúng sẽ dời đi nơi khác.', e: 'Đêm nay bần đạo được ngủ yên. Ngư Ông bên cầu lớn đang tìm người đi cùng đấy.', r: { silver: 900, iron: 20 } },
+  { n: 'Đưa ngư ông qua cầu', by: 'ngu', to: 'ngu', lv: 9, pct: 26, s: [{ t: 'escort', to: [-25.5, -165], m: [4, 4], n: 1, x: 'Hộ tống Ngư Ông tới Bến Thác' }], d: 'Ta muốn về Bến Thác thả câu mà đường lắm yêu thú quá. Ngươi đi cùng ta một đoạn nhé?', e: 'Tới nơi rồi! Tay chân ta còn nguyên, đội ơn ngươi.', r: { silver: 1000, beast: 1 } },
+  { n: 'Mật ong dụ gấu', by: 'ngu', to: 'ngu', lv: 9, pct: 26, s: [{ t: 'use', o: 'ong', on: 'Tổ ong', act: 'Lấy mật', n: 3, p: [[-18, -158], [-9, -148], [-12, -169]], m: [3, 3, 4], x: 'Lấy mật ba tổ ong', w: 'Có kẻ cũng thèm mật!' }], d: 'Muốn dụ Hắc Hùng Vương ra khỏi hang thì phải có mật. Quanh đây có ba tổ ong rừng.', e: 'Thơm quá! Con gấu đó không cưỡng lại được đâu.', r: { silver: 1100, iron: 25 } },
+  { n: 'Hắc Hùng Vương', by: 'ngu', to: 'ngu', lv: 10, pct: 30, s: [{ t: 'boss', n: 1, x: 'Hạ Hắc Hùng Vương ở hang' }], d: 'Đem mật tới trước Hắc Hùng Động, nó sẽ tự mò ra. Đánh xong con này, cả cốc được yên.', e: 'Ngươi hạ được nó thật sao! Thanh Vân Cốc nợ ngươi một ân tình.', r: { silver: 2000, stones: 200, weapon: 3 } },
+];
 export const NPCS = [
   { id: 'truong', n: 'Lão Mộc', job: 'Trưởng thôn', x: -3.1, z: -8.6, yaw: 0.6, prop: 'elder', quest: 1, look: { robe: 0xe8e2d2, robe2: 0x5a7a52, hair: 0xe6e6e0, eye: 0x7a6a50, hs: 3 },
     say: ['Thôn này nhỏ, nhưng kiếm tu nào cũng khởi đầu từ một nơi như thế.', 'Yêu khí ngoài cổng ngày một nặng. Ta trông cả vào ngươi.'] },

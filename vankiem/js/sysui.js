@@ -33,7 +33,7 @@ export function count(el, from, ms = 700) {
 // hoạt ảnh khi một bảng xuất hiện: từng khối trượt vào nối nhau, thanh đầy dần, số chạy
 export function enter(root, fresh = true) {
   if (!root) return;
-  for (const el of root.querySelectorAll('[data-n]:not([data-from])')) {
+  for (const el of root.querySelectorAll('b[data-n]:not([data-from])')) {
     const k = el.dataset.key, to = +el.dataset.n, old = k ? seen.get(k) : undefined;
     if (k) seen.set(k, to);
     if (fresh) count(el, 0); else if (old !== undefined && old !== to) { count(el, old, 500); el.classList.add(to > old ? 'gain' : 'loss'); }

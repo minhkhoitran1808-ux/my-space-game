@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { buildHero, buildCreature, part, SPH, gradMap } from './models.js';
 import { patch } from './look.js';
-import { NPCS } from './data.js';
+import { NPCS, NPC1 } from './data.js';
 
 // gộp mọi lưới con dùng chung vật liệu thành một (giảm mạnh số lệnh vẽ)
 export function mergeByMat(root) {
@@ -94,6 +94,9 @@ function rig(D) {
     part(h.head, cone, M.get(0xd8b870), [0, 0.22, 0], [0.42, 0.22, 0.42]);
     L.sh.rotation.set(-0.6, 0, 0.35); L.el.rotation.x = -1.1; R.sh.rotation.set(-0.6, 0, -0.35); R.el.rotation.x = -1.1;
     part(h.chest, box, M.get(0xc0392b), [0, 0.22, 0.42], [0.3, 0.2, 0.2]);
+  } else if (D.prop === 'fish') { // nón lá, râu bạc, cần câu vác vai
+    part(h.head, cone, M.get(0xd8b870), [0, 0.22, 0], [0.42, 0.22, 0.42]); part(h.head, cone, M.get(0xf0efe8), [0, -0.2, 0.12], [0.08, 0.24, 0.05], [Math.PI, 0, 0]);
+    R.sh.rotation.set(-0.7, 0, 0.12); R.el.rotation.x = -1.2; part(h.root, cyl, wood, [0.34, 1.75, -0.25], [0.02, 2.9, 0.02], [-0.75, 0, 0]); part(h.hips, box, M.get(0xa8824a), [-0.32, -0.05, -0.05], [0.2, 0.26, 0.24]);
   } else if (D.prop === 'gourd') {
     const o = M.get(0xc98a3a); part(h.hips, SPH(), o, [-0.3, -0.12, 0.1], 0.1); part(h.hips, SPH(), o, [-0.3, 0.02, 0.1], 0.065);
     part(h.chest, box, M.get(0x8a6a42), [0, 0.3, -0.32], [0.42, 0.5, 0.26]);
@@ -122,13 +125,14 @@ function person(D) {
 
 // dựng cư dân; trả về danh sách để game dò khoảng cách. quest(id) -> 'done' | 'new' | ''
 export function buildNpcs(world, G, heightAt) {
-  world.npcs = NPCS.map((D, i) => {
+  for (const D of NPC1) if (D.x0) { D.x = D.x0; D.z = D.z0; }
+  world.npcs = [...NPCS, ...(world.map ? NPC1 : [])].map((D, i) => {
     const g = new THREE.Group(); g.position.set(D.x, heightAt(D.x, D.z) + 0.03, D.z); g.rotation.y = D.yaw; G.add(g);
     const mesh = person(D); g.add(mesh);
     const lb = label(D.n, D.job); lb.position.y = 2.35; g.add(lb);
     const N = { D, pos: g.position, root: g, mesh, lb };
-    if (D.quest) { N.m1 = mark('!', '#ffd23a'); N.m2 = mark('?', '#8affc0'); for (const m of [N.m1, N.m2]) { m.position.y = 3.0; m.visible = false; g.add(m); } }
-    world.colliders.push({ x: D.x, z: D.z, r: 0.45 });
+    if (D.quest || D.q1) { N.m1 = mark('!', '#ffd23a'); N.m2 = mark('?', '#8affc0'); for (const m of [N.m1, N.m2]) { m.position.y = 3.0; m.visible = false; g.add(m); } }
+    if (D.id !== 'ngu') world.colliders.push({ x: D.x, z: D.z, r: 0.45 });
     // lại gần thì đổi sang người thật: thở, chớp mắt, chuyển trọng tâm, đưa mắt nhìn theo khách
     const live = (on, t, dt, face) => {
       if (on && !N.live) { N.live = rig(D); g.add(N.live.h.root); }

@@ -1,5 +1,6 @@
 // Vân Kiếm Lục — lõi trò chơi: camera góc nhìn thứ ba, điều khiển, chiến đấu, AI, hiệu ứng
 import * as THREE from 'three';
+import { MapQuests } from './quest1.js';
 import { ZONES, MOBS, SKILL_BY, BEAST_BY, CRAR, GRADES, PILLS, LEVEL_CAP, WPN_EL, BOOK_DROPS, AFFINITY, SHIELD, BOSS_SIG, ELEM, towerFloor, DUNGEONS, dungeonFloor, BLESS } from './data.js';
 import {
   S, emit, on, rnd, ri, pick, calcStats, gainExp, rollDrop, addItem, track, itemName, beastMult, saveLocal, addPages, storyState, dunLeft, rollSet,
@@ -129,6 +130,7 @@ export class Game {
     this.post.setStyle(S.set.style || 'vivid');
     this.parts = new Particles(this.scene);
     this.trail = new Trail(this.scene);
+    this.q1 = new MapQuests(this);
     this.units = []; this.pets = []; this.projs = []; this.fx = []; this.teles = [];
     this.t = 0; this.mode = 'zone'; this.auto = false; this.paused = false;
     this.cam = { yaw: 0, pitch: 0.44, dist: 9, touched: 0, cur: new V3(), look: new V3() };
@@ -444,6 +446,7 @@ export class Game {
     for (const t of this.teles) this.scene.remove(t.mesh);
     this.projs = []; this.fx = []; this.teles = []; this.units = []; this.pets = [];
     this.boss = null; this.player = null; this.enemyHero = null;
+    this.q1.beam.visible = false; this.q1.nav = null;
   }
 
   // ======================================================================
@@ -461,6 +464,7 @@ export class Game {
     this.trail.mat.uniforms.col.value.set(this.weaponGlow());
     this.cam.yaw = Math.PI; this.cam.init = false; // nhìn ra cánh đồng, đình nằm sau lưng
     this.spawnT = 0;
+    this.q1.enter();
     for (let i = 0; i < 10; i++) this.spawnMob(true);
     emit('zone', zi);
   }
@@ -474,7 +478,8 @@ export class Game {
     if (!this.world.spawnOk(x, z) || !this.roomAt(x, z)) return;
     const M = this.world.map, lv = clamp(S.lv + ri(-2, 1) + (M ? Math.round(M.depth(z) * 2.4 - 1.2) : 0), Z.lv[0], Z.lv[1]); // càng vào sâu càng mạnh
     const elite = Math.random() < 0.06;
-    this.addMob(M ? Z.mobs[M.mob(x, z)] : pick(Z.mobs), lv + (elite ? 1 : 0), x, z, { elite });
+    const s = M && this.q1.step(), wk = s?.k && Math.random() < 0.4 ? s.k : null; // đang cần loài nào thì loài đó hay gặp hơn
+    this.addMob(wk || (M ? Z.mobs[M.mob(x, z)] : pick(Z.mobs)), lv + (elite ? 1 : 0), x, z, { elite });
   }
   // không đứng sát con khác: yêu thú rải lẻ, không tụ thành bãi
   roomAt(x, z) { return !this.units.some(u => u.kind === 'mob' && !u.dead && Math.hypot(u.pos.x - x, u.pos.z - z) < 7); }
@@ -963,14 +968,17 @@ export class Game {
       if (!this.boss) this.zoneKills = Math.min(BOSS_KILLS, this.zoneKills + (u.elite ? 3 : 1));
     }
     if (loot.length) emit('loot', loot);
+    this.q1.kill(u);
     emit('kill', u);
   }
   // cư dân gần nhất trong tầm nói chuyện
   scanNpc() {
     const p = this.player; let best = null, bd = 3;
     if (this.mode === 'zone' && p && !p.dead) for (const n of this.world.npcs) { const d = d2(n.pos, p.pos); if (d < bd) { bd = d; best = n; } }
+    if (p && !p.dead) best = this.q1.near() || best;
     if (best !== this.npcNear) { this.npcNear = best; emit('npc', best?.D || null); }
-    const el = this.world.npcs.find(n => n.m1);
+    if (this.world.map) this.q1.marks();
+    const el = this.world.npcs.find(n => n.D.quest);
     if (el) { const s = storyState(); el.m2.visible = !!s?.ready; el.m1.visible = !!s && !s.ready && s.q.g[0] === 'talk'; }
   }
   // dược sư chữa thương & phát đan cho người hết đan
@@ -1093,6 +1101,7 @@ export class Game {
 
   updateZone(dt) {
     const p = this.player;
+    this.q1.update(dt);
     if (this.reviveT > 0) {
       this.reviveT -= dt;
       if (this.reviveT <= 0) {
@@ -1107,7 +1116,7 @@ export class Game {
     this.spawnT -= dt;
     if (alive < 16 && this.spawnT <= 0) { this.spawnMob(); this.spawnT = 0.8; }
     for (const u of this.units) if (u.kind === 'mob' && !u.boss && !u.dead && d2(u.pos, p.pos) > 58) { u.dead = true; u.deadT = 1; u.silent = true; }
-    if (this.auto && this.zoneKills >= BOSS_KILLS && !this.boss && !p.dead && p.hp > p.mhp * 0.7) this.summonBoss();
+    if (this.auto && this.zoneKills >= BOSS_KILLS && (!this.world.map || S.lv >= 9 && this.q1.step()?.t !== 'boss') && !this.boss && !p.dead && p.hp > p.mhp * 0.7) this.summonBoss();
     // tự hồi khi ngoài chiến đấu
     if (!p.dead) {
       const near = this.units.some(u => u.kind === 'mob' && !u.dead && u.aggro && d2(u.pos, p.pos) < 14);
@@ -1141,7 +1150,9 @@ export class Game {
     if (!duelWait && !held) {
       if (u.isPlayer) {
         move = this.moveInput();
+        if (move || u.queued > 0 || this.auto) this.q1.nav = null; // tự cầm lái thì thôi dẫn đường
         if (this.auto && !move) move = this.heroAI(u, dt);
+        else if (this.q1.nav) move = this.q1.walkMove(u, dt);
         else if (u.isPlayer && u.queued > 0) this.startAttack(u);
       } else if (u.ai) move = this.heroAI(u, dt);
     }
@@ -1263,8 +1274,14 @@ export class Game {
     }
     const foes = this.foes(u);
     let tgt = null, bd = 1e9;
-    for (const o of foes) { const d = d2(o.pos, u.pos) - (o.boss ? 6 : 0); if (d < bd) { bd = d; tgt = o; } }
+    const Q = u.isPlayer && this.mode === 'zone' && !this.duel ? this.q1.want() : null;
+    for (const o of foes) {
+      let d = d2(o.pos, u.pos) - (o.boss ? 6 : 0);
+      if (Q) { const bite = o.boss || o.q || (o.aggro && d < 9); if (Q.mob ? Q.k !== '*' && !bite && o.key !== Q.k : !bite) continue; if (Q.mob && Q.k !== '*' && !bite) d += 4; } // có việc thì chỉ đánh con cần hạ và con đang cắn mình
+      if (d < bd) { bd = d; tgt = o; }
+    }
     if (u.isPlayer && S.set.autoPotion && u.hp < u.mhp * 0.35) this.potion(u);
+    if (Q && !Q.none && (!tgt || (Q.mob && !tgt.q && !tgt.aggro && bd > 10))) { const v = this.q1.steer(u, dt); if (v) return v; if (!Q.mob) { this.q1.touch(true); return null; } }
     if (!tgt) {
       // đi tuần quanh vùng
       if (!u.wp || u.wanderT <= 0 || d2(u.wp, u.pos) < 2) { let wx, wz, i = 0; const M = this.world.map; do { const a = rnd(0, 6.28), r = M ? rnd(14, 44) : rnd(8, 40), o = M ? u.pos : _v.set(0, 0, 0); wx = o.x + Math.cos(a) * r; wz = o.z + Math.sin(a) * r; } while (M && ++i < 20 && !M.ok(wx, wz)); u.wp = new V3(wx, 0, wz); u.wanderT = 8; }

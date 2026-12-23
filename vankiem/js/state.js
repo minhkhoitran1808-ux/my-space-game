@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — trạng thái người chơi: lưu, chỉ số, trang bị, gacha, tiến trình
 import {
-  SLOTS, SLOT_BY, GRADES, SUBS, ITEM_NAMES, GRADE_PREFIX, DIVINE, DIVINE_BY, STORY, SETS, DUNGEONS, DUN_FREE, MED, medHp, medDef, BEASTS, BEAST_BY, CRAR,
+  SLOTS, SLOT_BY, GRADES, SUBS, ITEM_NAMES, GRADE_PREFIX, DIVINE, DIVINE_BY, STORY, Q1, SETS, DUNGEONS, DUN_FREE, MED, medHp, medDef, BEASTS, BEAST_BY, CRAR,
   TRIB, GACHA, LEVEL_CAP, PILLS, expNeed, ACH, DAILY, SKILLS, SKILL_BY, GUARDS, PAGES_LEARN, tierCost, TIER_MAX,
 } from './data.js';
 
@@ -32,9 +32,10 @@ export function newSave() {
     ach: {},
     daily: { date: '', prog: {}, claimed: {}, login: false },
     pvp: { rating: 1000, w: 0, l: 0, honor: 0 },
-    set: { autoSalvage: 0, autoPotion: true, quality: 'auto', qv: 1, camShake: true, style: 'vivid', sfx: 0.8, mus: 0.5, vib: true },
+    set: { autoSalvage: 0, autoPotion: true, quality: 'auto', qv: 1, camShake: true, autoQ: true, style: 'vivid', sfx: 0.8, mus: 0.5, vib: true },
     tutorial: 0,
     dun: { date: '', n: 0, clear: {} }, // Bí Cảnh: lượt nhận thưởng trong ngày & số lần thông quan
+    q1: { i: 0, cur: null, n: 0 }, // nhiệm vụ map 1: đã xong tới đâu, việc đang làm, số cáo thị đã xong
     seen: {}, // nơi đã khám phá trên map
     kiep: 0, // số lần vượt kiếp hụt liên tiếp, bồi thêm Căn Cơ
     med: { t: 0, x: 0 }, // tọa thiền: tầng Sinh Lực & chân nguyên
@@ -67,6 +68,7 @@ function migrate(o) {
   while (k.slots.length < 4) k.slots.push(null);
   if (o.v < 2 && o.lv >= 5 && !k.slots.includes('vankiem')) { k.own.vankiem = 1; const i = k.slots.indexOf(null); if (i >= 0) k.slots[i] = 'vankiem'; }
   o.v = 2;
+  if (!o.q1 || !(o.q1.i >= 0)) o.q1 = d.q1; if (o.q1.cur && !(o.q1.cur.b?.s || Q1[o.q1.cur.k])) o.q1.cur = null;
   // bản 0.4: chất lượng đồ họa tự động cho mọi save cũ
   if (!o.set.qv) { o.set.quality = 'auto'; o.set.qv = 1; }
   learnByLevel(o);

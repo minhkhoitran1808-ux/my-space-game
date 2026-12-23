@@ -3,7 +3,7 @@ import { QI, VIEWS } from './void.js';
 import { breathe, breathR, medRate } from './med.js';
 import { initTribUi, openTribPrep, closeTribPrep, tribHud } from './tribui.js';
 import {
-  ZONES, MOBS, SKILLS, SKILL_BY, ELEM, LINKS, LINK_WHEN, GUARDS, ULTS, REACTIONS, QI_MAX, BOOK_DROPS, PAGES_LEARN, TIER_MAX, tierCost, STORY, SLOTS, SLOT_BY, GRADES, STAT_NAMES, PCT_STATS, DIVINE, DIVINE_BY, BEASTS, BEAST_BY, CRAR,
+  ZONES, MOBS, SKILLS, SKILL_BY, ELEM, LINKS, LINK_WHEN, GUARDS, ULTS, REACTIONS, QI_MAX, BOOK_DROPS, PAGES_LEARN, TIER_MAX, tierCost, STORY, Q1, NPC1, SLOTS, SLOT_BY, GRADES, STAT_NAMES, PCT_STATS, DIVINE, DIVINE_BY, BEASTS, BEAST_BY, CRAR,
   ROLE_NAMES, BSTAT_NAMES, SHIELD, TOWER_UNLOCK, towerFloor, DUNGEONS, DUN_FREE, SETS, MED, medHp, medDef, GACHA, PILLS, REALMS, realmOf, ACH, DAILY, RANKS, rankOf, DAO_NAMES, LEVEL_CAP, VERSION,
 } from './data.js';
 import {
@@ -137,10 +137,11 @@ export function initUI(game, net) {
   on('bottleneck', () => { if (!bottleT || performance.now() - bottleT > 30000) { bottleT = performance.now(); toast(S.lv >= LEVEL_CAP ? 'Đã đạt giới hạn cấp của bản này' : `Bình cảnh! Cần ${PILLS[pillFor()]} để đột phá (Nhân vật → Tu luyện)`); } });
   on('auto', v => { $('autoBtn').classList.toggle('on', v); $('autoBtn').setAttribute('aria-pressed', v); });
   on('zone', () => { closePanel(); renderZoneHud(); });
-  on('npc', D => { const b = $('npcBtn'); b.hidden = !D; if (D) b.lastElementChild.innerHTML = `Nói chuyện<small>${esc(D.n)}</small>`; });
+  on('npc', D => { const b = $('npcBtn'); b.hidden = !D; if (D) b.lastElementChild.innerHTML = `${D.board || D.use ? D.btn : 'Nói chuyện'}<small>${esc(D.n)}</small>`; });
+  on('q1', q1Event); $('q1').onclick = () => { if (!S.q1.cur && S.q1.i >= Q1.length) talkQ1({ board: 1 }); else if (!G.q1.walk()) openPanel('quest'); else toast('Đang tự tìm đường. Chạm cần di chuyển để dừng'); };
   on('talk', talk);
   on('story', () => { const s = storyState(); if (s) feed(`Nhiệm vụ mới: ${s.q.n}`, '#e6c068'); });
-  $('npcBtn').onclick = () => { if (G.npcNear) talk(G.npcNear.D); };
+  $('npcBtn').onclick = () => { const n = G.npcNear; if (!n) return; if (n.D.use) { sfx('open'); G.q1.use(n); } else talk(n.D); };
   $('story').onclick = () => { const s = storyState(); if (!s) return; if (s.ready || !s.q.go) openPanel('quest'); else openPanel(...s.q.go); };
   on('towerStart', () => { closePanel(); renderZoneHud(); });
   on('towerEnd', d => setTimeout(() => towerResult(d), d.win ? 1300 : 900));
@@ -258,7 +259,7 @@ export function hudTick(dt) { medHud();
   hudT -= dt;
   if (hudT <= 0) { hudT = 0.12; slowHud(); }
   miniT -= dt;
-  if (miniT <= 0) { miniT = 0.1; minimap(); storyHud(); }
+  if (miniT <= 0) { miniT = 0.1; minimap(); storyHud(); q1Hud(); }
 }
 function setBar(el, v, m, g, txt) {
   el.children[1].style.width = Math.max(0, v / m * 100) + '%';
@@ -289,6 +290,37 @@ function slowHud() {
     else { const k = G.zoneKills; setBar($('bossG').firstChild, k, 40, k, k >= 40 ? 'Yêu vương đã cảm nhận sát khí' : `Sát khí ${k}/40`); }
   }
 }
+// ---------- nhiệm vụ map 1 ----------
+let q1Key = '';
+function q1Hud() {
+  const el = $('q1'), show = G.q1.on && !G.duel; if (el.hidden === show) { el.hidden = !show; document.body.classList.toggle('hasq1', show); if (!show) { q1Key = ''; $('story').style.marginTop = ''; } } if (!show) return;
+  const h = G.q1.hud(), k = h.b + h.t + h.d + !!G.q1.nav + $('story').hidden; if (k === q1Key) return; q1Key = k;
+  el.classList.toggle('ok', !!h.ok); el.classList.toggle('go', !!G.q1.nav); el.innerHTML = `<b>${esc(h.b)}</b><span>${esc(h.t)}${h.d ? ` <i>${h.d}</i>` : ''}</span>`;
+  $('story').style.marginTop = el.offsetHeight + 6 + 'px';
+}
+const q1Reward = q => [`${fmt(G.q1.exp(q))} Tu vi`, rewardText(q.r || {})].filter(Boolean).join(' · ');
+function q1Event(e) {
+  if (e.t === 'new') { feed(`Nhận việc: ${e.q.n}`, '#e6c068'); sfx('open'); }
+  else if (e.t === 'ready') { toast(`${e.q.n}: xong việc, về báo tin nhé`); sfx('level'); }
+  else { toast(`${e.q.n}: +${fmt(e.x)} Tu vi · ${rewardText(e.q.r || {})}`); sfx('level'); if (S.q1.i === Q1.length && e.q === Q1[Q1.length - 1]) banner('Thanh Vân Cốc bình yên', 'Bảng cáo thị ở cổng thôn luôn có việc mới'); }
+  dots();
+}
+function talkQ1(D) {
+  const Q = G.q1, I = D.board ? null : Q.info(D); let say, card = '', main = '', offer = null; const cd = (q, x) => `<div class="card"><b>${q.n}</b><div class="muted">${x}</div><div class="muted">Thưởng: ${q1Reward(q)}</div></div>`, goal = q => q.s.map(s => s.x + (s.n > 1 && s.t !== 'use' ? ` ×${s.n}` : '')).join(', ') || `Tới gặp ${NPC1.find(n => n.id === q.to).n}`;
+  if (D.board) {
+    D = { n: 'Bảng cáo thị', job: `Đã làm ${S.q1.n || 0} việc` };
+    if (Q.cur) { const q = Q.def(); say = 'Đang có việc dở tay. Làm xong rồi hãy nhận việc mới.'; card = cd(q, goal(q)); if (Q.cur.b) main = '<button class="btn" data-n="quit">Bỏ việc này</button>'; }
+    else { offer = Q.offerBoard(); say = offer.d; card = cd(offer, goal(offer)); main = '<button class="btn gold" data-n="take">Nhận việc</button><button class="btn" data-n="more">Xem tờ khác</button>'; }
+  } else if (I.st === 'offer') { say = I.q.d; card = cd(I.q, goal(I.q) + (S.lv < I.q.lv ? ` · nên đạt cấp ${I.q.lv}` : '')); main = '<button class="btn gold" data-n="yes">Để ta lo</button>'; }
+  else if (I.st === 'done') { say = I.q.e; card = cd(I.q, 'Đã hoàn thành'); main = '<button class="btn gold" data-n="claim">Nhận thưởng</button>'; }
+  else if (I.st === 'busy') { say = I.q.d; card = cd(I.q, goal(I.q)); main = '<button class="btn gold" data-n="go">Dẫn đường</button>'; }
+  else { say = pick(D.say); if (I.st === 'wait') card = '<div class="card muted">Làm xong tờ cáo thị đang giữ rồi hãy quay lại đây.</div>'; }
+  modal(`<h2>${D.n}</h2><p class="muted">${D.job}</p><p class="say">${say}</p>${card}<div class="row q1b">${main}<button class="btn" data-n="x">Cáo từ</button></div>`, true);
+  $('mb').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return; const a = b.dataset.n; $('mb').onclick = null; closeModal();
+    if (a === 'yes') { Q.accept(); } else if (a === 'claim') { Q.claim(); if (Q.info(D).st === 'offer') talkQ1(D); } else if (a === 'go') Q.walk(); else if (a === 'take') Q.takeBoard(offer); else if (a === 'more') talkQ1({ board: 1 }); else if (a === 'quit') { Q.drop(); talkQ1({ board: 1 }); }
+  };
+}
 // ---------- cư dân & chính tuyến ----------
 let storyKey = '';
 function storyHud() {
@@ -301,7 +333,8 @@ function storyHud() {
 }
 function talk(D) {
   if (!D || G.duel || $('modal').classList.contains('open')) return;
-  sfx('open'); G.input.atk = false;
+  if (D.use) return G.q1.use(G.npcNear);
+  sfx('open'); G.input.atk = false; if (D.q1 || D.board) return talkQ1(D);
   let body = `<p class="say">${pick(D.say)}</p>`, main = D.btn ? `<button class="btn gold" data-n="act">${D.btn}</button>` : '';
   if (D.btn2) main += `<button class="btn" data-n="act2">${D.btn2}</button>`;
   if (D.quest) {
@@ -372,6 +405,10 @@ function minimap() {
     x.beginPath(); x.arc(ux, uy, u.boss ? 7 : u.elite ? 4.5 : 3, 0, 7); x.fill();
   }
   x.restore();
+  if (G.q1.on && G.q1.goal && !G.q1.goal.none) { // đường đi và mục tiêu; ngoài khung thì ghim ở mép
+    const g = G.q1.goal, P = G.q1.path; if (P) { x.strokeStyle = '#ffe08a'; x.lineWidth = 2.5; x.setLineDash([4, 4]); x.beginPath(); x.moveTo(R, R); for (let i = P.i; i < P.P.length; i++) { const [a, b] = tr(P.P[i].x, P.P[i].z); x.lineTo(a, b); if (Math.hypot(a - R, b - R) > R) break; } x.stroke(); x.setLineDash([]); }
+    if (!g.mob || g.late) { let [a, b] = tr(g.x, g.z); const d = Math.hypot(a - R, b - R), m = R - 9; if (d > m) { a = R + (a - R) / d * m; b = R + (b - R) / d * m; } x.fillStyle = '#ffd23a'; x.strokeStyle = '#3a2408'; x.lineWidth = 2; x.beginPath(); x.moveTo(a, b - 8); x.lineTo(a + 6, b); x.lineTo(a, b + 8); x.lineTo(a - 6, b); x.closePath(); x.fill(); x.stroke(); }
+  }
   // người chơi
   x.save(); x.translate(R, R); x.rotate(-(p.yaw - yaw));
   x.fillStyle = '#f3efe4'; x.beginPath(); x.moveTo(0, -9); x.lineTo(6, 6); x.lineTo(0, 3); x.lineTo(-6, 6); x.closePath(); x.fill();
@@ -914,13 +951,15 @@ function pQuest(pb) {
   ensureDaily();
   const D = S.daily;
   const s = storyState();
-  pb.innerHTML = `<h3>Chính tuyến ${Math.min(S.quest.i + 1, STORY.length)}/${STORY.length}</h3>${s ? `<div class="card"><b class="big">${s.q.n}</b><p class="muted">${s.q.d}</p><div>${s.q.t} · ${fmt(s.v)}/${fmt(s.goal)}</div><div class="pg"><i style="width:${s.v / s.goal * 100}%"></i></div><p class="muted">Thưởng: ${rewardText(s.q.r)}</p><div class="row">${s.ready ? '<button class="btn gold" data-st="1">Nhận thưởng</button>' : s.q.go ? '<button class="btn" data-go="1">Đi ngay</button>' : ''}</div></div>` : '<p class="muted">Bạn đã đi hết chính tuyến của bản này.</p>'}
+  const qh = S.zone === 0 && G.q1.on ? G.q1.hud() : null, qd = G.q1.def();
+  pb.innerHTML = `${qh ? `<h3>Thanh Vân Cốc ${Math.min(S.q1.i, Q1.length)}/${Q1.length}</h3><div class="card"><b class="big">${esc(qh.b)}</b>${qd ? `<p class="muted">${qd.d}</p>` : ''}<div>${esc(qh.t)}</div>${qd ? `<p class="muted">Thưởng: ${q1Reward(qd)}</p>` : ''}<div class="row"><button class="btn gold" data-q1="1">Dẫn đường</button></div></div>` : ''}<h3>Chính tuyến ${Math.min(S.quest.i + 1, STORY.length)}/${STORY.length}</h3>${s ? `<div class="card"><b class="big">${s.q.n}</b><p class="muted">${s.q.d}</p><div>${s.q.t} · ${fmt(s.v)}/${fmt(s.goal)}</div><div class="pg"><i style="width:${s.v / s.goal * 100}%"></i></div><p class="muted">Thưởng: ${rewardText(s.q.r)}</p><div class="row">${s.ready ? '<button class="btn gold" data-st="1">Nhận thưởng</button>' : s.q.go ? '<button class="btn" data-go="1">Đi ngay</button>' : ''}</div></div>` : '<p class="muted">Bạn đã đi hết chính tuyến của bản này.</p>'}
     <h3>Điểm danh hôm nay</h3><div class="li"><div class="t"><b>Quà điểm danh</b><span class="muted">200 Linh thạch, 3 Hồi Huyết Đan</span></div><button class="btn sm gold" data-l="1" ${D.login ? 'disabled' : ''}>${D.login ? 'Đã nhận' : 'Nhận'}</button></div>
     <h3>Nhiệm vụ ngày</h3><div class="list">${DAILY.map(d => { const v = Math.min(d.t, D.prog[d.k] || 0), done = v >= d.t, got = D.claimed[d.k]; return `<div class="li"><div class="t"><b>${d.n}</b><span class="muted">${v}/${d.t} · ${d.r} Linh thạch</span><div class="pg"><i style="width:${v / d.t * 100}%"></i></div></div><button class="btn sm" data-d="${d.k}" ${!done || got ? 'disabled' : ''}>${got ? 'Đã nhận' : 'Nhận'}</button></div>`; }).join('')}</div>
     <h3>Thành tựu</h3><div class="list">${ACH.map(a => { const s = achState(a); return `<div class="li"><div class="t"><b>${a.n}${s.done ? '' : ` ${fmt(s.goal)}`}</b><span class="muted">${s.done ? 'Đã hoàn thành mọi mốc' : `${fmt(Math.min(s.v, s.goal))}/${fmt(s.goal)} · ${s.reward} Linh thạch`}</span>${s.done ? '' : `<div class="pg"><i style="width:${Math.min(100, s.v / s.goal * 100)}%"></i></div>`}</div><button class="btn sm" data-a="${a.k}" ${s.ready ? '' : 'disabled'}>Nhận</button></div>`; }).join('')}</div>
     <p class="tip">Nhiệm vụ ngày làm mới vào 0 giờ theo giờ máy của bạn.</p>`;
   pb.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.q1) { closePanel(); G.q1.walk(); return; }
     if (b.dataset.st) { if (takeStory()) render(true); return; }
     if (b.dataset.go) { openPanel(...storyState().q.go); return; }
     let r = 0;
@@ -988,6 +1027,7 @@ function pSet(pb) {
     <div class="set"><label for="sQ">Đồ họa</label><select id="sQ"><option value="auto">Tự động (khuyên dùng)</option><option value="high">Cao</option><option value="med">Vừa</option><option value="low">Thấp (không bóng đổ, không hậu kỳ)</option></select></div>
     <div class="set"><label for="sSty">Phong cách hình ảnh</label><select id="sSty"><option value="vivid">Tiên cảnh rực rỡ</option><option value="ink">Thủy mặc</option></select></div>
     <div class="set"><label for="sPot">Tự dùng Hồi Huyết Đan khi dưới 35% sinh lực</label><input type="checkbox" id="sPot" ${s.autoPotion ? 'checked' : ''}></div>
+    <div class="set"><label for="sAQ">Tự động làm cả nhiệm vụ Thanh Vân Cốc</label><input type="checkbox" id="sAQ" ${s.autoQ !== false ? 'checked' : ''}></div>
     <div class="set"><label for="sSalv">Tự phân giải đồ rơi yếu hơn đồ đang mặc</label><select id="sSalv"><option value="-1">Tắt</option>${GRADES.slice(0, 3).map((g, i) => `<option value="${i}">${g.n} trở xuống</option>`).join('')}</select></div>
     <div class="set"><label for="sShake">Rung màn hình</label><input type="checkbox" id="sShake" ${s.camShake ? 'checked' : ''}></div>
     <div class="set"><label for="sSfx">Âm thanh hiệu ứng</label><input type="range" id="sSfx" min="0" max="100" step="5" value="${Math.round((s.sfx ?? 0.8) * 100)}" style="width:150px"></div>
@@ -1004,6 +1044,7 @@ function pSet(pb) {
   pb.querySelector('#sSty').onchange = e => { s.style = e.target.value; G.post.setStyle(s.style); saveLocal(); };
   pb.querySelector('#sName').onchange = e => { const v = e.target.value.trim().slice(0, 16); if (v) { S.name = v; saveLocal(); toast('Đã đổi đạo hiệu'); } };
   pb.querySelector('#sQ').onchange = e => { s.quality = e.target.value; G.qNow = null; G.setQuality(s.quality); saveLocal(); };
+  pb.querySelector('#sAQ').onchange = e => { s.autoQ = e.target.checked; saveLocal(); };
   pb.querySelector('#sPot').onchange = e => { s.autoPotion = e.target.checked; saveLocal(); };
   pb.querySelector('#sSalv').onchange = e => { s.autoSalvage = +e.target.value; saveLocal(); };
   pb.querySelector('#sShake').onchange = e => { s.camShake = e.target.checked; saveLocal(); };

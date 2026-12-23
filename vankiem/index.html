@@ -100,10 +100,12 @@ h1,h2,h3,.serif{font-family:'Noto Serif',Georgia,serif}
 .auto.on{background:linear-gradient(#3fb79e,#1f6a5c);border-color:#9fe8d0;box-shadow:0 0 14px rgba(63,183,158,.6)}
 .auto.on svg{animation:spin 2s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 /* nhiệm vụ chính tuyến & nói chuyện */
-#story{position:absolute;left:max(12px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 108px);width:min(250px,46vw);padding:7px 11px;text-align:left;background:rgba(7,18,28,.72);border:0;border-left:3px solid var(--gold);border-radius:4px 10px 10px 4px;font-size:13px;line-height:1.35}
-#story b{display:block;color:var(--gold);font:700 14px 'Noto Serif'}#story.ok{border-color:#5fe0a8;background:rgba(18,60,48,.85)}#story.ok span{color:#a9f0d0}
+#story,#q1{position:absolute;left:max(12px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 108px);width:min(250px,46vw);padding:7px 11px;text-align:left;background:rgba(7,18,28,.72);border:0;border-left:3px solid var(--gold);border-radius:4px 10px 10px 4px;font-size:13px;line-height:1.35}
+#story b,#q1 b{display:block;color:var(--gold);font:700 14px 'Noto Serif'}#story.ok,#q1.ok{border-color:#5fe0a8;background:rgba(18,60,48,.85)}#story.ok span,#q1.ok span{color:#a9f0d0}
 #npcBtn{position:absolute;left:50%;bottom:25%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 20px 6px 14px;border-radius:26px;border:1px solid var(--gold);background:linear-gradient(#2a5a50,#13302b);font-weight:700;font-size:15px;box-shadow:0 4px 18px rgba(0,0,0,.5);z-index:5}
-#story[hidden],#npcBtn[hidden]{display:none}
+.q1b{display:flex;gap:10px;margin-top:12px}.q1b .btn{flex:1 1 0;min-width:0}
+#q1 i{font-style:normal;color:#ffe08a;font-weight:700;white-space:nowrap}#q1.go{border-color:#8ff0d8;box-shadow:0 0 12px rgba(95,224,168,.45)}
+#story[hidden],#q1[hidden],#npcBtn[hidden]{display:none}
 #npcBtn svg{width:26px;height:26px;stroke:var(--gold);fill:none;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}#npcBtn small{display:block;font-size:12px;color:var(--gold);font-weight:600}
 .say{font:500 17px/1.5 'Noto Serif';margin:10px 0 14px}#mb .card{margin-bottom:12px}#mb .col{display:flex;flex-direction:column;gap:8px}
 #avaC{display:block;width:min(260px,70vw);aspect-ratio:1;margin:0 auto;border-radius:50%;border:2px solid var(--gold);touch-action:none;cursor:grab}#avaZ{width:100%;margin:14px 0}.av.photo{background-size:cover;background-position:center}label.btn{display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
@@ -120,7 +122,7 @@ h1,h2,h3,.serif{font-family:'Noto Serif',Georgia,serif}
 #med .mq{height:8px;margin:5px 0;border-radius:4px;background:#0008;overflow:hidden}#medBar{display:block;height:100%;background:linear-gradient(90deg,#2fae94,#8ff0d8)}
 #hud.sit .act,#hud.sit #nav,#hud.sit #npcBtn,#hud.sit .keys,#hud.sit #autoBtn,#hud.sit #medBtn{display:none}
 /* hư không tu luyện */
-#hud.sit .me,#hud.sit .top,#hud.sit .cur,#hud.sit #story,body.void #ov .hpb{display:none!important}
+#hud.sit .me,#hud.sit .top,#hud.sit .cur,#hud.sit #story,#hud.sit #q1,body.void #ov .hpb{display:none!important}
 #vd button{-webkit-tap-highlight-color:transparent}#vd{display:none}#hud.sit #vd{display:block;animation:vdi 1.2s .5s both}@keyframes vdi{from{opacity:0}}
 #vd .tt{position:absolute;left:max(18px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));text-shadow:0 1px 10px #000}
 #vd .tt b{display:block;font:700 22px/1.2 'Noto Serif',serif;color:#eef6ff}#vd .tt span{font-size:13px;color:#b4c4d2}
@@ -361,7 +363,7 @@ body.lk #hud,body.lk #ov{display:none!important}#lk{position:absolute;inset:0;z-
 }
 @media (max-width:760px) and (orientation:portrait){
   #nav{display:grid;grid-template-columns:repeat(2,50px);bottom:auto;top:calc(max(12px,env(safe-area-inset-top)) + 168px);max-width:none}
-  #story{top:calc(max(10px,env(safe-area-inset-top)) + 100px);width:56vw}
+  #story,#q1{top:calc(max(10px,env(safe-area-inset-top)) + 100px);width:56vw}.hasq1 #story{display:none}
 }
 @media (max-height:520px) and (min-width:600px){
   .me{width:min(250px,32vw)}.me .av{width:44px;height:44px}.me .nm{font-size:14px}.me .rl{font-size:12px;margin-bottom:2px}
@@ -369,7 +371,7 @@ body.lk #hud,body.lk #ov{display:none!important}#lk{position:absolute;inset:0;z-
   #mini{width:86px;height:86px}
   .coin{font-size:12px;padding:2px 8px 2px 4px}
   #feed{top:136px}
-  #story{top:calc(max(10px,env(safe-area-inset-top)) + 84px);width:min(230px,30vw);font-size:12px;padding:5px 9px}#story b{font-size:13px}
+  #story,#q1{top:calc(max(10px,env(safe-area-inset-top)) + 84px);width:min(230px,30vw);font-size:12px;padding:5px 9px}#story b,#q1 b{font-size:13px}
   .act{transform:scale(.78);transform-origin:right bottom}
   .auto{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 198px);padding:5px 12px 5px 8px}
   .auto.med{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 198px);right:calc(max(14px,env(safe-area-inset-right)) + 112px)}
@@ -421,7 +423,7 @@ body.lk #hud,body.lk #ov{display:none!important}#lk{position:absolute;inset:0;z-
       </div>
       <canvas id="mini" width="200" height="200" aria-label="Bản đồ nhỏ"></canvas>
     </div>
-    <button id="story" hidden></button>
+    <button id="q1" hidden></button><button id="story" hidden></button>
     <div id="feed"></div>
     <button id="npcBtn" hidden><svg viewBox="0 0 24 24"><path d="M4 5h16v11H11l-4 4v-4H4Z"/><path d="M8 9h8M8 12h5"/></svg><span></span></button>
     <button class="auto med" id="medBtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.4"/><path d="M12 8.5c-3 0-4 2-4 5l-3 3.2c2 2.4 12 2.4 14 0l-3-3.2c0-3-1-5-4-5Z"/></svg><span>Tọa thiền</span></button>
@@ -460,7 +462,7 @@ body.lk #hud,body.lk #ov{display:none!important}#lk{position:absolute;inset:0;z-
       <input type="text" id="nameIn" maxlength="16" placeholder="Đạo hiệu của bạn" autocomplete="off" aria-label="Đạo hiệu">
       <button class="btn gold" id="startBtn">Nhập thế</button>
       <button class="btn ghost" id="startLogin" hidden style="margin-top:10px">Đã có tài khoản? Đăng nhập</button>
-      <div class="note">Tiến trình được lưu trên trình duyệt này. Bản thử nghiệm 0.14.</div>
+      <div class="note">Tiến trình được lưu trên trình duyệt này. Bản thử nghiệm 0.15.</div>
     </div>
   </div>
   <div id="load">Đang tụ linh khí…</div>
