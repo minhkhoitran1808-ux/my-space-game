@@ -121,9 +121,9 @@ export function buildMap4(world, G, pal, H) { // H: hàm phụ { decor }
   world.mini = minimap(trunks);
 }
 // gộp nhiều khối nhỏ thành một hình để vẽ hàng loạt
-function fuse(L) { const p = [], n = []; for (let [g, m] of L) { g = (g.index ? g.toNonIndexed() : g); if (m) g.applyMatrix4(m); g.computeVertexNormals(); p.push(...g.attributes.position.array); n.push(...g.attributes.normal.array); } const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); return o; }
+export function fuse(L) { const p = [], n = []; for (let [g, m] of L) { g = (g.index ? g.toNonIndexed() : g); if (m) g.applyMatrix4(m); g.computeVertexNormals(); p.push(...g.attributes.position.array); n.push(...g.attributes.normal.array); } const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); return o; }
 // cây cháy: thân cong, cành trụi chĩa lên
-function deadTree(seed) {
+export function deadTree(seed) {
   const r = rng(seed), L = [], limb = (a, b, r0, r1) => { const d = b.clone().sub(a), g = new THREE.CylinderGeometry(r1, r0, d.length(), 5, 1, true); L.push([g, new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.clone().normalize()), V(1, 1, 1))]); };
   const go = (a, dir, len, rad, k) => { let p = a.clone(), d = dir.clone(); const n = k ? 2 : 4; for (let i = 0; i < n; i++) { d.add(V((r() - 0.5) * 0.5, 0.12, (r() - 0.5) * 0.5)).normalize(); const q = p.clone().addScaledVector(d, len / n), r1 = rad * (1 - (i + 1) / n * 0.75); limb(p, q, rad * (1 - i / n * 0.75), r1); if (k < 2 && (k || i > 0)) { const a = r() * 6.28; go(q, V(Math.cos(a), 0.75, Math.sin(a)).normalize(), len * (0.36 + r() * 0.16), r1 * 0.75, k + 1); } p = q; } };
   go(V(0, -0.3, 0), V(0, 1, 0), 5.2, 0.34, 0); return fuse(L);

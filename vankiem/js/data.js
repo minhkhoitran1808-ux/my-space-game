@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — dữ liệu game (cảnh giới, vùng đất, yêu thú, trang bị, linh thú, thần binh)
 
-export const VERSION = '0.27.0';
+export const VERSION = '0.28.0';
 
 // ---------- Cảnh giới tu luyện: mỗi cảnh giới 10 tầng (10 cấp) ----------
 export const REALMS = [
@@ -230,8 +230,8 @@ export const ZONES = [
     pal: { sky: 0x4a4070, fog: 0x9a6468, ground: 0x6e5048, ground2: 0x7a4a36, rock: 0x4a3a3e, leaf: 0xff6a2a, trunk: 0x1a1210 },
     d: 'Đường xoắn ốc hai vòng lên miệng núi lửa. Dung nham cắt ngang đường, chỉ qua được bằng cầu.' },
   { n: 'U Minh Cổ Mộ', res: 'kiem', weak: 'loi', lv: [40, 50], mobs: ['oanhon', 'cuongthi', 'cotma'], boss: 'quyvuong', flora: 'grave',
-    pal: { sky: 0x2e3a4e, fog: 0x3e5058, ground: 0x46503f, ground2: 0x56604e, rock: 0x5a5e62, leaf: 0x7affd0, trunk: 0x2a2626 },
-    d: 'Nghĩa địa cổ của một tông môn đã diệt vong, âm khí dày đặc.' },
+    pal: { sky: 0x1e2c66, fog: 0x4a6a94, ground: 0x3f6460, ground2: 0x4c4a70, rock: 0x5a6284, leaf: 0x7affd0, trunk: 0x2a2626 },
+    d: 'Lăng mộ của tông môn đã diệt vong: bốn bậc đất, ba cổng lớn, sông Vong Xuyên cắt ngang đường lên Minh Điện.' },
   { n: 'Thiên Không Đảo', res: 'loi', weak: 'phong', lv: [50, 60], mobs: ['phongdieu', 'loithu', 'khoiloi'], boss: 'loilong', flora: 'cloud',
     pal: { sky: 0x7fb0ff, fog: 0xdfe9ff, ground: 0x8fc47a, ground2: 0xb5d88f, rock: 0xd8d2c0, leaf: 0xf2a6c8, trunk: 0x6a4a3a },
     d: 'Những hòn đảo trôi trên mây, nơi lôi long canh giữ cửa trời.' },
