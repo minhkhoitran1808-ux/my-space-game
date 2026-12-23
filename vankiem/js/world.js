@@ -8,6 +8,7 @@ import { buildMap2, field as field2, M2 } from './map2.js';
 import { buildMap3, field as field3, M3 } from './map3.js';
 import { buildMap4, field as field4, M4 } from './map4.js';
 import { buildMap5, field as field5, M5 } from './map5.js';
+import { buildMap6, field as field6, M6 } from './map6.js';
 import { buildMap1, field as field1, M1 } from './map1.js';
 import { buildVillage, villageDist, inVillage } from './village.js';
 export { inVillage };
@@ -184,6 +185,12 @@ export class World {
     buildMap5(this, G, pal, { decor: () => { this.embers(G, 0x7affd8, 3, 2, 150); this.embers(G, 0xe8ecff, 1, 0.9, 110); groundMist(this, G, 0x8fd0e0, 0.16); } });
     this.pavilion(G, pal); this.portal = this.circle(G, 0, 6, 0x9fe8ff); return G;
   }
+  buildSixth(pal, rand) {
+    const G = this.group; field = field6; this.map = M6; this.pathB = null; this.lava = []; pools = [];
+    this.scene.fog.near = 60; this.scene.fog.far = 360; this.sun.color.set(0xfff0d6); this.skyMat.uniforms.sunC.value.set(0xffe2b0); this.skyMat.uniforms.sunK.value = 1.1; this.skyMat.uniforms.cloudK.value = 1; this.lit();
+    buildMap6(this, G, pal, { decor: () => { fallers(this, G, ZCFG.cloud || ZCFG.maple); this.embers(G, 0xfff0c0, 3, 1.4, 90); } });
+    this.pavilion(G, pal); this.portal = this.circle(G, 0, 6, 0x9fe8ff); return G;
+  }
   buildFirst(pal, rand) {
     const G = this.group; field = field1; this.map = M1; this.pathB = null; this.lava = []; pools = [];
     this.scene.fog.near = 24; this.scene.fog.far = 215; this.lit();
@@ -222,6 +229,7 @@ export class World {
     if (zi === 2) { this.farHills(G, pal, rand, 0, -98, 1.2); this.clouds(G, zi, night, rand); return this.buildThird(pal, rand); }
     if (zi === 3) { this.farHills(G, pal, rand, 0, -110, 1.25); return this.buildFourth(pal, rand); }
     if (zi === 4) { this.farHills(G, pal, rand, 0, -110, 1.2); return this.buildFifth(pal, rand); }
+    if (zi === 5) return this.buildSixth(pal, rand);
     this.makePaths(Z, rand);
     const PATHC = { bamboo: 0xc2a878, maple: 0x9a7650, pine: 0xaebcc6, dead: 0x251a16, grave: 0x4a4438, cloud: 0xe4d8bc };
     const cp = new THREE.Color(PATHC[Z.flora] || 0xc2a878);

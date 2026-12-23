@@ -1181,6 +1181,7 @@ export class Game {
       if (!u.hitDone && p >= (u.combo === 3 ? 0.42 : 0.34)) { u.hitDone = true; this.swingHit(u); }
       if (p >= 1) { u.atkT = -1; u.comboT = u.combo === 3 ? 0 : 0.8; }
     }
+    if (u.isPlayer && this.mode === 'zone' && !u.dead && this.world.map?.sky?.(this, u, dt)) return; // đang bay theo cột gió hoặc rơi khỏi mép đảo
     // lướt né
     let spd = 0;
     if (u.dodgeT > 0) {

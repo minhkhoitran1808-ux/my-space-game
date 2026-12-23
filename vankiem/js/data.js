@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — dữ liệu game (cảnh giới, vùng đất, yêu thú, trang bị, linh thú, thần binh)
 
-export const VERSION = '0.30.0';
+export const VERSION = '0.31.0';
 
 // ---------- Cảnh giới tu luyện: mỗi cảnh giới 10 tầng (10 cấp) ----------
 export const REALMS = [
@@ -233,7 +233,7 @@ export const ZONES = [
     pal: { sky: 0x1e2c66, fog: 0x4a6a94, ground: 0x3f6460, ground2: 0x4c4a70, rock: 0x5a6284, leaf: 0x7affd0, trunk: 0x2a2626 },
     d: 'Lăng mộ của tông môn đã diệt vong: bốn bậc đất, ba cổng lớn, sông Vong Xuyên cắt ngang đường lên Minh Điện.' },
   { n: 'Thiên Không Đảo', res: 'loi', weak: 'phong', lv: [50, 60], mobs: ['phongdieu', 'loithu', 'khoiloi'], boss: 'loilong', flora: 'cloud',
-    pal: { sky: 0x7fb0ff, fog: 0xdfe9ff, ground: 0x8fc47a, ground2: 0xb5d88f, rock: 0xd8d2c0, leaf: 0xf2a6c8, trunk: 0x6a4a3a },
+    pal: { sky: 0x3f86e8, fog: 0xb9d6f8, ground: 0x8fc47a, ground2: 0xb5d88f, rock: 0xd8d2c0, leaf: 0xf2a6c8, trunk: 0x6a4a3a },
     d: 'Những hòn đảo trôi trên mây, nơi lôi long canh giữ cửa trời.' },
 ];
 

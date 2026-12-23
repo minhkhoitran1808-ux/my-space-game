@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Dạo Thiên Không Đảo</title>
+<meta name="claude:search" content="Dạo tự do trong map 6 Thiên Không Đảo của game tiên hiệp Vân Kiếm Lục: tám hòn đảo trôi trên biển mây nối nhau bằng cầu, vườn đào, cối xay gió, hồ Thiên Trì có thác đổ vào mây, cột dẫn sét, thư viện đổ nát, cổng trời và Lôi Long Đài giữa bão. Có cột gió thổi từ đảo này sang đảo kia và ba rương giấu. Bấm vào bản đồ để nhân vật tự đi. Còn gọi là sky islands map 3D, bản đồ map 6.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Noto+Serif:wght@700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#13284a;--pan:rgba(18,42,80,.88);--ink:#f4f9ff;--dim:#bcd2ee;--gold:#ffd873;--red:#e2513f;--line:rgba(160,190,240,.24);--t:max(10px,env(safe-area-inset-top,0px));--b:max(14px,env(safe-area-inset-bottom,0px));--l:max(14px,env(safe-area-inset-left,0px));--r:max(14px,env(safe-area-inset-right,0px))}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.45 'Be Vietnam Pro','DejaVu Sans',sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px}button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#cv,#ov{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0}#ov{pointer-events:none;overflow:hidden}
+#ui{position:fixed;inset:0;pointer-events:none}#ui>*{pointer-events:auto}
+#top{position:absolute;top:var(--t);left:var(--l);right:var(--r);display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+h1{font:900 24px/1.05 'Noto Serif','DejaVu Serif',serif;color:var(--gold);margin:0;text-shadow:0 2px 6px #0009;flex:1 1 auto}
+.seg{display:flex;background:var(--pan);border-radius:12px;padding:3px}.seg button{padding:0 16px;border-radius:9px;font-weight:600;min-height:40px}.seg .on{background:var(--gold);color:#14284a}
+.joy{position:absolute;display:none;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:2px solid #f3efe255;background:#13284a55}.joy i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:#f3efe277}
+#load{position:fixed;inset:0;background:var(--bg);display:grid;place-content:center;gap:14px;text-align:center;padding:24px;z-index:9}#load h1{font-size:40px}#load .bar{width:min(300px,70vw);margin:auto}#load .bar i{background:var(--gold);width:4%}#load p{margin:0;color:var(--dim)}
+.bar{height:9px;border-radius:5px;background:#0009;overflow:hidden}.bar i{display:block;height:100%}
+#top{flex-wrap:nowrap}#top h1{pointer-events:none}.pill{background:var(--pan);border-radius:12px;padding:0 15px;font-weight:600;font-size:15px;white-space:nowrap}.pill.on{background:var(--gold);color:#14284a}
+#where{position:absolute;left:var(--l);bottom:var(--b);max-width:min(360px,calc(100% - var(--l) - var(--r)));background:var(--pan);border-radius:14px;padding:11px 15px;pointer-events:none}#where b{display:block;font:700 20px/1.15 'Noto Serif','DejaVu Serif',serif;color:var(--gold)}#where span{font-size:15px;color:var(--dim)}
+#open{position:absolute;right:var(--r);bottom:calc(var(--b) + 84px);background:var(--gold);color:#14284a;border-radius:14px;padding:0 20px;min-height:52px;font-weight:700}
+#map{position:absolute;inset:0;background:rgba(14,34,68,.93);display:grid;grid-template-columns:auto minmax(200px,300px);gap:18px;justify-content:center;align-content:center;padding:calc(var(--t) + 54px) var(--r) var(--b) var(--l)}
+#pic{position:relative;height:min(calc(100vh - 100px),760px);aspect-ratio:112/204;touch-action:manipulation;cursor:pointer}#pic canvas{width:100%;height:100%;display:block;border-radius:14px}
+#list{align-self:center;overflow:auto;touch-action:pan-y;max-height:100%;display:grid;gap:2px}#list button{display:flex;gap:11px;align-items:center;text-align:start;padding:3px 10px;border-radius:10px;font-weight:600;min-height:42px}#list button:hover{background:rgba(160,190,240,.14)}#list i{flex:none;width:25px;height:25px;border-radius:50%;background:#14284a;color:var(--gold);border:2px solid var(--gold);font:700 13px/21px 'Be Vietnam Pro',sans-serif;text-align:center}#list .ok i{background:var(--gold);color:#14284a}#list small{margin-inline-start:auto;color:var(--dim);font-weight:500;font-size:14px;white-space:nowrap}#list p{margin:0 10px 6px;color:var(--dim);font-size:15px}
+@media(max-width:759px) and (min-height:521px){h1{font-size:19px}.pill{padding:0 11px;font-size:14px}#map{grid-template-columns:minmax(0,1fr);justify-items:center;gap:10px}#pic{height:min(56vh,calc((100vw - 28px)*1.82))}#list{width:100%;max-width:440px;align-self:start;grid-template-columns:1fr 1fr}#list p{grid-column:1/-1}#list button{min-height:42px;padding:3px 4px;gap:7px;font-size:14px;line-height:1.2}#list small{font-size:13px}#where{max-width:min(300px,calc(100% - var(--l) - var(--r)))}}
+@media(max-height:520px){#pic{height:calc(100vh - 78px)}#list button{min-height:36px;font-size:14px}#list p{font-size:13px}#map{padding-top:calc(var(--t) + 50px)}}
+</style>
+<script>
+/* trang dạo chơi không được đụng vào dữ liệu chơi thật */
+{ const f = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (!/vankiem/.test(k)) f.call(this, k, v); }; }
+</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="cv" tabindex="0" aria-label="Thiên Không Đảo 3D"></canvas><div id="ov"></div>
+<div id="ui" hidden>
+  <div id="where" aria-live="polite"><b id="wN"></b><span id="wD"></span></div><button id="open" hidden>Mở rương</button>
+  <div id="map" hidden><div id="pic"><canvas id="mc" width="840" height="1530" aria-label="Bản đồ Thiên Không Đảo, bấm để đi tới"></canvas></div><div id="list"></div></div>
+  <div id="top"><h1>Thiên Không Đảo</h1><button id="bMob" class="pill">Yêu thú</button><button id="bMap" class="pill">Bản đồ</button></div>
+</div>
+<div id="load"><h1>Dạo Thiên Không Đảo</h1><div class="bar"><i id="ldB"></i></div><p id="ldT">Đang tải…</p></div>
+<script type="module">
+const $ = i => document.getElementById(i), nap = () => new Promise(r => setTimeout(r, 30)), say = (t, k) => { $('ldT').textContent = t; $('ldB').style.width = k + '%'; }, fail = m => { $('ldT').textContent = m; $('ldB').parentElement.hidden = true; };
+const start = async st => {
+  let G, ST, A;
+  try { say('Đang tải đảo mây…', 10); [G, ST, A] = await Promise.all(['game', 'state', 'audio'].map(f => import(`./js/${f}.js`))); } catch (e) { console.error(e); return fail('Không tải được bản đồ. Hãy kiểm tra mạng rồi mở lại trang.'); }
+  const S = ST.S; S.name = 'Lữ khách'; S.lv = 55; S.unlocked = 6; S.zone = 5; S.q2 = { i: 14, cur: null, n: 0, map: 1, fog: [] }; S.q3 = { i: 14, cur: null, n: 0 }; S.q4 = { i: 14, cur: null, n: 0 }; S.q5 = { i: 14, cur: null, n: 0, g: 3 }; S.seen = Object.fromEntries((st.seen || []).map(k => [k, 1])); if (st.chest) S.chest = st.chest;
+  say('Đang thả đảo lên mây…', 45); await nap();
+  let g; try { g = new G.Game($('cv'), $('ov')); } catch (e) { console.error(e); return fail('Máy này chưa bật WebGL nên không vẽ được 3D. Hãy thử Chrome, Edge hoặc Safari bản mới.'); }
+  A.initAudio(); g.setQuality('auto'); const spawn = g.spawnMob.bind(g); let mobs = false; g.spawnMob = (...a) => mobs && spawn(...a); g.summonBoss = () => false; g.gorge.respawn = () => {}; g.q1.update = () => {}; g.q1.marks = () => {}; g.q1.near = () => null; g.startZone(5);
+  const M = g.world.map, P = M.places, [BX, BZ, BW, BH] = M.nav, mm = g.world.mini, SPOT = [...P, { id: 'thon', n: 'Vân Cảng Trấn', x: 0, z: -10, d: 'Nơi bắt đầu, có đình và cư dân' }];
+  let nav = null, T = 0;
+  // chỉ dạo chơi: không đánh, không tọa thiền, không tự động
+  for (const f of ['useSkill', 'queueAttack']) g[f] = () => null; g.toggleMed = () => {}; g.toggleAuto = () => {}; g.potion = () => {}; const press = g.press.bind(g); g.press = (k, v) => k === 'dodge' && press(k, v);
+  g.damage = () => 0;
+  const mv = g.moveInput.bind(g); g.moveInput = () => { const v = mv(); if (v) { nav = null; return v; } if (!nav) return null; const d = Math.hypot(nav.x - g.player.pos.x, nav.z - g.player.pos.z), w = d < (nav.r || 1.5) ? null : g.q1.steer(g.player, 0.016, nav); if (!w) nav = null; return w; };
+  const go = (x, z, n, r) => { nav = { x, z, n, r }; g.q1.path = null; $('map').hidden = true; paint(); };
+  const paint = () => { $('bMap').className = 'pill' + ($('map').hidden ? '' : ' on'); $('bMap').textContent = $('map').hidden ? 'Bản đồ' : 'Đóng'; $('bMob').className = 'pill' + (mobs ? ' on' : ''); $('bMob').setAttribute('aria-pressed', mobs); $('where').hidden = !$('map').hidden; };
+  const list = () => { const p = g.player.pos; $('list').innerHTML = `<p>Bấm một nơi, hoặc một điểm trên bản đồ, để nhân vật tự đi tới. Đã tìm ${P.filter(L => S.seen[L.id]).length}/8 nơi, ${g.ruong.L.filter(c => g.ruong.used(c.i)).length}/3 rương.</p>` + SPOT.map((L, i) => `<button data-i="${i}" class="${S.seen[L.id] || L.id === 'thon' ? 'ok' : ''}"><i>${i < 8 ? i + 1 : '★'}</i>${L.n}<small>${Math.round(Math.hypot(L.x - p.x, L.z - p.z))} m</small></button>`).join(''); };
+  const draw = () => { const c = $('mc'), x = c.getContext('2d'), k = c.width / (BW * 1.5), at = (a, b) => [(a - BX) * k, (b - BZ) * k]; x.fillStyle = '#74a4e0'; x.fillRect(0, 0, c.width, c.height); const [ox, oz] = at(mm.x, mm.z); x.imageSmoothingQuality = 'high'; x.drawImage(mm.c, ox, oz, mm.c.width * mm.s * k, mm.c.height * mm.s * k);
+    const W = g.q1.path; if (nav && W) { x.strokeStyle = '#fff3c4'; x.lineWidth = 6; x.setLineDash([12, 9]); x.beginPath(); x.moveTo(...at(g.player.pos.x, g.player.pos.z)); for (let i = W.i; i < W.P.length; i++) x.lineTo(...at(W.P[i].x, W.P[i].z)); x.stroke(); x.setLineDash([]); }
+    x.textAlign = 'center'; x.textBaseline = 'middle'; SPOT.forEach((L, i) => { const [a, b] = at(L.x, L.z), ok = S.seen[L.id] || i > 7; x.beginPath(); x.arc(a, b, 25, 0, 7); x.fillStyle = ok ? '#ffd873' : '#14284a'; x.fill(); x.lineWidth = 4; x.strokeStyle = '#ffd873'; x.stroke(); x.fillStyle = ok ? '#14284a' : '#ffd873'; x.font = "700 27px 'Be Vietnam Pro',sans-serif"; x.fillText(i < 8 ? i + 1 : '★', a, b + 2); });
+    for (const c of g.ruong.L) if (g.ruong.used(c.i)) { const [a, b] = at(c.pos.x, c.pos.z); x.fillStyle = '#ffd873'; x.fillRect(a - 13, b - 9, 26, 18); }
+    const [a, b] = at(g.player.pos.x, g.player.pos.z); x.save(); x.translate(a, b); x.rotate(Math.PI - g.player.yaw); x.fillStyle = '#fff'; x.strokeStyle = '#13284a'; x.lineWidth = 5; x.beginPath(); x.moveTo(0, -25); x.lineTo(17, 18); x.lineTo(0, 8); x.lineTo(-17, 18); x.closePath(); x.stroke(); x.fill(); x.restore(); };
+  $('bMap').onclick = () => { $('map').hidden = !$('map').hidden; if (!$('map').hidden) { list(); draw(); } paint(); };
+  $('bMob').onclick = () => { mobs = !mobs; if (mobs) for (let i = 0; i < 14; i++) spawn(true); else for (const u of g.units.filter(u => u.kind === 'mob')) g.removeUnit(u); paint(); };
+  $('list').onclick = e => { const L = SPOT[e.target.closest('button')?.dataset.i]; if (L) go(L.x, L.z, L.n, ({ loitru: 3, tangkinh: 3 }[L.id] || 2.5)); };
+  $('mc').onclick = e => { const r = $('mc').getBoundingClientRect(), x = BX + (e.clientX - r.left) / r.width * BW * 1.5, z = BZ + (e.clientY - r.top) / r.height * BH * 1.5, L = SPOT.find(L => Math.hypot(L.x - x, L.z - z) < 8); if (L) return go(L.x, L.z, L.n, ({ loitru: 3, tangkinh: 3 }[L.id] || 2.5)); const c = g.q1.grid.cell(x, z); if (c >= 0) go(BX + c % BW * 1.5, BZ + (c / BW | 0) * 1.5, 'điểm đã chọn'); };
+  $('open').onclick = () => { const n = g.npcNear; if (n?.D.chest >= 0) { g.ruong.open(n); hud(); } };
+  const hud = () => { const p = g.player.pos, L = SPOT.find(L => Math.hypot(L.x - p.x, L.z - p.z) < (L.r || 26)), c = g.npcNear?.D.chest >= 0; $('open').hidden = !c || !$('map').hidden; const [a, b] = nav ? [`Đang tới ${nav.n}`, `Còn ${Math.round(Math.hypot(nav.x - p.x, nav.z - p.z))} m. Đẩy cần lái để dừng.`] : c ? ['Rương bỏ quên', 'Mở ra xem thử có gì.'] : M.pads.some(q => q[2] <= M.openN() && [0, 1].some(s => Math.hypot(q[s][0] - p.x, q[s][1] - p.z) < 3)) ? ['Cột gió', 'Đứng yên giữa vòng tròn, gió sẽ thổi bạn sang đảo khác.'] : L ? [L.n, L.d + '.'] : M.wet(p.x, p.z) ? ['Dòng suối trời', 'Nước chảy ra mép đảo rồi rơi vào mây.'] : [['Vân Cảng Trấn', 'Thuyền bay neo ở mép đảo. Hai cây cầu dẫn sang vườn đào và cối xay gió.'], ['Đào Hoa Đảo', 'Qua cầu phía bắc là tới Thiên Trì.'], ['Phong Xa Đảo', 'Qua cầu phía bắc là tới Thiên Trì.'], ['Thiên Trì', 'Ba cây cầu toả ra ba đảo khác.'], ['Dẫn Lôi Đảo', 'Sét hay đánh xuống đầu cột.'], ['Tàng Kinh Phế Tích', 'Sách đá vẫn lơ lửng.'], ['Thiên Môn', 'Đi xuyên cổng để lên cầu cuối.'], ['Lôi Long Đài', 'Tâm bão ở ngay trước mặt.']][M.isle(p.x, p.z)]; if ($('wN').textContent !== a) $('wN').textContent = a; if ($('wD').textContent !== b) $('wD').textContent = b; if (!$('map').hidden) draw(); window.claude?.hot?.snapshot(() => ({ seen: Object.keys(S.seen), chest: S.chest, at: [p.x, p.z, g.player.yaw] })); };
+  const step = dt => { const p = g.player; p.hp = p.mhp; p.mp = p.mmp; S.lv = 55; g.update(dt); if ((T -= dt) <= 0) { T = 0.2; hud(); } };
+  let last = performance.now(); const frame = now => { const r = (now - last) / 1000; last = now; const dt = Math.min(0.05, r); if (r < 1) g.perfTick(r); try { step(dt); A.tick(g, dt); } catch (e) { console.error(e); } requestAnimationFrame(frame); };
+  if (st.at) { g.player.pos.set(st.at[0], 0, st.at[1]); g.player.yaw = st.at[2]; } else { g.player.pos.set(0, 0, -20); g.player.yaw = Math.PI; } g.cam.yaw = g.player.yaw; g.cam.init = false;
+  window.__m2 = { g, S, step, get nav() { return nav; } }; say('Xong', 100); paint(); hud(); $('ui').hidden = false; requestAnimationFrame(frame); await nap(); $('load').hidden = true;
+};
+window.claude?.hot?.ready ? window.claude.hot.ready(d => start(d || {})) : start(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>
