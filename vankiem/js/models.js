@@ -39,6 +39,7 @@ const CONE = () => geo('cone', () => new THREE.ConeGeometry(1, 1, 12));
 const CONE4 = () => geo('cone4', () => new THREE.ConeGeometry(1, 1, 4));
 const BOX = () => geo('box', () => new THREE.BoxGeometry(1, 1, 1));
 const CAP = () => geo('cap', () => new THREE.CapsuleGeometry(0.5, 1, 4, 10)); // cao 2 đơn vị
+const DOME = () => geo('dome', () => new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2));
 const TOR = () => geo('tor', () => new THREE.TorusGeometry(1, 0.25, 8, 20));
 const SKIRT = () => geo('skirt', () => new THREE.CylinderGeometry(0.21, 0.4, 0.66, 16, 1, true));
 const SLEEVE = () => geo('sleeve', () => new THREE.CylinderGeometry(0.07, 0.16, 0.36, 10, 1, true));
@@ -274,7 +275,12 @@ function buildQuad(L, M) {
   part(head, SPH(), M.get(0x1a1a1a), [0, -0.02, 0.32 * bulky], 0.035);
   eyes(head, M, L, 0.06, 0.17 * bulky, 0.1 * bulky);
   const ear = L.ear || 'wolf';
-  for (const s of [-1, 1]) {
+  if (L.shell) { // đầu rùa: nhỏ, cổ vươn, mỏ cứng, không tai
+    head.scale.set(0.72, 0.68, 0.95); head.position.set(0, 0.12 * bulky, 0.8);
+    part(torso, CAP(), body, [0, 0.03, 0.6], [0.13 * bulky, 0.2, 0.12 * bulky], [1.2, 0, 0]);
+    part(head, CONE(), M.get(0xd8c890), [0, -0.09, 0.32 * bulky], [0.09, 0.12, 0.07], [2.2, 0, 0]);
+    if (L.snake) for (const s of [-1, 1]) part(head, CONE(), acc, [0.09 * s, 0.2, -0.08], [0.04, 0.26, 0.04], [-0.7, 0, -0.2 * s]);
+  } else for (const s of [-1, 1]) {
     if (ear === 'long') part(head, CAP(), body, [0.08 * s, 0.32, -0.04], [0.06, 0.2, 0.035], [-0.2, 0, 0.15 * s]);
     else if (ear === 'round') part(head, SPH(), body, [0.15 * s * bulky, 0.17 * bulky, -0.02], 0.07 * bulky);
     else if (ear === 'cat') part(head, CONE(), body, [0.12 * s, 0.2, 0], [0.06, 0.12, 0.05]);
@@ -290,6 +296,47 @@ function buildQuad(L, M) {
     part(p, CAP(), body, [0, -len / 2, 0], [0.09 * bulky, len / 2, 0.09 * bulky]);
     part(p, SPH(), acc, [0, -len, 0.03], [0.08 * bulky, 0.05, 0.1 * bulky]);
     legs.push(p);
+  }
+  if (L.shell) { // mai rùa: vòm lớn, gờ viền, các mảng nổi
+    const sm = M.get(L.shell), rim = M.get(L.acc), w = 0.5 * bulky, hh = 0.42 * bulky;
+    part(torso, DOME(), sm, [0, 0.02, -0.04], [w, hh, 0.66]);
+    part(torso, TOR(), rim, [0, 0.03, -0.04], [w * 0.86, 0.58, 0.2], [Math.PI / 2, 0, 0]);
+    const plate = M.get(L.acc, L.glow ? { emissive: L.glow, emissiveIntensity: 0.3 } : {});
+    for (const [x, z] of [[0, 0], [0, 0.34], [0, -0.34], [0.27, 0.17], [-0.27, 0.17], [0.27, -0.17], [-0.27, -0.17]]) {
+      const y = Math.sqrt(Math.max(0, 1 - x * x / 0.25 - z * z / 0.44)) * hh;
+      part(torso, DOD(), plate, [x * bulky, y + 0.01, z - 0.04], [0.11 * bulky, 0.045, 0.11], [z * 1.1, 0, -x * 1.6]);
+    }
+  }
+  if (L.mane) { // bờm sư tử: hai vòng lông quanh đầu
+    const mm = M.get(L.mane);
+    for (let r = 0; r < 2; r++) for (let i = 0; i < 11; i++) {
+      const a = i / 11 * Math.PI * 2 + r * 0.28, d = (0.23 + r * 0.04) * bulky;
+      part(head, CONE(), mm, [Math.sin(a) * d, Math.cos(a) * d - 0.02, -0.02 - r * 0.12], [0.085 * bulky, 0.24 * bulky, 0.07 * bulky], [-0.35 - r * 0.25, 0, -a]);
+    }
+    part(head, SPH(), mm, [0, -0.02, -0.14], [0.27 * bulky, 0.27 * bulky, 0.16]);
+  }
+  if (L.antler) { // gạc hươu phân nhánh
+    const am = M.get(L.antler, { emissive: L.glow ?? 0x000000, emissiveIntensity: 0.3 });
+    for (const s of [-1, 1]) {
+      const a = grp(head, [0.07 * s, 0.17, -0.02]); a.rotation.set(-0.35, 0, -0.45 * s);
+      part(a, CAP(), am, [0, 0.2, 0], [0.032, 0.21, 0.032]);
+      part(a, CAP(), am, [0.07 * s, 0.24, 0.05], [0.022, 0.11, 0.022], [0.7, 0, -0.5 * s]);
+      part(a, CAP(), am, [-0.04 * s, 0.42, 0.03], [0.022, 0.11, 0.022], [0.5, 0, 0.5 * s]);
+      part(a, CAP(), am, [0.06 * s, 0.44, -0.04], [0.022, 0.12, 0.022], [-0.4, 0, -0.5 * s]);
+    }
+  }
+  const snake = [];
+  if (L.snake) { // rắn quấn trên mai (Huyền Vũ)
+    const sm = M.get(L.snake), se = M.get(0xffe25a, { emissive: 0xffc020, emissiveIntensity: 0.8 });
+    let sp = grp(torso, [0, 0.36 * bulky, -0.42]); sp.rotation.x = 0.25;
+    part(torso, TOR(), sm, [0, 0.27 * bulky, -0.08], [0.36, 0.42, 0.28], [Math.PI / 2, 0, 0]);
+    for (let i = 0; i < 6; i++) {
+      const sg = grp(sp, i ? [0, 0.15, 0] : [0, 0, 0]); part(sg, CAP(), sm, [0, 0.07, 0], [0.068 - i * 0.004, 0.095, 0.068 - i * 0.004]);
+      snake.push(sg); sp = sg;
+    }
+    const sh = grp(sp, [0, 0.17, 0.05]); part(sh, SPH(), sm, [0, 0, 0.04], [0.085, 0.065, 0.13]);
+    for (const s of [-1, 1]) part(sh, SPH(), se, [0.05 * s, 0.035, 0.1], 0.022);
+    part(sh, BOX(), M.get(0xe03a4a), [0, -0.03, 0.2], [0.014, 0.008, 0.1]);
   }
   // đuôi
   const tails = [];
@@ -315,6 +362,7 @@ function buildQuad(L, M) {
       if (st.mode === 'atk') lunge = Math.sin(Math.min(1, st.p) * Math.PI);
       torso.rotation.x = lunge * 0.25; torso.position.z = lunge * 0.3; head.rotation.x -= lunge * 0.35;
       for (let i = 0; i < tails.length; i++) tails[i].rotation.y = Math.sin(t * 3 + i) * 0.25;
+      for (let i = 0; i < snake.length; i++) { snake[i].rotation.z = Math.sin(t * 1.8 - i * 0.8) * 0.16; snake[i].rotation.x = (i < 3 ? -0.05 : 0.42) + lunge * 0.2; }
     },
   };
 }
@@ -398,51 +446,122 @@ function buildBiped(L, M) {
   };
 }
 
-function wingShape() {
-  const s = new THREE.Shape();
-  s.moveTo(0, 0); s.quadraticCurveTo(0.5, 0.35, 1.05, 0.15); s.lineTo(0.95, 0.02); s.lineTo(1.0, -0.08); s.lineTo(0.82, -0.12);
-  s.lineTo(0.85, -0.22); s.lineTo(0.62, -0.22); s.lineTo(0.6, -0.3); s.quadraticCurveTo(0.3, -0.25, 0, -0.12); s.lineTo(0, 0);
-  return new THREE.ShapeGeometry(s);
-}
-function buildFlyer(L, M) {
-  const g = new THREE.Group();
-  const body = M.get(L.body), acc = M.get(L.acc, L.glow ? { emissive: L.glow, emissiveIntensity: 0.4 } : {});
-  const wingM = M.get(L.body, { side: THREE.DoubleSide });
-  const fly = grp(g, [0, 1.5, 0]);
-  part(fly, SPH(), body, [0, 0, 0], [0.22, 0.22, 0.38]);
-  part(fly, SPH(), acc, [0, -0.06, 0.06], [0.16, 0.15, 0.28]);
-  const head = grp(fly, [0, 0.14, 0.36]);
-  part(head, SPH(), body, [0, 0, 0], 0.16);
-  part(head, CONE(), M.get(0xf2c14a), [0, -0.02, 0.2], [0.05, 0.16, 0.05], [Math.PI / 2, 0, 0]);
-  eyes(head, M, L, 0.04, 0.12, 0.08, 0.035);
-  part(head, CONE(), acc, [0, 0.16, -0.06], [0.04, 0.16, 0.04], [-0.6, 0, 0]);
-  const wg = geo('wing', wingShape);
+// dáng cánh theo loài: chim thường, én (hẹp dài), chim săn (rộng, đầu cánh xòe), phượng (nhiều lớp), bướm
+const shapeGeo = f => { const s = new THREE.Shape(); f(s); return new THREE.ShapeGeometry(s, 8); };
+const WINGS = {
+  song: () => shapeGeo(s => { s.moveTo(0, 0.02); s.quadraticCurveTo(0.4, 0.3, 0.8, 0.1); s.quadraticCurveTo(0.8, -0.12, 0.6, -0.2); s.quadraticCurveTo(0.3, -0.3, 0, -0.18); }),
+  swallow: () => shapeGeo(s => { s.moveTo(0, 0.04); s.quadraticCurveTo(0.5, 0.42, 1.25, -0.22); s.quadraticCurveTo(0.7, 0.02, 0.42, -0.1); s.quadraticCurveTo(0.2, -0.2, 0, -0.16); }),
+  raptor: () => shapeGeo(s => {
+    s.moveTo(0, 0.08); s.quadraticCurveTo(0.45, 0.42, 1.0, 0.28);
+    for (const [x, y, u, v] of [[1.5, 0.16, 1.12, 0.1], [1.52, -0.02, 1.1, -0.02], [1.42, -0.2, 1.0, -0.12], [1.24, -0.34, 0.86, -0.2]]) { s.lineTo(x, y); s.lineTo(u, v); }
+    s.lineTo(0.8, -0.38); s.quadraticCurveTo(0.4, -0.34, 0, -0.24);
+  }),
+  phoenix: () => shapeGeo(s => {
+    s.moveTo(0, 0.06); s.quadraticCurveTo(0.4, 0.62, 1.3, 0.55);
+    for (let i = 0; i < 6; i++) { const k = i / 5; s.quadraticCurveTo(1.25 - k * 0.75, 0.3 - k * 0.42, 1.28 - k * 0.8, 0.12 - k * 0.72); s.lineTo(1.02 - k * 0.72, 0.1 - k * 0.42); }
+    s.lineTo(0, -0.2);
+  }),
+  bug: () => shapeGeo(s => { s.moveTo(0, 0); s.bezierCurveTo(0.3, 0.3, 0.85, 0.25, 0.8, 0); s.bezierCurveTo(0.75, -0.2, 0.3, -0.12, 0, 0); }),
+  flyUp: () => shapeGeo(s => { s.moveTo(0, 0); s.bezierCurveTo(0.2, 0.55, 0.85, 0.85, 1.0, 0.5); s.bezierCurveTo(1.05, 0.15, 0.6, 0.0, 0, 0); }),
+  flyLo: () => shapeGeo(s => { s.moveTo(0, 0); s.bezierCurveTo(0.5, 0.05, 0.85, -0.2, 0.7, -0.5); s.bezierCurveTo(0.62, -0.62, 0.55, -0.45, 0.45, -0.5); s.bezierCurveTo(0.25, -0.55, 0.1, -0.3, 0, 0); }),
+  plume: () => shapeGeo(s => { s.moveTo(-0.03, 0); s.quadraticCurveTo(-0.12, 0.6, -0.1, 0.95); s.quadraticCurveTo(-0.16, 1.2, 0, 1.34); s.quadraticCurveTo(0.16, 1.2, 0.1, 0.95); s.quadraticCurveTo(0.12, 0.6, 0.03, 0); }),
+};
+const WG = k => geo('wing_' + k, WINGS[k]);
+// côn trùng: đom đóm & bướm
+function buildBug(L, M) {
+  const g = new THREE.Group(), fly = grp(g, [0, 1.4, 0]), bf = L.bird === 'butterfly';
+  const body = M.get(bf ? 0x3a2a3a : L.body), acc = M.get(L.acc, { emissive: L.glow ?? 0, emissiveIntensity: bf ? 0.25 : 1.1, side: THREE.DoubleSide }), wm = M.get(bf ? L.body : 0xe8f8ff, { side: THREE.DoubleSide, emissive: L.glow ?? 0, emissiveIntensity: 0.18 });
+  part(fly, SPH(), body, [0, 0, 0.12], bf ? [0.1, 0.1, 0.2] : [0.19, 0.17, 0.24]);
+  part(fly, SPH(), bf ? body : acc, [0, -0.02, -0.24], bf ? [0.075, 0.075, 0.3] : [0.2, 0.19, 0.3]);
+  if (!bf) for (let i = 0; i < 2; i++) part(fly, TOR(), body, [0, -0.02, -0.16 - i * 0.14], [0.18, 0.17, 0.06]);
+  const head = grp(fly, [0, 0.03, 0.36]); part(head, SPH(), body, [0, 0, 0], 0.13);
+  const em = M.get(0xffffff, { emissive: 0xffffff, emissiveIntensity: 0.3 });
+  for (const s of [-1, 1]) {
+    part(head, SPH(), em, [0.08 * s, 0.03, 0.07], 0.055); part(head, SPH(), M.get(0x141414), [0.09 * s, 0.03, 0.115], 0.028);
+    part(head, CAP(), body, [0.06 * s, 0.17, 0.08], [0.012, 0.12, 0.012], [0.5, 0, -0.35 * s]); part(head, SPH(), acc, [0.105 * s, 0.28, 0.14], 0.028);
+    for (let i = 0; i < 3; i++) part(fly, CAP(), body, [0.12 * s, -0.17, 0.2 - i * 0.12], [0.012, 0.08, 0.012], [0, 0, 0.4 * s]);
+  }
   const wings = [-1, 1].map(s => {
-    const p = grp(fly, [0.15 * s, 0.08, 0.05]);
-    const w = new THREE.Mesh(wg, wingM); w.castShadow = true;
-    w.rotation.x = -Math.PI / 2; w.scale.set(s, 1, 1); w.scale.multiplyScalar(0.85);
-    w.position.z = 0.15;
-    p.add(w);
-    const tipM = new THREE.Mesh(wg, acc); tipM.rotation.x = -Math.PI / 2; tipM.scale.set(0.45 * s, 0.6, 0.6); tipM.position.set(0.5 * s, 0.01, 0.02); p.add(tipM);
+    const p = grp(fly, [0.07 * s, 0.1, 0.1]);
+    const add = (k, sc, m, y, z, x = 0) => { const w = part(p, WG(k), m, [x * s, y, z], [sc * s, sc, sc], [-Math.PI / 2, 0, 0]); return w; };
+    if (bf) { add('flyUp', 1.05, wm, 0, 0); add('flyLo', 1.05, wm, -0.01, 0.04); add('flyUp', 0.55, acc, 0.012, -0.1, 0.22); add('flyLo', 0.5, acc, 0.006, 0.12, 0.2); }
+    else { add('bug', 0.95, wm, 0, 0); const w = add('bug', 0.7, wm, -0.02, 0.1); w.rotation.z = -0.5 * s; }
     return p;
   });
-  const tails = [];
-  const tl = L.tailLong ? 5 : 1;
-  for (let i = -1; i <= 1; i++) {
-    let tp = grp(fly, [i * 0.06, 0.02, -0.32]);
-    for (let j = 0; j < tl; j++) {
-      const seg = grp(tp, j ? [0, 0, -0.22] : [0, 0, 0]);
-      const pm = part(seg, PLANE(), j === tl - 1 ? acc : wingM, [0, 0, -0.11], [0.1, 0.24, 1], [-Math.PI / 2, 0, 0]);
-      pm.material.side = THREE.DoubleSide;
-      seg.rotation.y = i * 0.25;
-      tails.push({ seg, j }); tp = seg;
-    }
+  wings[0].rotation.z = bf ? -0.8 : -0.35; wings[1].rotation.z = bf ? 0.8 : 0.35;
+  return { g, height: 1.8, radius: 0.45, flyer: true, anim(st, t, dt, sp) {
+    const f = bf ? 0.35 + Math.sin(t * (st.mode === 'atk' ? 14 : 7)) * 0.75 : 0.2 + Math.sin(t * 42) * 0.45;
+    wings[0].rotation.z = -f; wings[1].rotation.z = f;
+    const k = st.mode === 'atk' ? Math.sin(Math.min(1, st.p) * Math.PI) : 0;
+    fly.position.set(Math.sin(t * 1.7) * 0.12, 1.4 + Math.sin(t * 2.9) * 0.16 - k * 0.7, k * 0.6); fly.rotation.x = Math.min(0.25, sp * 0.04) + k * 0.4;
+  } };
+}
+function buildFlyer(L, M) {
+  const kind = L.bird || 'song';
+  if (kind === 'butterfly' || kind === 'firefly') return buildBug(L, M);
+  const ph = kind === 'phoenix', ra = kind === 'raptor', sw = kind === 'swallow', pt = kind === 'pheasant', cr = kind === 'crow';
+  const g = new THREE.Group();
+  const DS = { side: THREE.DoubleSide };
+  const body = M.get(L.body), acc = M.get(L.acc, L.glow ? { emissive: L.glow, emissiveIntensity: 0.4 } : {});
+  const wingM = M.get(L.body, DS), accM = M.get(L.acc, L.glow ? { ...DS, emissive: L.glow, emissiveIntensity: 0.4 } : DS);
+  const beakM = M.get(cr ? 0x3a3036 : 0xf2c14a), claw = M.get(cr ? 0x3a3036 : 0xe0a030);
+  const fly = grp(g, [0, 1.5, 0]);
+  const w = ra ? 0.26 : sw ? 0.17 : pt ? 0.25 : ph ? 0.2 : 0.21;
+  part(fly, SPH(), body, [0, 0, 0], [w, w, sw ? 0.36 : 0.4]);
+  part(fly, SPH(), acc, [0, -0.06, 0.08], [w * 0.8, w * 0.75, 0.28]);
+  // cổ & đầu: phượng và trĩ cổ dài, chim săn đầu to cúi thấp
+  const nk = ph ? 0.3 : pt ? 0.2 : 0;
+  if (nk) { part(fly, CAP(), body, [0, 0.1 + nk * 0.4, 0.34], [0.085, nk * 0.75 + 0.08, 0.085], [0.5, 0, 0]); part(fly, SPH(), acc, [0, 0.06, 0.3], [0.13, 0.12, 0.12]); }
+  const head = grp(fly, [0, 0.12 + nk, 0.36 + nk * 0.55]);
+  const hr = ra ? 0.18 : ph || pt ? 0.125 : 0.155;
+  part(head, SPH(), body, [0, 0, 0], [hr, hr * 0.95, hr * 1.1]);
+  eyes(head, M, L, hr * 0.25, hr * 0.78, hr * 0.55, 0.034);
+  if (ra) { // mỏ khoằm, chân mày dữ
+    part(head, SPH(), beakM, [0, -0.02, 0.2], [0.055, 0.06, 0.1]); part(head, CONE(), beakM, [0, -0.09, 0.275], [0.04, 0.13, 0.04], [Math.PI - 0.25, 0, 0]);
+    for (const s of [-1, 1]) part(head, BOX(), acc, [0.09 * s, 0.1, 0.12], [0.1, 0.03, 0.12], [0.2, 0, -0.35 * s]);
+    for (let i = 0; i < 3; i++) part(head, CONE(), acc, [0, 0.13 - i * 0.05, -0.12 - i * 0.05], [0.05, 0.2, 0.04], [-1.2 - i * 0.25, 0, 0]);
+  } else part(head, CONE(), beakM, [0, -0.02, hr + (cr ? 0.09 : 0.05)], [cr ? 0.055 : 0.04, cr ? 0.26 : 0.15, cr ? 0.06 : 0.04], [Math.PI / 2, 0, 0]);
+  if (ph) for (let i = -1; i <= 1; i++) { // mào phượng: ba sợi có hạt sáng
+    const c = grp(head, [0.03 * i, 0.1, -0.03]); c.rotation.set(-0.55, 0, -0.35 * i);
+    part(c, CAP(), acc, [0, 0.13, 0], [0.013, 0.13, 0.013]); part(c, SPH(), acc, [0, 0.27, 0], [0.045, 0.06, 0.045]);
   }
+  if (pt) { part(head, CONE(), acc, [0, 0.13, -0.1], [0.05, 0.26, 0.04], [-1.1, 0, 0]); for (const s of [-1, 1]) part(head, SPH(), M.get(0xe0242a), [0.075 * s, -0.02, 0.07], [0.04, 0.055, 0.05]); }
+  if (kind === 'song') part(head, CONE(), acc, [0, 0.16, -0.05], [0.04, 0.16, 0.04], [-0.6, 0, 0]);
+  if (sw) part(head, SPH(), M.get(0xd8543a), [0, -0.07, 0.08], [0.08, 0.06, 0.08]);
+  for (const s of [-1, 1]) { // chân co
+    part(fly, CAP(), claw, [0.09 * s, -w - 0.02, -0.06], [0.02, ra ? 0.1 : 0.06, 0.02], [0.7, 0, 0]);
+    if (ra) for (let i = -1; i <= 1; i++) part(fly, CONE(), claw, [0.09 * s + i * 0.035, -w - 0.12, 0.02], [0.018, 0.1, 0.018], [2.4, 0, 0]);
+  }
+  const wk = ph ? 'phoenix' : ra ? 'raptor' : sw ? 'swallow' : 'song', ws = ph ? 0.95 : ra ? 0.85 : pt ? 0.75 : 0.95;
+  const wings = [-1, 1].map(s => {
+    const p = grp(fly, [w * 0.6 * s, 0.08, 0.05]);
+    part(p, WG(wk), accM, [0, -0.012, 0.09], [ws * s, ws, ws], [-Math.PI / 2, 0, 0]); // lớp lông ngoài màu nhấn
+    part(p, WG(wk), wingM, [0, 0.008, 0.04], [ws * 0.8 * s, ws * 0.82, ws], [-Math.PI / 2, 0, 0]);
+    return p;
+  });
+  wings[0].rotation.z = -0.5; wings[1].rotation.z = 0.5;
+  const tails = [];
+  const flat = [-Math.PI / 2, 0, 0], end = z => [0, 0, z];
+  if (ph || pt) { // lông đuôi dài có "mắt" ở chót
+    const n = ph ? 5 : 3;
+    for (let i = 0; i < n; i++) {
+      const u = i - (n - 1) / 2, l = (ph ? 1.15 : 1.0) - Math.abs(u) * (ph ? 0.14 : 0.3);
+      let tp = grp(fly, [u * 0.04, 0.02, -0.32]);
+      for (let j = 0; j < 4; j++) {
+        const sg = grp(tp, j ? end(-0.3 * l) : end(0)); if (!j) sg.rotation.y = -u * (ph ? 0.3 : 0.12);
+        part(sg, PLANE(), j % 2 ? accM : wingM, [0, 0, -0.15 * l], [ph ? 0.1 : 0.13, 0.31 * l, 1], flat);
+        if (j === 3) { part(sg, SPH(), accM, [0, 0, -0.36 * l], [0.12, 0.02, 0.16]); part(sg, SPH(), wingM, [0, 0.012, -0.36 * l], [0.055, 0.02, 0.08]); }
+        tails.push({ seg: sg, j }); tp = sg;
+      }
+    }
+  } else if (sw) for (const s of [-1, 1]) { const sg = grp(fly, [0.03 * s, 0, -0.3]); sg.rotation.y = -0.28 * s; part(sg, CONE(), body, [0, 0, -0.3], [0.045, 0.66, 0.012], [-Math.PI / 2, 0, 0]); tails.push({ seg: sg, j: 0 }); }
+  else for (let i = -2; i <= 2; i++) { const sg = grp(fly, [i * 0.03, 0, -0.3]); sg.rotation.y = -i * (ra ? 0.24 : 0.17); part(sg, WG('plume'), i % 2 ? accM : wingM, [0, i % 2 ? -0.01 : 0, 0], [ra ? 0.75 : 0.5, ra ? 0.42 : 0.3, 1], flat); tails.push({ seg: sg, j: 0 }); }
+  const spd = ra ? 5 : ph ? 5.5 : sw ? 13 : 10, amp = ra || ph ? 0.5 : 0.7;
   return {
     g, height: 2.0, radius: 0.5, flyer: true,
     anim(st, t, dt, sp) {
-      const f = Math.sin(t * (st.mode === 'atk' ? 16 : 9));
-      wings[0].rotation.z = f * 0.7; wings[1].rotation.z = -f * 0.7;
+      const f = 0.1 + Math.sin(t * (st.mode === 'atk' ? 16 : spd)) * amp;
+      wings[0].rotation.z = -f; wings[1].rotation.z = f;
       fly.position.y = 1.5 + Math.sin(t * 2.5) * 0.12;
       fly.rotation.x = Math.min(0.35, sp * 0.05);
       if (st.mode === 'atk') { const k = Math.sin(Math.min(1, st.p) * Math.PI); fly.position.y -= k * 0.8; fly.position.z = k * 0.6; fly.rotation.x = 0.6 * k; }

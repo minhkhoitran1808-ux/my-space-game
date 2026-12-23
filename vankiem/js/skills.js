@@ -629,7 +629,7 @@ function react(g, src, tgt, rid, el) {
   if (src.isPlayer) {
     if (shown) { sfx('react', el); vib('react'); }
     if (discover(rid)) emit('discover', rid);
-    emit('react', rid);
+    emit('react', rid); track('react');
   }
   if (rid === 'vankiempha') {
     const n = M.kiem?.n || 3; delete M.kiem;

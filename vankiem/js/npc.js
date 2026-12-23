@@ -1,0 +1,129 @@
+// Vân Kiếm Lục — cư dân Tân Thủ Thôn: dựng người, gộp khối thành một lưới để vẽ nhẹ, bảng tên & dấu nhiệm vụ
+import * as THREE from 'three';
+import { buildHero, buildCreature, part, SPH, gradMap } from './models.js';
+import { patch } from './look.js';
+import { NPCS } from './data.js';
+
+// gộp mọi lưới con dùng chung vật liệu thành một (giảm mạnh số lệnh vẽ)
+export function mergeByMat(root) {
+  root.updateMatrixWorld(true);
+  const inv = root.matrixWorld.clone().invert(), by = new Map(), old = [];
+  root.traverse(o => {
+    if (!o.isMesh || Array.isArray(o.material)) return;
+    const k = o.material.uuid + (o.castShadow ? 1 : 0) + (o.receiveShadow ? 1 : 0);
+    if (!by.has(k)) by.set(k, { m: o.material, c: o.castShadow, r: o.receiveShadow, l: [] });
+    by.get(k).l.push(o); old.push(o);
+  });
+  const out = [];
+  for (const { m, c, r, l } of by.values()) {
+    const g = joinGeo(l, inv, false);
+    const mesh = new THREE.Mesh(g, m); mesh.castShadow = c; mesh.receiveShadow = r; out.push(mesh);
+  }
+  for (const o of old) { o.removeFromParent(); o.geometry.dispose(); }
+  root.clear(); root.add(...out);
+}
+function joinGeo(list, inv, color) {
+  const gs = list.map(o => {
+    const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+    return [g, o.material];
+  });
+  const n = gs.reduce((a, [g]) => a + g.attributes.position.count, 0);
+  const P = new Float32Array(n * 3), N = new Float32Array(n * 3), T = new Float32Array(n * 2), C = color ? new Float32Array(n * 3) : null;
+  let i = 0;
+  for (const [g, m] of gs) {
+    const k = g.attributes.position.count;
+    P.set(g.attributes.position.array.subarray(0, k * 3), i * 3); N.set(g.attributes.normal.array.subarray(0, k * 3), i * 3);
+    if (g.attributes.uv) T.set(g.attributes.uv.array.subarray(0, k * 2), i * 2);
+    if (C) for (let j = 0; j < k; j++) { C[(i + j) * 3] = m.color.r; C[(i + j) * 3 + 1] = m.color.g; C[(i + j) * 3 + 2] = m.color.b; }
+    i += k; g.dispose();
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(T, 2)); if (C) g.setAttribute('color', new THREE.BufferAttribute(C, 3));
+  g.computeBoundingSphere();
+  return g;
+}
+// một mẫu vật (người, thú) -> đúng một lưới, màu nằm trong đỉnh
+function bake(root) {
+  root.updateMatrixWorld(true);
+  const l = []; const walk = o => { if (!o.visible) return; if (o.isMesh) l.push(o); o.children.forEach(walk); }; walk(root);
+  const mesh = new THREE.Mesh(joinGeo(l, root.matrixWorld.clone().invert(), true), patch(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: gradMap(), side: THREE.DoubleSide }), { rim: true }));
+  mesh.castShadow = true;
+  return mesh;
+}
+
+function label(txt, sub) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  const x = c.getContext('2d'); x.textAlign = 'center'; x.lineJoin = 'round'; x.strokeStyle = 'rgba(8,18,16,.9)';
+  x.font = '700 50px "Noto Serif", serif'; x.lineWidth = 10; x.strokeText(txt, 256, 54); x.fillStyle = '#ffe9b0'; x.fillText(txt, 256, 54);
+  x.font = '600 34px "Be Vietnam Pro", sans-serif'; x.lineWidth = 8; x.strokeText(sub, 256, 104); x.fillStyle = '#a9e6d4'; x.fillText(sub, 256, 104);
+  return sprite(c, 2.6, 0.65);
+}
+function mark(ch, col) {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '900 112px "Noto Serif", serif'; x.lineWidth = 16; x.lineJoin = 'round';
+  x.strokeStyle = '#3a2408'; x.strokeText(ch, 64, 66); x.fillStyle = col; x.fillText(ch, 64, 66);
+  return sprite(c, 0.8, 0.8);
+}
+function sprite(c, w, h) {
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false, fog: false })); s.scale.set(w, h, 1); s.renderOrder = 8;
+  return s;
+}
+
+function person(D) {
+  const h = buildHero(D.look);
+  h.sword.visible = false; h.rib.forEach(r => (r.visible = false));
+  h.pose({ mode: 'idle', t: 0.4, spd: 0 }, 9);
+  const [L, R] = h.arms, M = h.M, box = new THREE.BoxGeometry(1, 1, 1), cyl = new THREE.CylinderGeometry(1, 1, 1, 10), cone = new THREE.ConeGeometry(1, 1, 14);
+  const wood = M.get(0x7a4a2a), iron = M.get(0x5a6068);
+  L.sh.rotation.set(0.05, 0, -0.12); L.el.rotation.x = -0.15; R.sh.rotation.set(0.05, 0, 0.12); R.el.rotation.x = -0.15;
+  if (D.prop === 'elder') {
+    const w = M.get(0xf0efe8); part(h.head, cone, w, [0, -0.25, 0.12], [0.1, 0.36, 0.05], [Math.PI, 0, 0]);
+    for (const s of [-1, 1]) part(h.head, box, w, [0.05 * s, -0.06, 0.165], [0.08, 0.025, 0.02], [0, 0, -0.35 * s]);
+    R.sh.rotation.set(-0.75, 0, 0.1); R.el.rotation.x = -0.6; // chống gậy
+    part(h.root, cyl, wood, [0.36, 0.85, 0.52], [0.03, 1.7, 0.03]); part(h.root, SPH(), M.get(0x6fd0a8), [0.36, 1.74, 0.52], 0.08);
+  } else if (D.prop === 'smith') {
+    part(h.head, cone, M.get(0x2a1c14), [0, -0.17, 0.11], [0.12, 0.18, 0.06], [Math.PI, 0, 0]);
+    part(h.skirt, box, M.get(0x5a3622), [0, -0.2, 0.31], [0.36, 0.66, 0.03], [-0.28, 0, 0]);
+    R.sh.rotation.set(-0.5, 0, 0.2); R.el.rotation.x = -1.2;
+    part(R.hand, cyl, wood, [0, 0, 0.16], [0.025, 0.6, 0.025], [Math.PI / 2, 0, 0]); part(R.hand, box, iron, [0, 0, 0.45], [0.16, 0.3, 0.16]);
+  } else if (D.prop === 'hat') {
+    part(h.head, cone, M.get(0xd8b870), [0, 0.22, 0], [0.42, 0.22, 0.42]);
+    L.sh.rotation.set(-0.6, 0, 0.35); L.el.rotation.x = -1.1; R.sh.rotation.set(-0.6, 0, -0.35); R.el.rotation.x = -1.1;
+    part(h.chest, box, M.get(0xc0392b), [0, 0.22, 0.42], [0.3, 0.2, 0.2]);
+  } else if (D.prop === 'gourd') {
+    const o = M.get(0xc98a3a); part(h.hips, SPH(), o, [-0.3, -0.12, 0.1], 0.1); part(h.hips, SPH(), o, [-0.3, 0.02, 0.1], 0.065);
+    part(h.chest, box, M.get(0x8a6a42), [0, 0.3, -0.32], [0.42, 0.5, 0.26]);
+    for (let i = 0; i < 4; i++) part(h.chest, cone, M.get(0x6fb050), [-0.14 + i * 0.09, 0.64, -0.32], [0.05, 0.22, 0.05], [0, 0, (i - 1.5) * 0.2]);
+  } else if (D.prop === 'sword') {
+    h.sword.visible = true; h.arms[1].sh.rotation.set(-0.5, 0, 0.15); h.arms[1].el.rotation.x = -0.5; h.sword.rotation.set(-0.2 + Math.PI / 2 * 1.5, 0, 0);
+  } else if (D.prop === 'pet') {
+    L.sh.rotation.set(-0.6, 0, -0.25); L.el.rotation.x = -0.9;
+    const c = buildCreature('quad', { body: 0xf4f1ea, acc: 0xffb3c6, ear: 'long', size: 0.6, legs: 0.5 }); c.root.position.set(0.8, 0, 0.35); c.root.rotation.y = -0.4; h.root.add(c.root);
+  }
+  const mesh = bake(h.root); h.M.dispose();
+  [box, cyl, cone].forEach(g => g.dispose());
+  return mesh;
+}
+
+// dựng cư dân; trả về danh sách để game dò khoảng cách. quest(id) -> 'done' | 'new' | ''
+export function buildNpcs(world, G, heightAt) {
+  world.npcs = NPCS.map((D, i) => {
+    const g = new THREE.Group(); g.position.set(D.x, heightAt(D.x, D.z) + 0.03, D.z); g.rotation.y = D.yaw; G.add(g);
+    const mesh = person(D); g.add(mesh);
+    const lb = label(D.n, D.job); lb.position.y = 2.35; g.add(lb);
+    const N = { D, pos: g.position, root: g, mesh, lb };
+    if (D.quest) { N.m1 = mark('!', '#ffd23a'); N.m2 = mark('?', '#8affc0'); for (const m of [N.m1, N.m2]) { m.position.y = 3.0; m.visible = false; g.add(m); } }
+    world.colliders.push({ x: D.x, z: D.z, r: 0.45 });
+    world.anim.push({ o: g, f: (o, t, dt, c) => {
+      const dx = c.x - D.x, dz = c.z - D.z, d = Math.hypot(dx, dz);
+      const want = d < 6 ? Math.atan2(dx, dz) : D.yaw, df = Math.atan2(Math.sin(want - o.rotation.y), Math.cos(want - o.rotation.y));
+      o.rotation.y += df * Math.min(1, dt * 4);
+      mesh.scale.y = 1 + Math.sin(t * 2 + i) * 0.008; mesh.rotation.z = Math.sin(t * 0.9 + i * 2) * 0.012;
+      lb.visible = d < 16;
+      if (N.m1) { N.m1.position.y = N.m2.position.y = 3.05 + Math.sin(t * 3) * 0.1; }
+    } });
+    return N;
+  });
+}

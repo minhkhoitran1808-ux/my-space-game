@@ -1,5 +1,6 @@
 // Vân Kiếm Lục — Tân Thủ Thôn: làng nơi người chơi xuất hiện & hồi sinh ở mỗi vùng đất
 import * as THREE from 'three';
+import { mergeByMat, buildNpcs } from './npc.js';
 
 // vùng làng (hình chữ nhật) — san phẳng đất, không mọc cây, không sinh quái
 export const VILLAGE = { x0: -16, x1: 16, z0: -13, z1: 25 };
@@ -196,5 +197,7 @@ export function buildVillage(world, G, kind, heightAt, tmat) {
   stall(-7.0, -8.6, Math.PI / 2 - 0.2);
   for (const [x, z] of [[-2.4, -10], [2.4, -10], [-2.4, 0], [2.4, 0], [-2.6, 15], [2.6, 15]]) lampPost(x, z);
   crates(7.8, 1.5); crates(-7.6, 10.5);
+  mergeByMat(V); // ~380 khối rời -> hơn chục lưới
+  buildNpcs(world, G, heightAt);
   return V;
 }

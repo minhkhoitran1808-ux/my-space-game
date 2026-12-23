@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — trạng thái người chơi: lưu, chỉ số, trang bị, gacha, tiến trình
 import {
-  SLOTS, SLOT_BY, GRADES, SUBS, ITEM_NAMES, GRADE_PREFIX, DIVINE, DIVINE_BY, BEASTS, BEAST_BY, CRAR,
+  SLOTS, SLOT_BY, GRADES, SUBS, ITEM_NAMES, GRADE_PREFIX, DIVINE, DIVINE_BY, STORY, BEASTS, BEAST_BY, CRAR,
   GACHA, LEVEL_CAP, PILLS, expNeed, ACH, DAILY, SKILLS, SKILL_BY, GUARDS, PAGES_LEARN, tierCost, TIER_MAX,
 } from './data.js';
 
@@ -34,6 +34,7 @@ export function newSave() {
     pvp: { rating: 1000, w: 0, l: 0, honor: 0 },
     set: { autoSalvage: 0, autoPotion: true, quality: 'auto', qv: 1, camShake: true, style: 'vivid', sfx: 0.8, mus: 0.5, vib: true },
     tutorial: 0,
+    quest: { i: 0, base: 0 }, // chính tuyến: bước hiện tại & mốc đếm lúc nhận
     // kỹ năng: own = { id: bậc }, pages = tàn trang bí kíp, slots = 4 ô chủ động, codex = phản ứng đã khám phá
     skills: { own: { kiemkhi: 1 }, pages: {}, slots: ['kiemkhi', null, null, null], guard: 'kimquang', codex: {} },
     savedAt: 0, lastSeen: Date.now(),
@@ -390,6 +391,27 @@ export function achState(a) {
   const v = a.k === 'lv' ? S.lv : (S.cnt[a.k] || 0);
   return { i, v, done: i >= a.t.length, goal: a.t[i], reward: a.r[i], ready: i < a.t.length && v >= a.t[i] };
 }
+// ---------- chính tuyến ----------
+const storyCnt = g => S.cnt[g[0] === 'kills' ? 'kz' + g[2] : g[0]] || 0;
+export function storyState() {
+  const q = STORY[S.quest.i]; if (!q) return null;
+  const [k, goal, z] = q.g;
+  const v = k === 'talk' ? (S.quest.talk ? 1 : 0) : k === 'lv' ? S.lv : k === 'boss' ? (S.bossKilled[z] ? 1 : 0) : k === 'tower' ? S.tower.best
+    : k === 'slots' ? S.skills.slots.filter(Boolean).length : k === 'team' ? S.team.length : k === 'kills' && S.bossKilled[z] ? goal : storyCnt(q.g) - S.quest.base;
+  return { q, v: Math.min(goal, Math.max(0, v)), goal, ready: v >= goal };
+}
+export function claimStory() {
+  const s = storyState(); if (!s?.ready) return null;
+  const r = s.q.r;
+  S.stones += r.stones || 0; S.silver += r.silver || 0; S.iron += r.iron || 0; S.potions += r.potions || 0;
+  S.tickets.beast += r.beast || 0; S.tickets.weapon += r.weapon || 0;
+  const i = S.quest.i + 1, nx = STORY[i];
+  S.quest = { i, base: nx ? storyCnt(nx.g) : 0 };
+  emit('equip'); emit('story'); saveLocal();
+  return s.q;
+}
+export const rewardText = r => [[r.stones, 'Linh thạch'], [r.silver, 'Bạc'], [r.iron, 'Tinh thiết'], [r.potions, 'Hồi Huyết Đan'], [r.beast, 'vé Linh Thú'], [r.weapon, 'vé Thần Binh']]
+  .filter(x => x[0]).map(([n, t]) => `${n.toLocaleString('vi-VN')} ${t}`).join(' · ');
 export function claimAch(a) {
   const s = achState(a); if (!s.ready) return 0;
   S.ach[a.k] = s.i + 1; S.stones += s.reward; emit('equip'); return s.reward;
@@ -409,6 +431,7 @@ export function readyCount() {
   for (const a of ACH) if (achState(a).ready) n++;
   for (const d of DAILY) if (!S.daily.claimed[d.k] && (S.daily.prog[d.k] || 0) >= d.t) n++;
   if (!S.daily.login) n++;
+  if (storyState()?.ready) n++;
   return n;
 }
 export { expNeed, LEVEL_CAP };

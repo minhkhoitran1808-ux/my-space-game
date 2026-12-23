@@ -63,7 +63,7 @@ export class World {
     this.group = null;
     this.arena = null;
     this.colliders = [];
-    this.anim = []; this.fades = []; this.houses = [];
+    this.anim = []; this.fades = []; this.houses = []; this.npcs = [];
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x556655, 1.25);
     scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight(0xffffff, 2.3);
@@ -118,9 +118,9 @@ export class World {
   clear() {
     for (const g of [this.group, this.arena]) if (g) {
       this.scene.remove(g);
-      g.traverse(o => { if (o.isMesh || o.isInstancedMesh || o.isPoints || o.isLine) { o.geometry.dispose(); (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { for (const k of ['map', 'alphaMap', 'emissiveMap']) if (m[k] && !m[k].userData?.keep) m[k].dispose(); m.dispose(); }); } });
+      g.traverse(o => { if (o.isMesh || o.isInstancedMesh || o.isPoints || o.isLine || o.isSprite) { o.geometry.dispose(); (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { for (const k of ['map', 'alphaMap', 'emissiveMap']) if (m[k] && !m[k].userData?.keep) m[k].dispose(); m.dispose(); }); } });
     }
-    this.group = this.arena = null; this.colliders = []; this.anim = []; this.fades = []; this.houses = []; this.pathB = null;
+    this.group = this.arena = null; this.colliders = []; this.anim = []; this.fades = []; this.houses = []; this.npcs = []; this.pathB = null;
   }
 
   palette(pal) {

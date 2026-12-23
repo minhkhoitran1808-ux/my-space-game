@@ -1,13 +1,13 @@
 // Vân Kiếm Lục — giao diện: HUD, bảng chức năng, gacha, luận kiếm
 import {
-  ZONES, MOBS, SKILLS, SKILL_BY, ELEM, LINKS, LINK_WHEN, GUARDS, ULTS, REACTIONS, QI_MAX, BOOK_DROPS, PAGES_LEARN, TIER_MAX, tierCost, SLOTS, SLOT_BY, GRADES, STAT_NAMES, PCT_STATS, DIVINE, DIVINE_BY, BEASTS, BEAST_BY, CRAR,
+  ZONES, MOBS, SKILLS, SKILL_BY, ELEM, LINKS, LINK_WHEN, GUARDS, ULTS, REACTIONS, QI_MAX, BOOK_DROPS, PAGES_LEARN, TIER_MAX, tierCost, STORY, SLOTS, SLOT_BY, GRADES, STAT_NAMES, PCT_STATS, DIVINE, DIVINE_BY, BEASTS, BEAST_BY, CRAR,
   ROLE_NAMES, BSTAT_NAMES, SHIELD, TOWER_UNLOCK, towerFloor, GACHA, PILLS, REALMS, realmOf, ACH, DAILY, RANKS, rankOf, DAO_NAMES, LEVEL_CAP, VERSION,
 } from './data.js';
 import {
   S, on, emit, calcStats, power, powerSplit, powerWith, itemMain, itemName, equip, unequip, bestEquip, enhance, enhCost,
   ENH_MAX, refine, refineCost, salvage, salvageValue, pullBeast, pullWeapon, canStar, starUp, toggleTeam, teamSlots, achState, claimAch,
   claimDaily, claimLogin, readyCount, ensureDaily, canBreak, breakthrough, maxedRealm, pillFor, expNeed, saveLocal, wipe,
-  setState, rnd, ri, pick, track, beastMult, BAG_CAP, skillTier, canUpgrade, upgradeSkill, setSlot,
+  setState, rnd, ri, pick, track, beastMult, BAG_CAP, skillTier, canUpgrade, upgradeSkill, setSlot, storyState, claimStory, rewardText,
 } from './state.js';
 import { defaultKit, ultOf } from './skills.js';
 import { portrait } from './models.js';
@@ -94,6 +94,11 @@ export function initUI(game, net) {
   on('bottleneck', () => { if (!bottleT || performance.now() - bottleT > 30000) { bottleT = performance.now(); toast(S.lv >= LEVEL_CAP ? 'Đã đạt giới hạn cấp của bản này' : `Bình cảnh! Cần ${PILLS[pillFor()]} để đột phá (Nhân vật → Tu luyện)`); } });
   on('auto', v => { $('autoBtn').classList.toggle('on', v); $('autoBtn').setAttribute('aria-pressed', v); });
   on('zone', () => { closePanel(); renderZoneHud(); });
+  on('npc', D => { const b = $('npcBtn'); b.hidden = !D; if (D) b.lastElementChild.innerHTML = `Nói chuyện<small>${esc(D.n)}</small>`; });
+  on('talk', talk);
+  on('story', () => { const s = storyState(); if (s) feed(`Nhiệm vụ mới: ${s.q.n}`, '#e6c068'); });
+  $('npcBtn').onclick = () => { if (G.npcNear) talk(G.npcNear.D); };
+  $('story').onclick = () => { const s = storyState(); if (!s) return; if (s.ready || !s.q.go) openPanel('quest'); else openPanel(...s.q.go); };
   on('towerStart', () => { closePanel(); renderZoneHud(); });
   on('towerEnd', d => setTimeout(() => towerResult(d), d.win ? 1300 : 900));
   on('skills', () => { actIcons(); schedule(); });
@@ -190,7 +195,7 @@ export function hudTick(dt) {
   hudT -= dt;
   if (hudT <= 0) { hudT = 0.12; slowHud(); }
   miniT -= dt;
-  if (miniT <= 0) { miniT = 0.1; minimap(); }
+  if (miniT <= 0) { miniT = 0.1; minimap(); storyHud(); }
 }
 function setBar(el, v, m, g, txt) {
   el.children[1].style.width = Math.max(0, v / m * 100) + '%';
@@ -221,6 +226,48 @@ function slowHud() {
     else { const k = G.zoneKills; setBar($('bossG').firstChild, k, 40, k, k >= 40 ? 'Yêu vương đã cảm nhận sát khí' : `Sát khí ${k}/40`); }
   }
 }
+// ---------- cư dân & chính tuyến ----------
+let storyKey = '';
+function storyHud() {
+  const s = storyState(), el = $('story'), show = !!s && !G.duel && G.mode === 'zone';
+  if (el.hidden === show) el.hidden = !show;
+  if (!show) return;
+  const k = S.quest.i + '|' + s.v + s.ready; if (k === storyKey) return; storyKey = k;
+  el.classList.toggle('ok', s.ready);
+  el.innerHTML = `<b>${s.q.n}</b><span>${s.ready ? 'Hoàn thành! Bấm để nhận thưởng' : s.q.t + (s.goal > 1 ? ` (${fmt(s.v)}/${fmt(s.goal)})` : '')}</span>`;
+}
+function talk(D) {
+  if (!D || G.duel || $('modal').classList.contains('open')) return;
+  sfx('open'); G.input.atk = false;
+  let body = `<p class="say">${pick(D.say)}</p>`, main = D.btn ? `<button class="btn gold" data-n="act">${D.btn}</button>` : '';
+  if (D.btn2) main += `<button class="btn" data-n="act2">${D.btn2}</button>`;
+  if (D.quest) {
+    const first = storyState()?.q.g[0] === 'talk';
+    if (first) S.quest.talk = true;
+    const s = storyState();
+    if (s) {
+      body = `<p class="say">${first ? 'Ngươi tới rồi. Ta là Lão Mộc, trông coi thôn này. Yêu khí đang lan ra sáu vùng đất, kiếm tu trẻ như ngươi nên bắt đầu từ việc nhỏ.' : s.ready ? 'Làm tốt lắm! Đây là chút lòng thành của thôn.' : s.q.d}</p>
+        <div class="card"><b>${s.q.n}</b><div class="muted">${s.q.t} · ${fmt(s.v)}/${fmt(s.goal)}</div><div class="muted">Thưởng: ${rewardText(s.q.r)}</div></div>`;
+      main = s.ready ? '<button class="btn gold" data-n="claim">Nhận thưởng</button>' : s.q.go ? '<button class="btn gold" data-n="go">Đi ngay</button>' : '';
+    }
+  }
+  modal(`<h2>${D.n}</h2><p class="muted">${D.job}</p>${body}<div class="col">${main}<button class="btn" data-n="x">Cáo từ</button></div>`, true);
+  $('mb').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const a = b.dataset.n; $('mb').onclick = null; closeModal();
+    if (a === 'claim') { takeStory(); if (storyState()) talk(D); }
+    else if (a === 'go') openPanel(...storyState().q.go);
+    else if (a === 'act' && D.act === 'heal') { const n = G.npcHeal(); toast(n ? `Đã hồi phục. Bạch Chỉ tặng ${n} Hồi Huyết Đan` : 'Đã hồi phục hoàn toàn'); }
+    else if (a === 'act') openPanel(...D.act);
+    else if (a === 'act2') openPanel(...D.act2);
+  };
+}
+function takeStory() {
+  const q = claimStory(); if (!q) return false;
+  toast(`${q.n}: +${rewardText(q.r)}`); sfx('level');
+  if (!storyState()) banner('Chính tuyến viên mãn', 'Lão Mộc pha sẵn ấm trà chờ ngươi');
+  dots(); return true;
+}
 function renderZoneHud() {
   if (G.mode === 'tower' && G.tower) {
     const F = G.tower.F;
@@ -249,6 +296,7 @@ function minimap() {
   const [bx, by] = tr(0, 0); x.beginPath(); x.arc(bx, by, 60 * sc, 0, 7); x.stroke();
   // đình & truyền tống
   const [px, py] = tr(0, 10); x.fillStyle = '#e6c068'; x.fillRect(px - 4, py - 4, 8, 8);
+  if (G.mode === 'zone') for (const n of G.world.npcs) { const [nx, ny] = tr(n.pos.x, n.pos.z); x.fillStyle = n.D.quest ? '#ffd23a' : '#7fe0b8'; x.beginPath(); x.arc(nx, ny, n.D.quest ? 5 : 3.5, 0, 7); x.fill(); }
   for (const u of G.units) {
     if (u.dead || u.isPlayer) continue;
     const [ux, uy] = tr(u.pos.x, u.pos.z);
@@ -747,12 +795,16 @@ function duelResult({ res, duel }) {
 function pQuest(pb) {
   ensureDaily();
   const D = S.daily;
-  pb.innerHTML = `<h3>Điểm danh hôm nay</h3><div class="li"><div class="t"><b>Quà điểm danh</b><span class="muted">200 Linh thạch, 3 Hồi Huyết Đan</span></div><button class="btn sm gold" data-l="1" ${D.login ? 'disabled' : ''}>${D.login ? 'Đã nhận' : 'Nhận'}</button></div>
+  const s = storyState();
+  pb.innerHTML = `<h3>Chính tuyến ${Math.min(S.quest.i + 1, STORY.length)}/${STORY.length}</h3>${s ? `<div class="card"><b class="big">${s.q.n}</b><p class="muted">${s.q.d}</p><div>${s.q.t} · ${fmt(s.v)}/${fmt(s.goal)}</div><div class="pg"><i style="width:${s.v / s.goal * 100}%"></i></div><p class="muted">Thưởng: ${rewardText(s.q.r)}</p><div class="row">${s.ready ? '<button class="btn gold" data-st="1">Nhận thưởng</button>' : s.q.go ? '<button class="btn" data-go="1">Đi ngay</button>' : ''}</div></div>` : '<p class="muted">Bạn đã đi hết chính tuyến của bản này.</p>'}
+    <h3>Điểm danh hôm nay</h3><div class="li"><div class="t"><b>Quà điểm danh</b><span class="muted">200 Linh thạch, 3 Hồi Huyết Đan</span></div><button class="btn sm gold" data-l="1" ${D.login ? 'disabled' : ''}>${D.login ? 'Đã nhận' : 'Nhận'}</button></div>
     <h3>Nhiệm vụ ngày</h3><div class="list">${DAILY.map(d => { const v = Math.min(d.t, D.prog[d.k] || 0), done = v >= d.t, got = D.claimed[d.k]; return `<div class="li"><div class="t"><b>${d.n}</b><span class="muted">${v}/${d.t} · ${d.r} Linh thạch</span><div class="pg"><i style="width:${v / d.t * 100}%"></i></div></div><button class="btn sm" data-d="${d.k}" ${!done || got ? 'disabled' : ''}>${got ? 'Đã nhận' : 'Nhận'}</button></div>`; }).join('')}</div>
     <h3>Thành tựu</h3><div class="list">${ACH.map(a => { const s = achState(a); return `<div class="li"><div class="t"><b>${a.n}${s.done ? '' : ` ${fmt(s.goal)}`}</b><span class="muted">${s.done ? 'Đã hoàn thành mọi mốc' : `${fmt(Math.min(s.v, s.goal))}/${fmt(s.goal)} · ${s.reward} Linh thạch`}</span>${s.done ? '' : `<div class="pg"><i style="width:${Math.min(100, s.v / s.goal * 100)}%"></i></div>`}</div><button class="btn sm" data-a="${a.k}" ${s.ready ? '' : 'disabled'}>Nhận</button></div>`; }).join('')}</div>
     <p class="tip">Nhiệm vụ ngày làm mới vào 0 giờ theo giờ máy của bạn.</p>`;
   pb.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.st) { if (takeStory()) render(true); return; }
+    if (b.dataset.go) { openPanel(...storyState().q.go); return; }
     let r = 0;
     if (b.dataset.l) r = claimLogin();
     if (b.dataset.d) r = claimDaily(DAILY.find(d => d.k === b.dataset.d));
@@ -824,7 +876,7 @@ function pSet(pb) {
     <div class="set"><label for="sMus">Nhạc nền</label><input type="range" id="sMus" min="0" max="100" step="5" value="${Math.round((s.mus ?? 0.5) * 100)}" style="width:150px"></div>
     <div class="set"><label for="sVib">Rung máy khi đánh trúng, bị thương, kích nổ (điện thoại)</label><input type="checkbox" id="sVib" ${s.vib !== false ? 'checked' : ''}></div>
     <h3>Điều khiển</h3><div class="card" style="font-size:14px">
-      <div><b>Máy tính:</b> WASD di chuyển · Chuột trái chém (giữ để chém liên hoàn) · Kéo chuột xoay camera, lăn chuột thu phóng · Space/Shift lướt né · 1 2 3 kỹ năng · H uống đan · T tự động · Q/E xoay camera · C B G M P N mở các bảng.</div>
+      <div><b>Máy tính:</b> WASD di chuyển · Chuột trái chém (mỗi lần bấm một nhát: trái, phải, đâm) · Kéo chuột xoay camera, lăn chuột thu phóng · Space/Shift lướt né · 1 2 3 kỹ năng · H uống đan · T tự động · F nói chuyện · Q/E xoay camera · C B G M P N mở các bảng.</div>
       <div style="margin-top:6px"><b>Điện thoại:</b> chạm nửa trái màn hình để hiện cần điều khiển, vuốt nửa phải để xoay camera, các nút bên phải để chém, né và dùng kỹ năng.</div></div>
     ${acctCard()}
     <h3>Dữ liệu</h3><div class="card"><p class="muted" style="margin-top:0">Tiến trình lưu trong trình duyệt này${N.acct?.acct.on ? ' và online theo tài khoản' : N.uid ? ' và trên đám mây của artifact' : ''}. Sao chép mã lưu để chuyển sang máy khác.</p>

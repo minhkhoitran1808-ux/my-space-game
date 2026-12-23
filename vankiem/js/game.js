@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { ZONES, MOBS, SKILL_BY, BEAST_BY, CRAR, GRADES, PILLS, LEVEL_CAP, WPN_EL, BOOK_DROPS, AFFINITY, SHIELD, BOSS_SIG, ELEM, towerFloor } from './data.js';
 import {
-  S, emit, on, rnd, ri, pick, calcStats, gainExp, rollDrop, addItem, track, itemName, beastMult, saveLocal, addPages,
+  S, emit, on, rnd, ri, pick, calcStats, gainExp, rollDrop, addItem, track, itemName, beastMult, saveLocal, addPages, storyState,
 } from './state.js';
 import * as SK from './skills.js';
 import { buildHero, buildCreature } from './models.js';
@@ -192,6 +192,7 @@ export class Game {
       if (k === 'r') this.useSkill('ult');
       if (k === 'h') this.potion();
       if (k === 't') this.toggleAuto();
+      if (k === 'f' && this.npcNear) emit('talk', this.npcNear.D);
       if (k === 'z') this.cam.yaw += 0.35;
       if (k === 'x') this.cam.yaw -= 0.35;
       if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
@@ -775,7 +776,7 @@ export class Game {
     this.text(p.root.position, 'Tuyệt Ảnh!', 'link', p.h + 0.6, '#dff6ff');
     this.parts.emit(p.pos.x, p.pos.y + 1, p.pos.z, { n: 30, col: 0xdff6ff, col2: this.weaponGlow(), spd: 6, life: 0.5, size: 0.3, grav: 0 });
     this.ring(p.pos, 0xdff6ff, 3, 0.4);
-    emit('perfect');
+    emit('perfect'); track('perfect');
   }
   mitigate(raw, lv, tgt) {
     const K = 120 + 12 * lv;
@@ -830,7 +831,7 @@ export class Game {
     const silver = Math.round((3 + 1.5 * u.lv) * (u.boss ? 25 : u.elite ? 3 : 1) * (1 + (st.gold || 0) / 100));
     gainExp(Math.round(exp));
     S.silver += silver;
-    track('kills');
+    track('kills'); track('kz' + zi);
     if (u.elite) track('elite');
     this.text(u.root.position, `+${Math.round(exp)} tu vi`, 'exp', u.h + 0.6);
     const loot = [];
@@ -868,6 +869,21 @@ export class Game {
     }
     if (loot.length) emit('loot', loot);
     emit('kill', u);
+  }
+  // cư dân gần nhất trong tầm nói chuyện
+  scanNpc() {
+    const p = this.player; let best = null, bd = 3;
+    if (this.mode === 'zone' && p && !p.dead) for (const n of this.world.npcs) { const d = d2(n.pos, p.pos); if (d < bd) { bd = d; best = n; } }
+    if (best !== this.npcNear) { this.npcNear = best; emit('npc', best?.D || null); }
+    const el = this.world.npcs.find(n => n.m1);
+    if (el) { const s = storyState(); el.m2.visible = !!s?.ready; el.m1.visible = !!s && !s.ready && s.q.g[0] === 'talk'; }
+  }
+  // dược sư chữa thương & phát đan cho người hết đan
+  npcHeal() {
+    const p = this.player; if (!p || p.dead) return 0;
+    this.heal(p, p.mhp); p.mp = p.mmp; sfx('potion');
+    this.ring(p.pos, 0x7aff9a, 3, 0.7); this.parts.emit(p.pos.x, p.pos.y + 1, p.pos.z, { n: 40, col: 0x7aff9a, col2: 0xffffff, spd: 2, up: 3, life: 1, size: 0.3, grav: -1 });
+    const n = Math.max(0, 3 - S.potions); S.potions += n; return n;
   }
   despawnBoss() {
     if (!this.boss) return;
@@ -928,6 +944,7 @@ export class Game {
       this.trail.update(active, p.model.base.getWorldPosition(_v2).clone(), p.model.tip.getWorldPosition(new V3()));
       this.world.follow(p.root.position);
     }
+    if ((this.npcT = (this.npcT || 0) - dt) <= 0) { this.npcT = 0.2; this.scanNpc(); }
     this.world.update(this.t, dt, p ? p.root.position : _v.set(0, 0, 0), this.camera.position);
     this.updateCamera(dt);
     this.updateOverlay(dt);
