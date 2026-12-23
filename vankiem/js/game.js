@@ -5,7 +5,7 @@ import { yeuStep, dirtStep } from './yeuchieu.js';
 import { bongBoom } from './yeuchieu2.js';
 import { MapQuests } from './quest1.js';
 import { Chests } from './ruong.js';
-import { Gorge, webModel } from './mangto.js';
+import { Gorge, webModel, pillarModel } from './mangto.js';
 import { ZONES, MOBS, SKILL_BY, BEAST_BY, CRAR, GRADES, PILLS, LEVEL_CAP, WPN_EL, BOOK_DROPS, AFFINITY, SHIELD, BOSS_SIG, ELEM, towerFloor, DUNGEONS, dungeonFloor, BLESS } from './data.js';
 import {
   S, emit, on, rnd, ri, pick, calcStats, gainExp, rollDrop, addItem, track, itemName, beastMult, saveLocal, addPages, storyState, dunLeft, rollSet, power,
@@ -423,7 +423,7 @@ export class Game {
   addMob(key, lv, x, z, o = {}) {
     const D = MOBS[key];
     const elite = !!o.elite, boss = !!D.boss;
-    const m = D.arch === 'web' ? webModel() : buildCreature(D.arch, D.look, elite ? 1.35 : 1);
+    const m = D.arch === 'web' ? webModel() : D.arch === 'cot' ? pillarModel() : buildCreature(D.arch, D.look, elite ? 1.35 : 1);
     if (elite && !m.aura) {
       const aura = new THREE.Mesh(fxg('ring', () => new THREE.RingGeometry(0.6, 0.95, 32)), addMat(0xffc94a, 0.55));
       aura.rotation.x = -Math.PI / 2; aura.position.y = 0.05; aura.scale.setScalar(m.radius * 2.2); m.root.add(aura); m.aura = aura;
@@ -490,7 +490,7 @@ export class Game {
     if (!this.world.spawnOk(x, z) || !this.roomAt(x, z)) return;
     const M = this.world.map, lv = clamp(S.lv + ri(-2, 1) + (M ? Math.round(M.depth(z) * 2.4 - 1.2) : 0), Z.lv[0], Z.lv[1]); // càng vào sâu càng mạnh
     const elite = Math.random() < 0.06;
-    const s = this.q1.on && this.q1.step(), wk = s?.k && s.k !== 'mangto' && Math.random() < 0.4 ? s.k : null; // đang cần loài nào thì loài đó hay gặp hơn
+    const s = this.q1.on && this.q1.step(), wk = s?.k && !['mangto', 'cotbang'].includes(s.k) && Math.random() < 0.4 ? s.k : null; // đang cần loài nào thì loài đó hay gặp hơn
     this.addMob(wk || (M ? Z.mobs[M.mob(x, z)] : pick(Z.mobs)), lv + (elite ? 1 : 0), x, z, { elite });
   }
   // không đứng sát con khác: yêu thú rải lẻ, không tụ thành bãi
@@ -1297,7 +1297,7 @@ export class Game {
     const Q = u.isPlayer && this.mode === 'zone' && !this.duel ? this.q1.want() : null;
     const M2 = u.isPlayer && this.mode === 'zone' && !this.duel && this.world.map?.walls && this.q1.grid;
     for (const o of foes) {
-      let d = d2(o.pos, u.pos) - (o.boss && !o.veil ? 6 : 0); if (o.web && u.isPlayer && Q?.k !== 'mangto') continue;
+      let d = d2(o.pos, u.pos) - (o.boss && !o.veil ? 6 : 0); if (o.web && u.isPlayer && Q?.k !== o.key) continue;
       if (Q) { const bite = o.boss || o.bong || o.q || (o.aggro && d < 9); if (Q.mob ? Q.k !== '*' && !bite && o.key !== Q.k : !bite) continue; if (Q.mob && Q.k !== '*' && !bite) d += 4; } // có việc thì chỉ đánh con cần hạ và con đang cắn mình
       if (M2 && d < bd && !this.los(u.pos, o.pos)) d += 14; // sau vách: ưu tiên con nhìn thấy được
       if (d < bd) { bd = d; tgt = o; }

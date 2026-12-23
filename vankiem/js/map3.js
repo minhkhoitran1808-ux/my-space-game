@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { U, NOISE, CLOUDS } from './look.js';
 import { buildVillage } from './village.js';
 import { mergeByMat } from './npc.js';
+import { CLEAR3 } from './quest3.js';
 import { Scatter, rng, softRamp } from './foliage.js';
 import { V, mix, sm, vn, fbm, tm, curve, noiseTex } from './map1.js';
 
@@ -53,7 +54,7 @@ export const PLACES = [
   { id: 'dong', n: 'Hàn Băng Động', x: CAVE[0], z: CAVE[1], r: 13, d: 'Cửa hang phát sáng xanh trong vách núi' }, { id: 'cung', n: 'Băng Cung', x: PALACE[0], z: PALACE[1], r: 22, d: 'Cung điện của Băng Giao Vương' }];
 const KEEP = [[HEART, 9], [SHIP, 9], [CAMP, 9], [SPRING, 8], [CAVE, 9], [PALACE, 20], ...TOWERS.map(t => [t, 4])];
 export const M3 = {
-  boss: PALACE, sun: [2.6, 1.1], qs: 2, q1: false, nav: [-112, -232, 150, 179], chests: [[31, -86], [-74, -163], [81, -157]],
+  boss: PALACE, sun: [2.6, 1.1], qs: 2, q1: true, nav: [-112, -232, 150, 179], chests: [[31, -86], [-74, -163], [81, -157]],
   inside: (x, z, pad = 0) => rim(x, z) < 0.985 - pad / 110,
   clamp(p) { const e = rim(p.x, p.z); if (e > 0.985) { const k = 0.985 / e; p.x *= k; p.z = -98 + (p.z + 98) * k; } },
   ok: (x, z) => rim(x, z) < 0.93 && vilD(x, z) > 8 && holeD(x, z) > 2 && Math.hypot(x - SPA[0], z - SPA[1]) > 11 && !KEEP.some(([c, r]) => Math.hypot(x - c[0], z - c[1]) < r + 1.5),
@@ -73,7 +74,7 @@ export function buildMap3(world, G, pal, H) { // H: hàm phụ { decor }
   const S = new Scatter(world, G), at = (l, k0, k1, cols, sink = 0.1) => l.map(([x, z]) => { const c = new THREE.Color(cols[Math.floor(r() * cols.length)]).multiplyScalar(0.9 + r() * 0.2); return [x, h(x, z) - sink, z, mix(k0, k1, r()), r() * 6.28, c]; });
   const trunks = [], col = (l, k) => { for (const a of l) { world.colliders.push({ x: a[0], z: a[2], r: k * a[3] }); trunks.push([a[0], a[2], a[3]]); } return l; };
   const apart = (l, d) => { const o = []; for (const p of l) if (!o.some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < d)) o.push(p); return o; }, FIR = [0x2f5f58, 0x3a6d5c, 0x2a5262, 0x44765e];
-  S.put('fir', col(at(apart(spread(270, (x, z) => { const e = rim(x, z), g = vn(x * 0.045 + 7, z * 0.045); return e < 0.97 && free(x, z, 4) && g > 0.44 ? 1 : 0; }), 4.6), 0.75, 1.35, FIR), 0.42));
+  S.put('fir', col(at(apart(spread(270, (x, z) => { const e = rim(x, z), g = vn(x * 0.045 + 7, z * 0.045); return e < 0.97 && free(x, z, 4) && !CLEAR3.some(c => Math.hypot(c[0] - x, c[1] - z) < c[2]) && g > 0.44 ? 1 : 0; }), 4.6), 0.75, 1.35, FIR), 0.42));
   S.put('fir', at(apart(spread(230, (x, z) => { const e = rim(x, z); return e > 0.98 && e < 1.16 && dist(CAVE, x, z) > 15 && dist(PALACE, x, z) > 26 ? 1 : 0; }), 5), 1.1, 1.9, FIR, 0.6));
   S.put('snowbush', at(spread(190, (x, z) => rim(x, z) < 0.98 && free(x, z, 2.2) ? 1 : 0), 0.5, 1.2, [0x4a7a6a, 0x5a8478, 0x7a6a5a])); S.finish();
 

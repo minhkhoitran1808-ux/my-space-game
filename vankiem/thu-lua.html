@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Truyền Lửa Hàn Băng</title>
+<meta name="claude:search" content="Trò truyền lửa trong game tiên hiệp Vân Kiếm Lục: lấy lửa ở trại săn, chạy qua hồ băng trơn thắp ba Phong Hỏa Đài trước khi lửa tắt, tính giờ và lưu kỷ lục.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Noto+Serif:wght@700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f2036;--pan:rgba(12,29,50,.87);--ink:#eef5fb;--dim:#b6cfe4;--gold:#ffe3a0;--red:#e2513f;--line:rgba(170,205,235,.24);--t:max(10px,env(safe-area-inset-top,0px));--b:max(14px,env(safe-area-inset-bottom,0px));--l:max(14px,env(safe-area-inset-left,0px));--r:max(14px,env(safe-area-inset-right,0px))}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.45 'Be Vietnam Pro','DejaVu Sans',sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px}button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#cv,#ov{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0}#ov{pointer-events:none;overflow:hidden}
+#ui{position:fixed;inset:0;pointer-events:none}#ui>*{pointer-events:auto}
+#top{position:absolute;top:var(--t);left:var(--l);right:var(--r);display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+h1{font:900 24px/1.05 'Noto Serif','DejaVu Serif',serif;color:var(--gold);margin:0;text-shadow:0 2px 6px #0009;flex:1 1 auto}
+.seg{display:flex;background:var(--pan);border-radius:12px;padding:3px}.seg button{padding:0 16px;border-radius:9px;font-weight:600;min-height:40px}.seg .on{background:var(--gold);color:#24180a}
+.joy{position:absolute;display:none;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:2px solid #f3efe255;background:#0f203655}.joy i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:#f3efe277}
+#load{position:fixed;inset:0;background:var(--bg);display:grid;place-content:center;gap:14px;text-align:center;padding:24px;z-index:9}#load h1{font-size:40px}#load .bar{width:min(300px,70vw);margin:auto}#load .bar i{background:var(--gold);width:4%}#load p{margin:0;color:var(--dim)}
+.bar{height:9px;border-radius:5px;background:#0009;overflow:hidden}.bar i{display:block;height:100%}
+#top{flex-wrap:nowrap}#top h1{pointer-events:none}.pill{background:var(--pan);border-radius:12px;padding:0 15px;font-weight:600;font-size:15px;white-space:nowrap}.pill.on{background:var(--gold);color:#24180a}
+#where{position:absolute;left:var(--l);bottom:var(--b);max-width:min(360px,calc(100% - var(--l) - var(--r)));background:var(--pan);border-radius:14px;padding:11px 15px;pointer-events:none}#where b{display:block;font:700 20px/1.15 'Noto Serif','DejaVu Serif',serif;color:var(--gold)}#where span{font-size:15px;color:var(--dim)}
+#open{position:absolute;right:var(--r);bottom:calc(var(--b) + 84px);background:var(--gold);color:#24180a;border-radius:14px;padding:0 20px;min-height:52px;font-weight:700}
+#map{position:absolute;inset:0;background:rgba(13,29,49,.92);display:grid;grid-template-columns:auto minmax(200px,300px);gap:18px;justify-content:center;align-content:center;padding:calc(var(--t) + 54px) var(--r) var(--b) var(--l)}
+#pic{position:relative;height:min(calc(100vh - 100px),760px);aspect-ratio:150/179;touch-action:manipulation;cursor:pointer}#pic canvas{width:100%;height:100%;display:block;border-radius:14px}
+#list{align-self:center;overflow:auto;touch-action:pan-y;max-height:100%;display:grid;gap:2px}#list button{display:flex;gap:11px;align-items:center;text-align:start;padding:3px 10px;border-radius:10px;font-weight:600;min-height:42px}#list button:hover{background:rgba(170,205,235,.12)}#list i{flex:none;width:25px;height:25px;border-radius:50%;background:#24180a;color:var(--gold);border:2px solid var(--gold);font:700 13px/21px 'Be Vietnam Pro',sans-serif;text-align:center}#list .ok i{background:var(--gold);color:#24180a}#list small{margin-inline-start:auto;color:var(--dim);font-weight:500;font-size:14px;white-space:nowrap}#list p{margin:0 10px 6px;color:var(--dim);font-size:15px}
+@media(max-width:759px) and (min-height:521px){h1{font-size:19px}.pill{padding:0 11px;font-size:14px}#map{grid-template-columns:minmax(0,1fr);justify-items:center;gap:10px}#pic{height:min(52vh,calc((100vw - 28px)*1.193))}#list{width:100%;max-width:440px;align-self:start;grid-template-columns:1fr 1fr}#list p{grid-column:1/-1}#list button{min-height:42px;padding:3px 4px;gap:7px;font-size:14px;line-height:1.2}#list small{font-size:13px}#where{max-width:min(300px,calc(100% - var(--l) - var(--r)))}}
+@media(max-height:520px){#pic{height:calc(100vh - 78px)}#list button{min-height:36px;font-size:14px}#list p{font-size:13px}#map{padding-top:calc(var(--t) + 50px)}}
+#clk{display:grid;place-content:center;min-height:44px;font-variant-numeric:tabular-nums}
+#fire{position:absolute;top:calc(var(--t) + 58px);left:50%;transform:translateX(-50%);width:min(420px,calc(100% - var(--l) - var(--r)));background:var(--pan);border-radius:14px;padding:12px 15px;pointer-events:none;text-align:center}#fire .bar i{background:#ff9a3a;width:0}#fire p{margin:8px 0 0;font-weight:600;font-variant-numeric:tabular-nums}
+#arrow{position:absolute;left:50%;top:44%;width:44px;height:44px;margin:-22px;font-size:26px;line-height:44px;color:var(--gold);text-shadow:0 2px 5px #000;pointer-events:none}
+#take,#dash{position:absolute;right:var(--r);border-radius:14px;padding:0 22px;min-height:56px;font-weight:700}#dash{bottom:var(--b);background:var(--pan);border:2px solid var(--line)}#take{bottom:calc(var(--b) + 68px);background:var(--gold);color:#24180a}
+#end{position:absolute;inset:0;background:rgba(13,29,49,.8);display:grid;place-content:center;text-align:center;padding:24px}#end b{font:900 clamp(30px,7vw,52px)/1.1 'Noto Serif','DejaVu Serif',serif;color:var(--gold)}#end p{font-size:18px;margin:12px 0 20px}#end button{background:var(--gold);color:#24180a;border-radius:14px;padding:0 26px;min-height:52px;font-weight:700}
+</style>
+<script>
+/* trang dạo chơi không được đụng vào dữ liệu chơi thật */
+{ const f = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (!/vankiem/.test(k)) f.call(this, k, v); }; }
+</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="cv" tabindex="0" aria-label="Hàn Băng Nguyên 3D"></canvas><div id="ov"></div>
+<div id="ui" hidden>
+  <div id="top"><h1>Truyền Lửa</h1><span id="clk" class="pill num">0,0 giây</span><button id="bNew" class="pill">Chơi lại</button></div>
+  <div id="fire" aria-live="off"><div class="bar"><i id="fB"></i></div><p id="fT"></p></div>
+  <button id="arrow" tabindex="-1" aria-hidden="true">▲</button>
+  <button id="take" hidden>Lấy lửa</button><button id="dash">Lướt</button>
+  <div id="end" hidden><div><b id="eT"></b><p id="eD"></p><button id="eB">Chơi lại</button></div></div>
+</div>
+<div id="load"><h1>Truyền Lửa Hàn Băng</h1><div class="bar"><i id="ldB"></i></div><p id="ldT">Đang tải…</p></div>
+<script type="module">
+const $ = i => document.getElementById(i), nap = () => new Promise(r => setTimeout(r, 30)), say = (t, k) => { $('ldT').textContent = t; $('ldB').style.width = k + '%'; }, fail = m => { $('ldT').textContent = m; $('ldB').parentElement.hidden = true; };
+const start = async st => {
+  let G, ST, A;
+  try { say('Đang tải đồng tuyết…', 10); [G, ST, A] = await Promise.all(['game', 'state', 'audio'].map(f => import(`./js/${f}.js`))); } catch (e) { console.error(e); return fail('Không tải được đồng tuyết. Hãy kiểm tra mạng rồi mở lại trang.'); }
+  const S = ST.S; S.name = 'Lữ khách'; S.lv = 25; S.unlocked = 3; S.zone = 2; S.seen = { ben: 1, thuyen: 1, tam: 1, noan: 1, cot: 1, san: 1, dong: 1, cung: 1 };
+  say('Đang đóng băng mặt hồ, rải tuyết…', 45); await nap();
+  let g; try { g = new G.Game($('cv'), $('ov')); } catch (e) { console.error(e); return fail('Máy này chưa bật WebGL nên không vẽ được 3D. Hãy thử Chrome, Edge hoặc Safari bản mới.'); }
+  A.initAudio(); g.setQuality('auto'); g.summonBoss = () => false; const spawn = g.spawnMob.bind(g); let nM = 0; g.spawnMob = (...a) => { if (g.units.filter(u => u.kind === 'mob' && !u.web && !u.dead).length < 9) spawn(...a); };
+  // chỉ chạy và lướt, không đánh trả
+  for (const f of ['useSkill', 'queueAttack']) g[f] = () => null; g.toggleMed = () => {}; g.toggleAuto = () => {}; g.potion = () => {}; const press = g.press.bind(g); g.press = (k, v) => k === 'dodge' && press(k, v);
+  let T = 0, run = 0, over = false, best = st.best || 0; try { best ||= +localStorage.getItem('truyenlua_best') || 0; } catch { /* trình duyệt chặn lưu */ } const vn = (n, d = 1) => n.toFixed(d).replace('.', ',');
+  const reset = () => { S.q3 = { i: 11, cur: { k: 11, st: 0, v: 0 }, n: 0 }; over = false; T = 0; run = 0; g.startZone(2); const p = g.player; p.pos.set(80, 0, -66); p.yaw = g.cam.yaw = Math.atan2(76 - 80, -72 + 66); g.cam.init = false; $('end').hidden = true; };
+  const take = () => { const o = g.q1.near(); if (o?.D.btn === 'Lấy lửa') { g.q1.use(o); run = 1; } };
+  const hud = () => { const Q = g.q1, t = Q.torch, c = Q.cur, v = c?.v || 0, G = Q.goal, p = g.player, L = Q.set.Q[11].s[0].legs, d = G ? Math.round(Math.hypot(G.x - p.pos.x, G.z - p.pos.z)) : 0;
+    $('clk').textContent = vn(T) + ' giây'; $('fB').style.width = (t ? Math.max(0, t.t / L[v][2] * 100) : 0) + '%'; $('fT').textContent = t ? `Lửa còn ${Math.ceil(t.t)} giây, đài thứ ${v + 1} cách ${d} m` : `Lấy lửa để thắp đài thứ ${Math.min(3, v + 1)}, cách ${d} m`; $('take').hidden = Q.near()?.D.btn !== 'Lấy lửa';
+    const a = $('arrow'); a.hidden = !G || d < 6; if (G) { const w = Math.atan2(G.x - p.pos.x, G.z - p.pos.z) - g.cam.yaw; a.style.transform = `rotate(${-w}rad) translateY(-92px)`; } };
+  const step = dt => { const p = g.player; if (over) { g.update(dt); return; } if (p.hp < p.mhp * 0.4) p.hp = p.mhp * 0.4; S.lv = 25; g.update(dt); if (run) T += dt;
+    if (g.q1.done) { over = true; const nb = !best || T < best; if (nb) { best = T; try { localStorage.setItem('truyenlua_best', T); } catch { /* bỏ qua */ } } $('eT').textContent = 'Ba đài rực cháy'; $('eD').textContent = `Hết ${vn(T)} giây. ` + (nb ? 'Kỷ lục mới!' : `Kỷ lục: ${vn(best)} giây.`); $('end').hidden = false; window.claude?.hot?.snapshot(() => ({ best })); }
+    hud(); };
+  $('take').onclick = take; $('dash').onpointerdown = () => press('dodge', true); $('bNew').onclick = $('eB').onclick = reset; addEventListener('keydown', e => { if ((e.key === 'f' || e.key === 'e') && !e.repeat) take(); });
+  let last = performance.now(); const frame = now => { const r = (now - last) / 1000; last = now; const dt = Math.min(0.05, r); if (r < 1) g.perfTick(r); try { step(dt); A.tick(g, dt); } catch (e) { console.error(e); } requestAnimationFrame(frame); };
+  reset(); window.__lua = { g, S, step, take, get T() { return T; } }; say('Xong', 100); hud(); $('ui').hidden = false; requestAnimationFrame(frame); await nap(); $('load').hidden = true;
+};
+window.claude?.hot?.ready ? window.claude.hot.ready(d => start(d || {})) : start(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>

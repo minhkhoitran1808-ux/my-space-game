@@ -1,12 +1,13 @@
 // Vân Kiếm Lục — dữ liệu nhiệm vụ map 2 (Huyết Phong Lâm) và bảng gộp nhiệm vụ theo map
 import { Q1, NPC1 } from './data.js';
+import { Q3, NPC3 } from './quest3.js';
 
 export const NPC2 = [
   { id: 'linh', n: 'Hồng Lăng', job: 'Đội trưởng tuần khe', x: 4.4, z: -31, yaw: 0, prop: 'sword', q1: 1, look: { robe: 0xa8322a, robe2: 0x3a2a30, sex: 1, hs: 4, stern: 1, wide: 0 }, say: ['Vào khe thì nhìn tán Thần Thụ mà đi, đừng tin đường mòn.', 'Ai đi trong khe mà lá không bay, đừng bắt chuyện.'] },
   { id: 'diep', n: 'Thanh Diệp', job: 'Người hái thuốc', x: 45, z: -49.5, yaw: -0.7, prop: 'gourd', q1: 1, look: { robe: 0xcfe0c0, robe2: 0x3f7a5a, eye: 0x6ab87a, hs: 1 }, say: ['Nước suối này trong lắm, chỉ có lá là đỏ.', 'Ngồi nghỉ một lát đi, tiếng thác dễ ngủ lắm.'] },
   { id: 'son', n: 'A Sơn', job: 'Con trai tiều phu', x: -56, z: -106, yaw: 0.6, prop: 'hat', q1: 1, look: { robe: 0xb08a5a, robe2: 0x6a4428, hs: 2 }, say: ['Cha ta dặn đừng rời đống lửa.', 'Rìu của cha còn đây mà người thì đâu mất.'] },
   { id: 'tieu', n: 'Lão Tiều', job: 'Tiều phu', x: -64, z: -107, yaw: 0.9, prop: 'elder', q1: 1, from: 7, look: { robe: 0x8a6a4a, robe2: 0x4a3626, hair: 0xd8d4c8, hs: 3 }, say: ['Nằm trong kén ba ngày, ra ngoài thấy cái gì cũng đẹp.', 'Đốn cây ở đây phải gõ thân trước. Nó đau thì đừng chặt.'] },
-  { id: 'cuu', n: 'Cửu Nương', job: 'Chủ quán trà', x: 51.5, z: -105, x0: 51.5, z0: -105, yaw: -0.8, prop: 'hat', q1: 1, look: { robe: 0xc83a4a, robe2: 0xf0d8c0, sex: 1, hs: 4, eye: 0xe0a030, mark: 0xe03a3a }, say: ['Khách uống trà hay uống rượu? Quán này có cả hai.', 'Đuôi nào cơ? Ngươi nhìn nhầm rồi.'] },
+  { id: 'cuu', late: (i, done) => i === 13 || i === 12 && done ? [3, -185] : null, n: 'Cửu Nương', job: 'Chủ quán trà', x: 51.5, z: -105, x0: 51.5, z0: -105, yaw: -0.8, prop: 'hat', q1: 1, look: { robe: 0xc83a4a, robe2: 0xf0d8c0, sex: 1, hs: 4, eye: 0xe0a030, mark: 0xe03a3a }, say: ['Khách uống trà hay uống rượu? Quán này có cả hai.', 'Đuôi nào cơ? Ngươi nhìn nhầm rồi.'] },
   { id: 'phong', n: 'Phong Lão', job: 'Người giữ Thần Thụ', x: 4, z: -85, yaw: 0.1, prop: 'elder', q1: 1, look: { robe: 0xd86a3a, robe2: 0x5a2a20, hair: 0xf0ebe0, hs: 3 }, say: ['Lá của cây này rụng cả năm mà chưa bao giờ trụi.', 'Cây chảy nhựa đỏ. Nó đang đau.'] },
 ];
 const D = 'nhendoc', M = 'mocyeu', H = 'hoyeu';
@@ -34,4 +35,6 @@ export const QSET = [
     it: { tho: ['chân thỏ', 0xf4e8d2], moclinh: ['mầm cây', 0x8fd06a], soi: ['nanh sói', 0xe8ecf0] } },
   { k: 'q2', z: 1, Q: Q2, N: NPC2, name: 'Huyết Phong Lâm', cap: 22, brd: 'cổng trấn', at: { to: [-52, -62], suoi: [46, -52], trai: [-56, -112], quan: [51, -107], phong: [2, -88] },
     it: { hoyeu: ['lông cáo đỏ', 0xe0603a], nhendoc: ['tuyến độc', 0x9a6ad0], mocyeu: ['gỗ phong khô', 0xa8703a] }, soi: [[40, -119], [25, -112], [70, -92], [21, -146], [23, -79]] },
+  { k: 'q3', z: 2, Q: Q3, N: NPC3, name: 'Hàn Băng Nguyên', cap: 32, brd: 'cổng trấn', at: { ben: [0, -50], thuyen: [14, -82], tam: [-1, -104], noan: [-80, -92], cot: [-60, -146], san: [80, -80], dong: [64, -144] },
+    it: { tuyetlang: ['nanh sói tuyết', 0xe8f2ff], bangtinh: ['lõi hàn tinh', 0x9fe8ff], tuyetnhan: ['lông tuyết nhân', 0xf4f4f0] } },
 ];

@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — dữ liệu game (cảnh giới, vùng đất, yêu thú, trang bị, linh thú, thần binh)
 
-export const VERSION = '0.22.0';
+export const VERSION = '0.23.0';
 
 // ---------- Cảnh giới tu luyện: mỗi cảnh giới 10 tầng (10 cấp) ----------
 export const REALMS = [
@@ -191,6 +191,7 @@ export const MOBS = {
   mocyeu: { n: 'Mộc Yêu Già', arch: 'yeu', at: 'melee', spd: 1.9, hp: 1.6, atk: 1.2, yeu: 1, still: 1, look: { yeu: 'gia', body: 0x4a2e22, acc: 0xd2452f, size: 1.12, leafy: 1, eye: 0xff6a3a } },
   huyetho: { n: 'Huyết Hồ Mẫu', arch: 'yeu', at: 'charge', spd: 4.6, hp: 1.5, atk: 1, boss: 1, yeu: 1, look: { yeu: 'homau', body: 0x8f1f2a, acc: 0xffd0d0, ear: 'fox', tails: 6, size: 2.0, eye: 0xffee55, glow: 0xff3355 } },
 
+  cotbang: { n: 'Cột băng có người', arch: 'cot', at: 'melee', spd: 0, hp: 1, atk: 0, look: {} },
   tuyetlang: { n: 'Tuyết Lang', arch: 'quad', at: 'charge', spd: 4.4, hp: 1.0, atk: 1.15, look: { body: 0xeef3f8, acc: 0x9cc4e8, ear: 'wolf', tails: 1, size: 0.9, eye: 0x4ad0ff } },
   bangtinh: { n: 'Băng Tinh', arch: 'blob', at: 'ranged', spd: 2.2, hp: 0.9, atk: 1.1, look: { body: 0x9fdcff, acc: 0xffffff, size: 0.8, crystal: 1, glow: 0xb8ecff, eye: 0x1a4a8a } },
   tuyetnhan: { n: 'Tuyết Nhân', arch: 'biped', at: 'melee', spd: 2.0, hp: 1.8, atk: 1.3, look: { body: 0xf2f2f2, acc: 0x9aa9b8, size: 1.4, furry: 1, eye: 0x2a6aff } },
