@@ -1,7 +1,8 @@
 // Vân Kiếm Lục — trạng thái người chơi: lưu, chỉ số, trang bị, gacha, tiến trình
+import { CYCLE, SHAPES, openMask, maskOf, cellsOf, sizeOf, evalDan, autoDan, scoreOf } from './dan.js';
 import {
   SLOTS, SLOT_BY, GRADES, SUBS, ITEM_NAMES, GRADE_PREFIX, DIVINE, DIVINE_BY, STORY, Q1, SETS, DUNGEONS, DUN_FREE, MED, medHp, medDef, BEASTS, BEAST_BY, CRAR,
-  TRIB, GACHA, LEVEL_CAP, PILLS, expNeed, ACH, DAILY, SKILLS, SKILL_BY, GUARDS, PAGES_LEARN, tierCost, TIER_MAX,
+  TRIB, DAN, GACHA, LEVEL_CAP, PILLS, expNeed, ACH, DAILY, SKILLS, SKILL_BY, GUARDS, PAGES_LEARN, tierCost, TIER_MAX,
 } from './data.js';
 import { Q2 } from './quest2.js';
 import { Q3 } from './quest3.js';
@@ -44,6 +45,7 @@ export function newSave() {
     seen: {}, // nơi đã khám phá trên map
     ne: { n: 0, x: 0 }, // Né Đòn: bậc & điểm luyện
     kiep: 0, // số lần vượt kiếp hụt liên tiếp, bồi thêm Căn Cơ
+    dan: { ps: [], id: 1, gift: 0 }, // Đan Điền: các Linh Ấn { i, s: hình, e: hệ, q: phẩm, r: xoay, x, y } (x < 0: chưa đặt)
     med: { t: 0, x: 0 }, // tọa thiền: tầng Sinh Lực & chân nguyên
     quest: { i: 0, base: 0 }, // chính tuyến: bước hiện tại & mốc đếm lúc nhận
     // kỹ năng: own = { id: bậc }, pages = tàn trang bí kíp, slots = 4 ô chủ động, codex = phản ứng đã khám phá
@@ -88,6 +90,7 @@ function migrate(o) {
   if (!o.q6 || !(o.q6.i >= 0)) o.q6 = d.q6; if (o.q6.cur && !(o.q6.cur.b?.s || Q6[o.q6.cur.k])) o.q6.cur = null;
   // bản 0.4: chất lượng đồ họa tự động cho mọi save cũ
   if (!o.set.qv) { o.set.quality = 'auto'; o.set.qv = 1; }
+  o.dan = fixDan(o.dan);
   learnByLevel(o);
   return o;
 }
@@ -170,6 +173,7 @@ export function calcStats(o = {}) {
   }
   for (const [k, n] of Object.entries(setCount(eq))) for (const [need, b] of [[2, SETS[k].b2], [4, SETS[k].b4]]) if (n >= need) for (const x in b) st[x] += b[x];
   if (!o.noMed) { const t = Math.min(MED.max, Math.max(0, S.med?.t | 0)); st.hpP += medHp(t); st.defP += medDef(t); }
+  if (!o.noDan) { const a = danEval(lv).add; for (const k in a) st[k] += a[k]; }
   if (!o.noGacha) {
     // bộ sưu tập: mỗi sao +0,6% Công và Sinh lực
     let stars = 0;
@@ -211,6 +215,50 @@ export function powerWith(it) {
   return power(calcStats({ eq }));
 }
 
+// ---------- Đan Điền ----------
+export const danOpenAt = lv => openMask(Math.floor((lv - 1) / 10));
+export { maskOf as danMask };
+function fixDan(d) {
+  const n = { ps: [], id: 1, gift: d?.gift ? 1 : 0 }, used = new Set();
+  for (const p of Array.isArray(d?.ps) ? d.ps : []) {
+    if (!p || !SHAPES.includes(p.s) || !CYCLE.includes(p.e) || !(p.q >= 0 && p.q <= 3) || n.ps.length >= DAN.cap) continue;
+    const o = { i: n.id++, s: p.s, e: p.e, q: p.q | 0, r: (p.r | 0) & 3, x: Number.isInteger(p.x) ? p.x : -1, y: Number.isInteger(p.y) ? p.y : -1 }, m = maskOf(o);
+    if (m && cellsOf(m).every(c => c !== 12 && !used.has(c))) cellsOf(m).forEach(c => used.add(c)); else o.x = o.y = -1;
+    n.ps.push(o);
+  }
+  return n;
+}
+let danK = '', danE = null;
+export function danEval(lv = S.lv) {
+  const L = S.dan.ps.filter(p => p.x >= 0), k = lv + '|' + L.map(p => p.i + p.s + p.e + p.q + p.r + p.x + p.y).join();
+  if (k !== danK || !danE) { danK = k; danE = evalDan(L, danOpenAt(lv)); } return danE;
+}
+export const rollPiece = (w = DAN.drop.normal[1], e = pick(CYCLE)) => ({ s: SHAPES[wpick([2, 3, 4, 3, 3, 3])], e, q: wpick(w), r: 0, x: -1, y: -1 });
+// lò đầy thì tự phân giải mảnh kém nhất đang để ngoài thành Tinh thiết
+export function addPiece(p) {
+  const D = S.dan; let gone = null; p.i = D.id++; D.ps.push(p);
+  if (D.ps.length > DAN.cap) { gone = D.ps.filter(o => o.x < 0).sort((a, b) => a.q - b.q || sizeOf(a.s) - sizeOf(b.s) || a.i - b.i)[0]; if (gone) meltPiece(gone); }
+  emit('dan', p); return gone !== p;
+}
+export function meltPiece(p) { const n = 1 + p.q * 2; S.dan.ps = S.dan.ps.filter(o => o !== p); S.iron += n; return n; }
+// lần đầu mở Đan Điền: tặng mỗi hệ một Linh Ấn
+export function danGift() {
+  if (S.dan.gift || !danOpenAt(S.lv)) return false; S.dan.gift = 1;
+  CYCLE.forEach((e, i) => addPiece({ ...rollPiece([1, 0, 0, 0], e), s: ['L3', 'I2', 'L3', 'I3', 'I2'][i] })); return true;
+}
+// Hợp Ấn: nuốt hai mảnh cùng hệ, cùng phẩm đang để ngoài để lên một phẩm
+export const fuseFood = p => p.q > 2 ? [] : S.dan.ps.filter(o => o !== p && o.x < 0 && o.e === p.e && o.q === p.q).sort((a, b) => sizeOf(a.s) - sizeOf(b.s)).slice(0, DAN.fuse);
+export function fusePiece(p) { const f = fuseFood(p); if (f.length < DAN.fuse) return false; S.dan.ps = S.dan.ps.filter(o => !f.includes(o)); p.q++; return true; }
+// 1% của từng chỉ số đáng bao nhiêu phần trăm lực chiến lúc này
+export function danWeights() {
+  const st = calcStats({ noDan: true }), b = power(st), g = o => (power({ ...st, ...o }) / b - 1) * 1000;
+  return { atkP: g({ atk: st.atk * (1 + 10 / (100 + st.atkP)) }) / 100, hpP: g({ hp: st.hp * (1 + 10 / (100 + st.hpP)) }) / 100, defP: g({ def: st.def * (1 + 10 / (100 + st.defP)) }) / 100, cdmg: g({ cdmg: st.cdmg + 10 }) / 100, skill: g({ skill: st.skill + 10 }) / 100, aspd: st.aspd >= 60 ? 0 : g({ aspd: st.aspd + 10 }) / 100 };
+}
+export function danAuto() {
+  const o = danOpenAt(S.lv), w = danWeights(), now = scoreOf(danEval(), w), b = autoDan(S.dan.ps, o, w, 14); if (b.score <= now + 1e-6) return false;
+  for (const p of S.dan.ps) p.x = p.y = -1; for (const q of b.pl) Object.assign(S.dan.ps.find(p => p.i === q.i), { r: q.r, x: q.x, y: q.y }); return true;
+}
+
 // ---------- tu vi ----------
 export const maxedRealm = () => S.lv % 10 === 0 && S.lv < LEVEL_CAP && S.exp >= expNeed(S.lv);
 export function gainExp(n) {
@@ -248,8 +296,8 @@ export function canBreak() { return maxedRealm() && S.pills[pillFor()] > 0; }
 // Căn Cơ cho lần đột phá sắp tới
 export function foundation(pots = 0) {
   const k = Math.max(0, Math.min(TRIB.n.length - 1, pillFor())), art = S.skills.slots.reduce((a, id) => a + (id ? S.skills.own[id] || 0 : 0), 0);
-  const F = { exp: TRIB.base, art: Math.round(TRIB.art * Math.min(1, art / TRIB.artAt[k])), med: Math.round(TRIB.med * Math.min(1, S.med.t / S.lv)), pot: Math.min(TRIB.pot, pots), kiep: Math.min(TRIB.kiepMax, S.kiep || 0) * TRIB.kiep, artN: art, artMax: TRIB.artAt[k] };
-  F.sum = Math.min(100, F.exp + F.art + F.med + F.pot + F.kiep); return F;
+  const F = { exp: TRIB.base, art: Math.round(TRIB.art * Math.min(1, art / TRIB.artAt[k])), med: Math.round(TRIB.med * Math.min(1, S.med.t / S.lv)), pot: Math.min(TRIB.pot, pots), dan: danOpenAt(S.lv) ? Math.round(TRIB.dan * Math.min(1, danEval().pts / DAN.ref[k])) : 0, kiep: Math.min(TRIB.kiepMax, S.kiep || 0) * TRIB.kiep, artN: art, artMax: TRIB.artAt[k] };
+  F.sum = Math.min(100, F.exp + F.art + F.med + F.dan + F.pot + F.kiep); return F;
 }
 export function breakthrough() {
   if (!canBreak()) return false;

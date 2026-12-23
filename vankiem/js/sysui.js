@@ -59,11 +59,11 @@ const STAT = {
   gold: { n: 'Bạc rơi thêm', p: 1, d: 'Yêu thú rơi nhiều Bạc hơn.', go: ['Linh thú', 'beast'] },
 };
 const AXES = ['atk', 'hp', 'def', 'crit', 'aspd', 'skill'];
-const PARTS = [['Cấp và cảnh giới', '#6fe6dc'], ['Tọa thiền', '#7ea8ff'], ['Trang bị cày được', '#e6c068'], ['Linh thú và đồ gacha', '#ef7d9a']];
+const PARTS = [['Cấp và cảnh giới', '#6fe6dc'], ['Tọa thiền', '#7ea8ff'], ['Đan Điền', '#8fe08a'], ['Trang bị cày được', '#e6c068'], ['Linh thú và đồ gacha', '#ef7d9a']];
 let selStat = 'atk';
 function parts() {
-  const none = { eq: {}, noGacha: true }, a = calcStats({ ...none, noMed: true }), b = calcStats(none), c = calcStats({ noGacha: true }), d = calcStats();
-  return { d, of: k => { const f = STAT[k].p ? x => x : Math.floor, A = f(a[k]), B = f(b[k]), C = f(c[k]); return [A, B - A, C - B, f(d[k]) - C]; }, base: a };
+  const none = { eq: {}, noGacha: true }, a = calcStats({ ...none, noMed: true, noDan: true }), b = calcStats({ ...none, noDan: true }), e = calcStats(none), c = calcStats({ noGacha: true }), d = calcStats();
+  return { d, of: k => { const f = STAT[k].p ? x => x : Math.floor, A = f(a[k]), B = f(b[k]), E = f(e[k]), C = f(c[k]); return [A, B - A, E - B, C - E, f(d[k]) - C]; }, base: a };
 }
 const val = (k, v) => STAT[k].p ? `<b data-n="${v}" data-key="st_${k}" data-dp="1" data-suf="%"></b>` : `<b data-n="${Math.floor(v)}" data-key="st_${k}"></b>`;
 export function statusCard({ face, name, realm, color, cp, share, photo }) {

@@ -7,9 +7,9 @@ import { MapQuests } from './quest1.js';
 import { Chests } from './ruong.js';
 import { Gorge, webModel, pillarModel } from './mangto.js';
 import { rockModel } from './hoason.js';
-import { ZONES, MOBS, SKILL_BY, BEAST_BY, CRAR, GRADES, PILLS, LEVEL_CAP, WPN_EL, BOOK_DROPS, AFFINITY, SHIELD, BOSS_SIG, ELEM, towerFloor, DUNGEONS, dungeonFloor, BLESS } from './data.js';
+import { ZONES, MOBS, SKILL_BY, BEAST_BY, CRAR, GRADES, PILLS, LEVEL_CAP, WPN_EL, BOOK_DROPS, AFFINITY, SHIELD, BOSS_SIG, ELEM, towerFloor, DUNGEONS, dungeonFloor, BLESS, DAN } from './data.js';
 import {
-  S, emit, on, rnd, ri, pick, calcStats, gainExp, rollDrop, addItem, track, itemName, beastMult, saveLocal, addPages, storyState, dunLeft, rollSet, power,
+  S, emit, on, rnd, ri, pick, calcStats, gainExp, rollDrop, addItem, track, itemName, beastMult, saveLocal, addPages, rollPiece, addPiece, storyState, dunLeft, rollSet, power,
 } from './state.js';
 import * as SK from './skills.js';
 import { wield, lookKey, okLook } from './weapon.js';
@@ -982,6 +982,7 @@ export class Game {
       if (Math.random() < (u.elite ? 0.35 : 0.012)) pages(u.elite ? ri(1, 2) : 1);
       if (!this.boss) this.zoneKills = Math.min(BOSS_KILLS, this.zoneKills + (u.elite ? 3 : 1));
     }
+    if (S.lv >= DAN.lv) for (let i = u.boss ? 2 : 1, d = DAN.drop[u.boss ? 'boss' : u.elite ? 'elite' : 'normal']; i--;) if (Math.random() < d[0]) { const q = rollPiece(d[1]), kept = addPiece(q); loot.push({ txt: `Linh Ấn ${ELEM[q.e].n} · ${DAN.q[q.q][0]}${kept ? '' : ' (lò đầy, đã phân giải)'}`, c: DAN.q[q.q][1] }); if (q.q > 1) this.lootFx(u.pos, DAN.q[q.q][1]); }
     if (loot.length) emit('loot', loot);
     this.q1.kill(u);
     emit('kill', u);

@@ -2,7 +2,7 @@
 import { QI, VIEWS } from './void.js';
 import { breathe, breathR, medRate } from './med.js';
 import { initTribUi, openTribPrep, closeTribPrep, tribHud } from './tribui.js';
-import {
+import { DAN,
   ZONES, MOBS, SKILLS, SKILL_BY, ELEM, LINKS, LINK_WHEN, GUARDS, ULTS, REACTIONS, QI_MAX, BOOK_DROPS, PAGES_LEARN, TIER_MAX, tierCost, STORY, SLOTS, SLOT_BY, GRADES, STAT_NAMES, PCT_STATS, DIVINE, DIVINE_BY, BEASTS, BEAST_BY, CRAR,
   ITEM_NAMES, ROLE_NAMES, BSTAT_NAMES, SHIELD, TOWER_UNLOCK, towerFloor, DUNGEONS, DUN_FREE, SETS, MED, medHp, medDef, GACHA, PILLS, REALMS, realmOf, ACH, DAILY, RANKS, rankOf, DAO_NAMES, LEVEL_CAP, VERSION,
 } from './data.js';
@@ -19,6 +19,7 @@ import { defaultKit, ultOf, quickOf } from './skills.js';
 import { portrait } from './models.js';
 import { sfx, vib, applyVol } from './audio.js';
 import { DUEL_HP } from './game.js';
+import { pDan, danBusy } from './danui.js';
 import { initSys, enter, statusCard, wireStatus, realmCard, wireRealm } from './sysui.js';
 import { initLook, openLook } from './lookui.js';
 
@@ -170,6 +171,7 @@ export function initUI(game, net) {
   });
   on('blessed', b => { closeModal(); feed(`Phúc duyên: ${b.n}`, '#ffe08a'); });
   on('skills', () => { actIcons(); schedule(); });
+  on('levelup', l => { if (l === DAN.lv) setTimeout(() => { banner('Đan Điền', 'Đã mở lưới Linh Ấn: Nhân vật → Đan Điền'); feed('Đan Điền đã mở, 5 Linh Ấn đang chờ', '#8fe08a'); }, 2600); });
   on('learn', sk => { banner(sk.n, 'Lĩnh ngộ chiêu thức mới'); feed(`Lĩnh ngộ: ${sk.n}`, ELEM[sk.el].css); actIcons(); });
   on('discover', rid => { const R = REACTIONS[rid]; toast(`Khám phá tổ hợp: ${R.n} (+50 Linh thạch)`); });
   on('ultFlash', c => { const f = $('flash'); f.style.setProperty('--fc', c); f.classList.add('ult'); setTimeout(() => f.classList.remove('ult'), 140); });
@@ -422,7 +424,7 @@ function minimap() {
 function dots() {
   const n = readyCount();
   const d = document.querySelector('#nav [data-p=quest] .dot'); if (d) { d.hidden = !n; d.textContent = n; }
-  const c = document.querySelector('#nav [data-p=char] .dot'); if (c) { const b = canBreak(); c.hidden = !b; c.textContent = '!'; }
+  const c = document.querySelector('#nav [data-p=char] .dot'); if (c) { const b = canBreak() || (S.lv >= DAN.lv && !S.dan.gift); c.hidden = !b; c.textContent = '!'; }
   const sd = document.querySelector('#nav [data-p=skill] .dot'); if (sd) { const k = S.skills; const n = SKILLS.some(x => canUpgrade(x.id)) || (k.slots.includes(null) && Object.keys(k.own).some(id => !k.slots.includes(id))); sd.hidden = !n; sd.textContent = '!'; }
   const bb = document.querySelector('#nav [data-p=beast] .dot'); if (bb) { const s = Object.keys(S.beasts).some(canStar); bb.hidden = !s; bb.textContent = '!'; }
 }
@@ -463,7 +465,7 @@ export function closePanel() {
   for (const b of $('nav').children) b.classList.remove('on');
 }
 const PANELS = {
-  char: { t: 'Nhân vật', tabs: [['eq', 'Trang bị'], ['bag', 'Túi đồ'], ['cult', 'Tu luyện'], ['shop', 'Thương hội']] },
+  char: { t: 'Nhân vật', tabs: [['eq', 'Trang bị'], ['bag', 'Túi đồ'], ['cult', 'Tu luyện'], ['dan', 'Đan Điền'], ['shop', 'Thương hội']] },
   skill: { t: 'Tâm pháp', tabs: [['kit', 'Bộ chiêu'], ['codex', 'Tổ hợp']] },
   beast: { t: 'Linh thú' },
   gacha: { t: 'Triệu hồi', tabs: [['beast', 'Linh Thú Các'], ['weapon', 'Thần Binh Các']] },
@@ -473,9 +475,9 @@ const PANELS = {
   set: { t: 'Cài đặt' },
 };
 function render(reset) {
-  const P = PANELS[panel]; if (!P) return;
+  const P = PANELS[panel]; if (!P) return; if (danBusy()) return schedule(); // đang kéo Linh Ấn thì khoan vẽ lại
   $('pt').textContent = P.t;
-  const pb = $('pb'), scroll = reset ? 0 : pb.scrollTop;
+  const pb = $('pb'), scroll = reset ? 0 : pb.scrollTop; if (!reset && panel === 'char' && tab.char === 'dan') return pDan(pb, { toast });
   if (P.tabs) {
     tab[panel] ||= P.tabs[0][0];
     $('ptabs').hidden = false;
@@ -496,7 +498,7 @@ function splitCard() {
 // đi tới nơi nâng chỉ số
 function go(k) {
   if (k === 'brk') { closePanel(); openTribPrep(); } else if (k === 'med') { closePanel(); G.toggleMed(); }
-  else if (k === 'bag') { tab.char = 'bag'; render(true); } else openPanel(k);
+  else if (k === 'bag' || k === 'dan') { tab.char = k; render(true); } else openPanel(k);
 }
 function slotBtn(it, k, label) {
   if (!it) return `<button class="slot" data-k="${k}"><span class="sn">${label}</span><span class="it muted">Trống</span><span></span></button>`;
@@ -538,6 +540,8 @@ function pChar(pb, t) {
       for (const it of S.bag.slice()) if (!it.lock && !it.dv && !it.set && it.g <= mx) { const v = salvage(it); iron += v.iron; silver += v.silver; n++; }
       toast(n ? `Phân giải ${n} món: +${iron} Tinh thiết, +${fmt(silver)} Bạc` : 'Không có món nào phù hợp'); render();
     };
+  } else if (t === 'dan') {
+    pDan(pb, { toast });
   } else if (t === 'cult') {
     pb.innerHTML = `${realmCard()}${neCard()}${medCard()}
       <h3>Đan dược</h3><div class="list">${PILLS.slice(0, 6).map((n, i) => `<div class="li"><div class="t"><b>${n}</b><span class="muted">Yêu vương ${esc(MOBS[ZONES[i].boss].n)}, tinh anh ${esc(ZONES[i].n)}</span></div><b>${S.pills[i]}</b></div>`).join('')}</div>

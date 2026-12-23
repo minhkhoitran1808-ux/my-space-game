@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lưới Đan Điền</title>
+<meta name="claude:search" content="Trò xếp Linh Ấn vào lưới Đan Điền của game tiên hiệp Vân Kiếm Lục: kéo thả mảnh ghép ngũ hành vào lưới 5×5, đặt hai hệ hợp nhau cạnh nhau để linh khí chảy qua, đạt mốc cộng hưởng. Có nhận thêm ấn, hợp ấn lên phẩm, tự xếp, đổi cảnh giới. Còn gọi là bảng ghép ấn, Dantian grid.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Noto+Serif:wght@700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#f3efe4;--dim:#b4c6ce;--bg:#08131c;--panel2:rgba(28,62,80,.42);--line:rgba(120,225,225,.24);--gold:#e6c068}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html{background:var(--bg)}body{margin:0;color:var(--ink);font:16px/1.45 'Be Vietnam Pro','DejaVu Sans',sans-serif;background:radial-gradient(90% 60% at 30% 38%,#143a48,transparent),var(--bg);min-height:100vh;padding:max(14px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(20px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.btn{padding:10px 16px;border-radius:8px;border:1px solid rgba(111,230,220,.55);background:linear-gradient(#1f5a6a,#103240);font-weight:600;font-size:15px;min-height:44px}.btn.gold{border-color:#ffe7a0;background:linear-gradient(#a8842f,#6e500f);color:#fff}.btn:disabled{opacity:.45;cursor:default}
+main,header{max-width:1040px;margin:0 auto}header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:14px}h1{font:900 26px/1.1 'Noto Serif','DejaVu Serif',serif;color:var(--gold);margin:0;flex:1 1 220px}@media(min-height:521px){#goal{order:9;flex:1 1 100%;margin:0}}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;padding:3px}.seg button{border:0;background:none;border-radius:7px;padding:0 13px;min-height:42px;font-weight:600;font-size:15px}.seg .on{background:var(--gold);color:#24180a}
+#goal{display:flex;align-items:center;gap:12px;margin-bottom:14px;font-size:15px}#goal .bar{flex:1;height:10px;border-radius:5px;background:#0008;overflow:hidden}#goal i{display:block;height:100%;background:var(--gold);transition:width .35s}#goal span{white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(min-width:820px) and (min-height:521px){.dan{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start;gap:14px 28px}#pb .dan{--bs:min(100%,calc(100vh - 140px),560px)}.dan .bdw{grid-column:1;grid-row:1/7}.dan .tr{flex-wrap:wrap;touch-action:pan-y}.dan .tr button{touch-action:pan-y}}
+@media(max-height:520px){:root{--dh:84px}header{margin-bottom:8px}h1{font-size:19px;flex:none}#goal{flex:1 1 120px;margin:0}}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#0d2733;border:1px solid var(--line);border-radius:10px;padding:10px 16px;max-width:calc(100vw - 32px);opacity:0;transition:opacity .2s;pointer-events:none}#toast.on{opacity:1}
+@media(max-width:480px){.seg{flex:1 1 100%}.seg button{flex:1;padding:0 4px}h1{font-size:23px;flex:1 1 0}}
+</style>
+<script>
+/* trang luyện tập không được đụng vào dữ liệu chơi thật */
+{ const f = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (!/vankiem/.test(k)) f.call(this, k, v); }; }
+</script>
+</head>
+<body>
+<header><h1>Lưới Đan Điền</h1><div id="goal"><div class="bar"><i id="gB"></i></div><span id="gT">Đang tải…</span></div><button class="btn" id="more">Nhận 3 ấn</button><div class="seg" id="rk"></div></header>
+<main><div id="pb"></div></main>
+<div id="toast" role="status"></div>
+<script type="module">
+const $ = i => document.getElementById(i);
+const start = async st => {
+  let T, U, D, A; try { [T, U, D, A] = await Promise.all(['state', 'danui', 'data', 'audio'].map(f => import(`./js/${f}.js`))); } catch (e) { console.error(e); $('gT').textContent = 'Không tải được. Hãy kiểm tra mạng rồi mở lại trang.'; return; }
+  const S = T.S; let tm; const toast = t => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(tm); tm = setTimeout(() => $('toast').classList.remove('on'), 2200); };
+  S.lv = st.lv || 15; if (st.dan) S.dan = st.dan; else { S.dan.gift = 1; for (const e of ['hoa', 'phong', 'kiem', 'loi', 'bang', 'hoa', 'kiem']) T.addPiece(T.rollPiece([60, 30, 10, 0], e)); }
+  addEventListener('pointerdown', () => A.initAudio(), { once: true });
+  const RK = [[15, 'Trúc Cơ', 12], [25, 'Kim Đan', 20], [35, 'Nguyên Anh', 24]];
+  const hud = () => {
+    const k = S.lv / 10 | 0, need = D.DAN.ref[k], E = T.danEval(); $('gB').style.width = Math.min(100, E.pts / need * 100) + '%'; $('gT').textContent = E.pts >= need ? `Đã đạt mốc ${need}` : `${E.pts}/${need} cộng hưởng`;
+    $('rk').innerHTML = RK.map(([l, n, c]) => `<button data-l="${l}" class="${l === S.lv ? 'on' : ''}" aria-label="${n}, ${c} ô">${n}</button>`).join(''); window.claude?.hot?.snapshot(() => ({ lv: S.lv, dan: S.dan }));
+  };
+  const draw = () => { U.pDan($('pb'), { toast }); hud(); };
+  $('rk').onclick = e => { const l = +e.target.closest('[data-l]')?.dataset.l; if (!l || l === S.lv) return; S.lv = l; const o = T.danOpenAt(l); // xuống cảnh giới thì ấn nằm ở ô bị đóng rơi ra ngoài
+    for (const p of S.dan.ps) if (p.x >= 0 && T.danMask(p) & ~o) p.x = p.y = -1; draw(); };
+  $('more').onclick = () => { let n = 0; for (let i = 0; i < 3; i++) n += T.addPiece(T.rollPiece([50, 32, 15, 3])); toast(n < 3 ? 'Lò đầy: ấn kém nhất đã được phân giải' : 'Nhận thêm 3 Linh Ấn'); draw(); };
+  T.on('danmove', hud); window.__dan = { S, T, U }; draw();
+};
+window.claude?.hot?.ready ? window.claude.hot.ready(d => start(d || {})) : start(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>

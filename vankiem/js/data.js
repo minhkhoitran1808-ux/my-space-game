@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — dữ liệu game (cảnh giới, vùng đất, yêu thú, trang bị, linh thú, thần binh)
 
-export const VERSION = '0.33.0';
+export const VERSION = '0.34.0';
 
 // ---------- Cảnh giới tu luyện: mỗi cảnh giới 10 tầng (10 cấp) ----------
 export const REALMS = [
@@ -31,10 +31,11 @@ export const TRIB = {
 // lưới Đan Điền: mỗi Linh Ấn là một mảnh ghép 2–4 ô mang một hệ
 export const DAN = {
   cell: 4, link: 6, core: 3, five: 10,          // điểm cộng hưởng: mỗi ô lấp, mỗi cặp tương sinh kề nhau, mỗi mảnh chạm lõi, đủ năm hệ
-  pt: 0.08,                                     // mỗi điểm cộng hưởng: +0,08% Công, Sinh lực và Phòng
+  pt: 0.05,                                     // mỗi điểm cộng hưởng: +0,05% Công, Sinh lực và Phòng
   stat: { hoa: ['atkP', 0.6], bang: ['hpP', 0.9], kiem: ['cdmg', 1.6], loi: ['skill', 0.9], phong: ['aspd', 0.55] }, // mỗi ô, phẩm thấp nhất
   mult: [1, 1.35, 1.8, 2.4], q: [['Phàm', '#b9bfb6'], ['Linh', '#6fcf7b'], ['Huyền', '#5aa9f0'], ['Thiên', '#f0a23c']],
   cap: 40, fuse: 2, ref: [1, 78, 118, 140, 140, 140], // ref: điểm cộng hưởng để đạt trọn Căn Cơ theo cảnh giới
+  drop: { normal: [0.03, [78, 19, 3, 0]], elite: [0.3, [45, 38, 15, 2]], boss: [1, [10, 45, 36, 9]] }, // tỉ lệ rơi, trọng số phẩm
   lv: 11, core2: ['', 'Đạo Cơ', 'Kim Đan', 'Nguyên Anh', 'Nguyên Thần', 'Hư Đan'],
 };
 export const LEVEL_CAP = 60; // bản 0.1 mở tới 6 vùng đất

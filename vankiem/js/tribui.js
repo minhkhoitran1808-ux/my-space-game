@@ -19,6 +19,7 @@ export function initTribUi(x) {
     if (a === 'calm') { S.set.calm = !S.set.calm; saveLocal(); return draw(); }
     if (a === 'med') { closeTribPrep(); return G.toggleMed(); }
     if (a === 'skill') { closeTribPrep(); return X.openPanel('skill'); }
+    if (a === 'dan') { closeTribPrep(); return X.openPanel('char', 'dan'); }
     if (a === 'go') { const o = { pots, auto: S.set.tribAuto }; closeTribPrep(); startTrib(G, o); }
   };
   on('trib', T => { $('tbDots').innerHTML = T.list.map(s => `<i class="w${s.w}"></i>`).join(''); $('tbT').textContent = `Thiên kiếp ${REALMS[T.k + 1].n}`; $('tbMsg').className = ''; $('tbMsg').textContent = T.auto ? 'Đang tự hộ thể. Bạn vẫn có thể tự chạm.' : 'Chạm khi hai vòng khít nhau'; tribHud(T); });
@@ -41,6 +42,7 @@ function draw() {
     <section class="src"><h3>Căn Cơ</h3>
       ${row('Tu vi viên mãn', mx ? F.exp : Math.floor(F.exp * Math.min(1, S.exp / expNeed(S.lv)) * 0.99), F.exp, mx ? 'Đã đầy' : 'Trảm yêu để đầy tu vi')}
       ${row('Tâm pháp', F.art, TRIB.art, `Tổng bậc 4 chiêu đang mang: ${F.artN}/${F.artMax}`, F.art < TRIB.art ? '<button class="btn sm" data-t="skill">Mở</button>' : '')}
+      ${S.lv > 10 ? row('Đan Điền', F.dan, TRIB.dan, 'Cộng hưởng của các Linh Ấn', F.dan < TRIB.dan ? '<button class="btn sm" data-t="dan">Xếp ấn</button>' : '') : ''}
       ${row('Sinh Lực', F.med, TRIB.med, `Tọa thiền tầng ${S.med.t}/${S.lv}`, F.med < TRIB.med ? '<button class="btn sm" data-t="med">Ngồi</button>' : '')}
       ${row('Đan hộ thân', F.pot, TRIB.pot, `Hồi Huyết Đan, đang có ${S.potions}`, `<span class="st"><button class="btn sm" data-t="-" aria-label="Bớt 5 viên" ${pots <= 0 ? 'disabled' : ''}>−</button><button class="btn sm" data-t="+" aria-label="Thêm 5 viên" ${pots >= Math.min(TRIB.pot, S.potions) ? 'disabled' : ''}>+</button></span>`)}
       ${F.kiep ? row('Ngộ ra từ kiếp trước', F.kiep, TRIB.kiep * TRIB.kiepMax, 'Mỗi lần thất bại giúp lần sau vững hơn') : ''}
