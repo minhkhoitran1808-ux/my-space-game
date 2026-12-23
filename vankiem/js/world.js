@@ -133,7 +133,7 @@ export class World {
   clear() {
     for (const g of [this.group, this.arena]) if (g) {
       this.scene.remove(g);
-      g.traverse(o => { if (o.isMesh || o.isInstancedMesh || o.isPoints || o.isLine || o.isSprite) { o.geometry.dispose(); (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { for (const k of ['map', 'alphaMap', 'emissiveMap']) if (m[k] && !m[k].userData?.keep) m[k].dispose(); m.dispose(); }); } });
+      g.traverse(o => { if (o.isMesh || o.isInstancedMesh || o.isPoints || o.isLine || o.isSprite) { o.geometry.dispose(); o.skeleton?.dispose(); (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { for (const k of ['map', 'alphaMap', 'emissiveMap']) if (m[k] && !m[k].userData?.keep) m[k].dispose(); m.dispose(); }); } });
     }
     if (this.day) { this.skyMat.uniforms.sunK.value = 1; this.day = null; } this.nk = 0; this.night = 0;
     for (const t of this.own) t.dispose(); this.own = []; field = null; this.map = null; this.mini = null; this.grid = null;

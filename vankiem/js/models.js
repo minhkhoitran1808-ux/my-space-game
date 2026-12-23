@@ -720,7 +720,7 @@ export function portrait(arch, L, size = 160, angle = 0.6) {
   root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(c.pose ? root : root.children[0]);
   const ctr = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
-  let d = Math.max(sz.y * 1.2, sz.x * 0.95, sz.z * 0.8) * 1.75 + 0.15;
+  let d = Math.max(sz.y * 1.2, sz.x * 0.95, sz.z * 0.8) * 1.75 + 0.15; if (L.yeu === 'nha') d *= 0.6; // chim sải cánh rộng: lấy gần thân hơn
   if (arch === 'hero') { const bust = size < 150; ctr.set(bust ? 0.02 : 0.08, bust ? 1.52 : 1.02, 0); d = bust ? 1.5 : 3.9; } // ô nhỏ: chỉ lấy mặt và vai
   pr.cam.position.set(ctr.x + d * 0.15, ctr.y + d * 0.25, ctr.z + d);
   pr.cam.lookAt(ctr);

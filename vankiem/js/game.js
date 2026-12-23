@@ -446,7 +446,7 @@ export class Game {
     return u;
   }
   removeUnit(u) {
-    this.scene.remove(u.root); u.model.skel?.dispose(); u.model.M.dispose();
+    this.scene.remove(u.root); u.model.skel?.dispose(); u.model.joined?.geometry.dispose(); u.model.joined?.skeleton.dispose(); u.model.M.dispose();
     for (const pt of u.pets || []) { this.scene.remove(pt.root); pt.model.M.dispose(); }
     this.pets = this.pets.filter(p => p.owner !== u);
     this.units = this.units.filter(x => x !== u);
@@ -1362,7 +1362,7 @@ export class Game {
     }
     if (u.web) { u.kb.set(0, 0, 0); return; }
     if (u.bong && (u.bong.dead || !this.units.includes(u.bong))) { u.dead = u.silent = true; u.deadT = 0.7; return; }
-    u.slowT -= dt; u.cd -= dt * (u.marks?.loi ? 0.5 : 1); u.chargeCd -= dt; u.special -= dt;
+    u.slowT -= dt; u.cd -= dt * (u.marks?.loi ? 0.5 : 1); if (u.shieldT > 0) u.shieldT -= dt; u.chargeCd -= dt; u.special -= dt;
     if (u.esh) this.tickShield(u, dt);
     else if (u.boss && !u.eshDone && !u.veil && (this.mode === 'zone' || this.mode === 'tower') && u.hp < u.mhp * SHIELD.at) this.raiseShield(u);
     if (SK.tickStatus(this, u, dt)) {

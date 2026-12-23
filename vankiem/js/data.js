@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — dữ liệu game (cảnh giới, vùng đất, yêu thú, trang bị, linh thú, thần binh)
 
-export const VERSION = '0.26.0';
+export const VERSION = '0.27.0';
 
 // ---------- Cảnh giới tu luyện: mỗi cảnh giới 10 tầng (10 cấp) ----------
 export const REALMS = [
@@ -198,10 +198,10 @@ export const MOBS = {
   banggiaoboss: { n: 'Băng Giao Vương', arch: 'yeu', at: 'ranged', spd: 3.0, hp: 1, atk: 1, boss: 1, yeu: 1, look: { yeu: 'giao', body: 0x6fb8e8, acc: 0xeaf8ff, size: 1.25, horns: 1, glow: 0x9be8ff, eye: 0xffffff } },
 
   dada: { n: 'Đá nung', arch: 'da', at: 'melee', spd: 0, hp: 1, atk: 0, look: {} },
-  hoalinh: { n: 'Hỏa Linh', arch: 'blob', at: 'ranged', spd: 2.8, hp: 0.8, atk: 1.2, look: { body: 0xff6a2a, acc: 0xffd24a, size: 0.7, flame: 1, glow: 0xff8a3a, eye: 0x2a0a00 } },
-  dungnham: { n: 'Dung Nham Thạch Nhân', arch: 'biped', at: 'melee', spd: 1.7, hp: 2.0, atk: 1.3, look: { body: 0x3a3030, acc: 0xff5a1a, size: 1.5, rocky: 1, eye: 0xffaa2a, glow: 0xff5a1a } },
-  hoanhayeu: { n: 'Hỏa Nha Yêu', arch: 'flyer', at: 'ranged', spd: 3.6, hp: 0.8, atk: 1.1, look: { body: 0x1c1416, acc: 0xff4a1a, size: 0.8, eye: 0xffd23a, glow: 0xff6a2a, bird: 'crow' } },
-  hoakylan: { n: 'Hỏa Kỳ Lân', arch: 'quad', at: 'charge', spd: 4.0, hp: 1, atk: 1, boss: 1, look: { body: 0xc23a1a, acc: 0xffd24a, ear: 'horse', horn: 1, tails: 1, size: 2.2, flame: 1, glow: 0xff7a2a, eye: 0xffff88 } },
+  hoalinh: { n: 'Hỏa Linh', arch: 'yeu', at: 'ranged', spd: 2.8, hp: 0.8, atk: 1.2, yeu: 1, look: { yeu: 'linh', body: 0xff6a2a, acc: 0xffd24a, size: 1.05, flame: 1, glow: 0xff8a3a, eye: 0x2a0a00 } },
+  dungnham: { n: 'Dung Nham Thạch Nhân', arch: 'yeu', at: 'melee', spd: 1.7, hp: 2.0, atk: 1.3, yeu: 1, look: { yeu: 'nham', body: 0x3a3030, acc: 0xff5a1a, size: 1.1, rocky: 1, eye: 0xffaa2a, glow: 0xff5a1a } },
+  hoanhayeu: { n: 'Hỏa Nha Yêu', arch: 'yeu', at: 'ranged', spd: 3.6, hp: 0.8, atk: 1.1, yeu: 1, look: { yeu: 'nha', body: 0x1c1416, acc: 0xff4a1a, size: 1.15, eye: 0xffd23a, glow: 0xff6a2a, bird: 'crow' } },
+  hoakylan: { n: 'Hỏa Kỳ Lân', arch: 'yeu', at: 'charge', spd: 4.0, hp: 1, atk: 1, boss: 1, yeu: 1, look: { yeu: 'ky', body: 0xc23a1a, acc: 0xffd24a, ear: 'horse', horn: 1, tails: 1, size: 1.25, flame: 1, glow: 0xff7a2a, eye: 0xffff88 } },
 
   oanhon: { n: 'Oan Hồn', arch: 'blob', at: 'ranged', spd: 2.6, hp: 0.8, atk: 1.2, look: { body: 0xbfd8d0, acc: 0x7affd0, size: 0.8, ghost: 1, glow: 0x7affd0, eye: 0x0a2a20 } },
   cuongthi: { n: 'Cương Thi', arch: 'biped', at: 'charge', spd: 2.6, hp: 1.4, atk: 1.3, look: { body: 0x7f9a8a, acc: 0x3a2a5a, size: 1.0, hat: 1, eye: 0xff2a2a, hop: 1 } },
