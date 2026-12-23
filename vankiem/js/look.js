@@ -223,7 +223,15 @@ export class Post {
     u.uBloom.value = S.bloom; u.uSat.value = S.sat; u.uCon.value = S.con; u.uExpo.value = S.expo;
     u.uTint.value.set(...S.tint); u.uVig.value = S.vig; u.uEdge.value = S.edge; u.uEdgeA.value = S.edgeA; u.uInk.value = S.ink;
     this.mBright.uniforms.thr.value = S.thr;
-    U.uRimK.value = S.rimK;
+    U.uRimK.value = S.rimK; this.vk = -1;
+  }
+
+  // càng vào hư không càng bỏ viền nét, thủy mặc và chỉnh màu; hào quang dịu, rộng hơn
+  blend(k) {
+    if (k === this.vk) return; this.vk = k;
+    const S = this.S, u = this.mComp.uniforms, m = (a, b) => a + (b - a) * k;
+    u.uEdgeA.value = m(S.edgeA, 0); u.uInk.value = m(S.ink, 0); u.uSat.value = m(S.sat, 1.04); u.uCon.value = m(S.con, 1.04); u.uExpo.value = m(S.expo, 1);
+    u.uTint.value.set(m(S.tint[0], 1), m(S.tint[1], 1), m(S.tint[2], 1)); u.uVig.value = m(S.vig, 0.22); u.uBloom.value = m(S.bloom, 0.7); this.mBright.uniforms.thr.value = m(S.thr, 0.72);
   }
 
   setSize(w, h, pr) {
@@ -238,10 +246,12 @@ export class Post {
 
   pass(mat, target) { this.quad.material = mat; this.r.setRenderTarget(target); this.r.render(this.scene, this.cam); }
 
-  render(scene, camera, t) {
-    const r = this.r;
-    if (!this.enabled) { r.setRenderTarget(null); r.render(scene, camera); return; }
-    r.setRenderTarget(this.rt); r.render(scene, camera);
+  // vd: hư không tu luyện {v, who} — vẽ chồng hoặc thay cho cảnh thường
+  render(scene, camera, t, vd) {
+    const r = this.r, draw = () => vd ? vd.v.render(r, scene, camera, vd.who) : r.render(scene, camera);
+    if (!this.enabled) { r.setRenderTarget(null); draw(); return; }
+    r.setRenderTarget(this.rt); draw();
+    this.blend(vd ? Math.min(1, vd.v.mix * 2) : 0);
     // bloom: lọc sáng 1/4 → mờ 2 lượt
     this.mBright.uniforms.t.value = this.rt.texture; this.pass(this.mBright, this.ra);
     for (let i = 0; i < 2; i++) {

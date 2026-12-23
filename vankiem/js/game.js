@@ -9,7 +9,8 @@ import { buildHero, buildCreature } from './models.js';
 import { World, heightAt, BOUND, inVillage } from './world.js';
 import { Post, U as LOOK } from './look.js';
 import { sfx, vib } from './audio.js';
-import { startMed, stopMed, tickMed, breathe } from './med.js';
+import { startMed, stopMed, tickMed, breathe, breathR } from './med.js';
+import { VIEWS, VFOV } from './void.js';
 import { crescentGeo, crescentMat, sigilMesh, shieldMat, flyingSword, setOpacity, FXK } from './fxlib.js';
 
 const V3 = THREE.Vector3;
@@ -148,7 +149,7 @@ export class Game {
     const dpr = window.devicePixelRatio || 1;
     this.renderer.setPixelRatio(q === 'high' ? Math.min(dpr, 2) : q === 'med' ? Math.min(dpr, 1.25) : 1);
     this.renderer.shadowMap.enabled = q !== 'low';
-    this.world.setShadowQuality(q);
+    this.world.setShadowQuality(q); this.void?.setQuality(q);
     this.post.enabled = q !== 'low';
     this.resize();
   }
@@ -209,13 +210,18 @@ export class Game {
       cv.setPointerCapture?.(e.pointerId);
       const touch = e.pointerType === 'touch';
       const p = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: 0, btn: e.button, joy: false };
-      if (touch && e.clientX < this.W * 0.45 && this.joyId == null) { p.joy = true; this.joyId = e.pointerId; this.joyShow(e.clientX, e.clientY); }
+      if (touch && !this.med && e.clientX < this.W * 0.45 && this.joyId == null) { p.joy = true; this.joyId = e.pointerId; this.joyShow(e.clientX, e.clientY); }
       ptrs.set(e.pointerId, p);
       if (!touch && e.button === 0) { this.clickT = performance.now(); }
     });
     cv.addEventListener('pointermove', e => {
       const p = ptrs.get(e.pointerId); if (!p) return;
       const dx = e.clientX - p.x, dy = e.clientY - p.y;
+      const o = ptrs.size === 2 && [...ptrs.values()].find(q => q !== p);
+      if (o && !o.joy && !p.joy) { // chụm hai ngón: phóng to, thu nhỏ
+        const d0 = Math.hypot(p.x - o.x, p.y - o.y), d1 = Math.hypot(e.clientX - o.x, e.clientY - o.y);
+        p.x = e.clientX; p.y = e.clientY; p.moved += 9; o.moved += 9; this.zoom((d0 - d1) * 0.02); return;
+      }
       p.x = e.clientX; p.y = e.clientY; p.moved += Math.abs(dx) + Math.abs(dy);
       if (p.joy) {
         let jx = (p.x - p.sx) / 55, jy = (p.y - p.sy) / 55;
@@ -223,7 +229,8 @@ export class Game {
         this.input.joy.x = jx; this.input.joy.z = -jy;
         this.joyKnob(jx, jy);
       } else if (p.moved > 4) {
-        this.cam.yaw -= dx * 0.0062; this.cam.pitch = clamp(this.cam.pitch + dy * 0.0045, 0.05, 1.25);
+        this.cam.yaw -= dx * 0.0062; this.cam.pitch = this.med ? clamp(this.cam.pitch + dy * 0.0045, -0.2, 1.35) : clamp(this.cam.pitch + dy * 0.0045, 0.05, 1.25);
+        if (this.med) this.med.glide = false;
         this.cam.touched = this.t;
         if (!e.pointerType || e.pointerType === 'mouse') this.input.atk = false;
       }
@@ -232,15 +239,17 @@ export class Game {
       const p = ptrs.get(e.pointerId); if (!p) return;
       ptrs.delete(e.pointerId);
       if (p.joy) { this.joyId = null; this.input.joy.x = this.input.joy.z = 0; this.joyHide(); }
+      else if (this.med && e.type === 'pointerup' && e.pointerType === 'touch' && p.moved <= 8) breathe(this); // đang ngồi: chạm chỗ nào cũng là điều tức
       if (e.pointerType === 'mouse' && p.btn === 0) {
         if (p.moved <= 4) this.queueAttack();
         this.input.atk = false;
       }
     };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-    cv.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button === 0) { this.holdT = setTimeout(() => { const p = ptrs.get(e.pointerId); if (p && p.moved <= 4) this.input.atk = true; }, 180); } });
-    cv.addEventListener('wheel', e => { this.cam.dist = clamp(this.cam.dist + e.deltaY * 0.01, 3.5, 16); e.preventDefault(); }, { passive: false });
+    cv.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.button === 0) { this.holdT = setTimeout(() => { const p = ptrs.get(e.pointerId); if (p && p.moved <= 4 && !this.med) this.input.atk = true; }, 180); } });
+    cv.addEventListener('wheel', e => { this.zoom(e.deltaY * 0.01); e.preventDefault(); }, { passive: false });
   }
+  zoom(d) { const C = this.cam; if (this.med) { this.med.dist = clamp(this.med.dist + d * 0.5, 1.9, 9); this.med.glide = false; } else C.dist = clamp(C.dist + d, 3.5, 16); }
   joyShow(x, y) { const j = this.joyEl; j.style.display = 'block'; j.style.left = x + 'px'; j.style.top = y + 'px'; this.joyKnob(0, 0); }
   joyKnob(x, y) { this.joyEl.firstChild.style.transform = `translate(${x * 40}px,${y * 40}px)`; }
   joyHide() { this.joyEl.style.display = 'none'; }
@@ -408,7 +417,7 @@ export class Game {
     this.units = this.units.filter(x => x !== u);
   }
   clearAll() {
-    stopMed(this);
+    stopMed(this); if (this.void) this.void.mix = 0;
     for (const u of this.units.slice()) this.removeUnit(u);
     for (const p of this.projs) this.scene.remove(p.mesh);
     for (const f of this.fx) this.scene.remove(f.mesh);
@@ -1009,7 +1018,11 @@ export class Game {
     }
     if ((this.npcT = (this.npcT || 0) - dt) <= 0) { this.npcT = 0.2; this.scanNpc(); }
     this.world.update(this.t, dt, p ? p.root.position : _v.set(0, 0, 0), this.camera.position);
-    if (this.med && !this.paused && this.t - this.cam.touched > 2.5) this.cam.yaw += dt * 0.12; // camera lượn chậm quanh người ngồi
+    const vd = this.void;
+    if (vd && (this.med || vd.mix > 0)) {
+      if (this.med && p) vd.place(p.root.position, p.yaw);
+      vd.update(dt, { on: !!this.med, breath: this.med ? 1 - breathR(this.med) : 0, combo: this.med?.combo, tier: Math.floor(S.med.t / 10), h: this.H, pr: this.renderer.getPixelRatio(), fov: this.camera.fov });
+    }
     this.updateCamera(dt);
     this.updateOverlay(dt);
     if (this.duel?.online && p) { this.netSendT -= dt; if (this.netSendT <= 0) { this.netSendT = 1 / 15; this.net?.sendState(this.netState()); } }
@@ -1027,7 +1040,7 @@ export class Game {
       this.pdFx = Math.max(0, (this.pdFx || 0) - dt * 1.6);
       PU.uPD.value = Math.min(1, this.pdFx * 1.5);
     }
-    this.post.render(this.scene, this.camera, this.t);
+    this.post.render(this.scene, this.camera, this.t, vd && vd.mix > 0 ? { v: vd, who: p?.root } : null);
   }
   netState() {
     const p = this.player;
@@ -1748,18 +1761,24 @@ export class Game {
     const C = this.cam;
     // camera tự quay về sau lưng khi đang di chuyển (nếu người chơi không xoay)
     if (this.t - C.touched > 2.5 && p.spd > 1 && p.atkT < 0) C.yaw += angDiff(C.yaw, p.yaw) * Math.min(1, dt * 0.9);
-    const target = _v2.set(p.root.position.x, p.root.position.y + (this.med ? (this.med.altar ? 0.2 : -0.15) : 1.55), p.root.position.z); // đang ngồi: đẩy người lên nửa trên màn hình
+    const m = this.med, target = _v2.set(p.root.position.x, p.root.position.y + (m ? m.ty : 1.55), p.root.position.z);
+    const fov = 55 + (VFOV - 55) * (m ? Math.min(1, this.void.mix * 1.4) : this.void?.mix || 0);
+    if (Math.abs(fov - this.camera.fov) > 0.01) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
+    if (m) { // tọa thiền: lướt tới góc máy đã chọn, rồi đung đưa rất nhẹ
+      const V = VIEWS[m.view], k = 1 - Math.exp(-dt * 3.2);
+      if (m.glide) { C.yaw += angDiff(C.yaw, p.yaw + Math.PI + V.yaw + Math.sin(m.t * 0.16) * 0.16) * k; C.pitch += (V.pitch - C.pitch) * k; m.dist += (V.dist - m.dist) * k; m.ty += (V.ty - m.ty) * k; }
+    }
     C.look.lerp(target, Math.min(1, dt * 10));
     const cp = Math.cos(C.pitch);
-    let dist = this.med ? Math.min(C.dist, this.med.altar ? 3.1 : 6.5) : C.dist;
-    for (const b of this.world.camBlocks) { // vật cản thấp (sạp hàng): kéo camera lại gần thay vì chui vào trong
+    let dist = m ? m.dist : C.dist;
+    if (!m) for (const b of this.world.camBlocks) { // vật cản thấp (sạp hàng): kéo camera lại gần thay vì chui vào trong
       const vx = -Math.sin(C.yaw) * cp, vz = -Math.cos(C.yaw) * cp, ox = C.look.x - b.x, oz = C.look.z - b.z;
       const A = vx * vx + vz * vz, B = ox * vx + oz * vz, q = B * B - A * (ox * ox + oz * oz - b.r * b.r); if (q <= 0) continue;
       const t = (-B - Math.sqrt(q)) / A; if (t > 0 && t < dist && C.look.y + Math.sin(C.pitch) * t < b.h) dist = Math.max(1.8, t - 0.2);
     }
     const want = new V3(C.look.x - Math.sin(C.yaw) * cp * dist, C.look.y + Math.sin(C.pitch) * dist, C.look.z - Math.cos(C.yaw) * cp * dist);
     const gy = this.ground(want.x, want.z) + 0.6;
-    if (want.y < gy) want.y = gy;
+    if (want.y < gy && !(m && this.void.mix > 0.4)) want.y = gy;
     if (!C.init) { C.init = true; C.look.copy(target); C.cur.copy(want); }
     C.cur.lerp(want, Math.min(1, dt * 12));
     this.camera.position.copy(C.cur);

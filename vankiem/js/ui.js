@@ -1,4 +1,5 @@
 // Vân Kiếm Lục — giao diện: HUD, bảng chức năng, gacha, luận kiếm
+import { QI, VIEWS } from './void.js';
 import { breathe, breathR, medRate } from './med.js';
 import {
   ZONES, MOBS, SKILLS, SKILL_BY, ELEM, LINKS, LINK_WHEN, GUARDS, ULTS, REACTIONS, QI_MAX, BOOK_DROPS, PAGES_LEARN, TIER_MAX, tierCost, STORY, SLOTS, SLOT_BY, GRADES, STAT_NAMES, PCT_STATS, DIVINE, DIVINE_BY, BEASTS, BEAST_BY, CRAR,
@@ -140,9 +141,14 @@ export function initUI(game, net) {
   $('medBtn').onclick = () => { closePanel(); G.toggleMed(); };
   $('medRing').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); breathe(G); });
   $('medOut').onclick = () => G.toggleMed();
-  on('med', m => { $('hud').classList.toggle('sit', !!m); $('med').hidden = !m; $('medBtn').classList.toggle('on', !!m); if (m) { medSig = ''; $('medMsg').className = ''; $('medMsg').textContent = 'Chạm khi vòng khí thu nhỏ nhất'; medHud(); } });
+  // hư không: hệ màu linh khí, góc máy, ẩn giao diện để ngắm
+  $('vdQi').innerHTML = QI.map((q, i) => `<button data-q="${i}" role="radio" aria-label="${q.n}" title="${q.n}" style="background:linear-gradient(135deg,${q.s},${q.p} 55%,${q.a})"></button>`).join('');
+  $('vdQi').onclick = e => { const i = e.target.dataset.q; if (i === undefined) return; S.set.qi = +i; G.void?.setQi(+i); voidUi(); saveLocal(); };
+  $('vdCam').onclick = () => { const m = G.med; if (!m) return; m.view = m.glide ? (m.view + 1) % VIEWS.length : m.view; m.glide = true; voidUi(); };
+  $('vdHide').onclick = () => { const z = $('hud').classList.toggle('zen'); $('vdHide').setAttribute('aria-label', z ? 'Hiện giao diện' : 'Ẩn giao diện'); };
+  on('med', m => { $('hud').classList.toggle('sit', !!m); $('hud').classList.remove('zen'); document.body.classList.toggle('void', !!m); if (m) voidUi(); $('med').hidden = !m; $('medBtn').classList.toggle('on', !!m); if (m) { medSig = ''; $('medMsg').className = ''; $('medMsg').textContent = 'Chạm màn hình khi vòng khí thu nhỏ nhất'; medHud(); } });
   on('breath', ({ r }) => { const s = medState(), n = G.med?.combo || 0, el = $('medMsg'); el.className = r; el.textContent = r === 'perfect' ? (s.gate ? `Thông mạch ${G.med?.open || 0}/${MED.gate}` : `Hoàn mỹ! Khí tụ nhanh hơn ${n * 20}%`) : r === 'good' ? 'Khá, canh kỹ thêm chút nữa' : 'Lệch nhịp, làm lại nào'; });
-  on('medup', ({ t, big }) => { feed(`Sinh Lực tầng ${t}`, '#8ff0d8'); if (big) banner(`Thông mạch tầng ${t}`, `Sinh lực +${pct(medHp(t))}% · Phòng +${medDef(t)}%`); });
+  on('medup', ({ t, big, mer }) => { feed(`Sinh Lực tầng ${t}`, '#8ff0d8'); if (big) banner(`Thông ${mer}`, `Sinh lực +${pct(medHp(t))}% · Phòng +${medDef(t)}%`); });
   on('bless', opts => {
     const T = G.tower;
     modal(`<h2>Chọn phúc duyên</h2><p class="muted">Qua ải ${T.wave}/${T.F.waves}. Có tác dụng tới hết lượt này.${G.auto ? ' Đang tự động: sau 3 giây sẽ tự chọn.' : ''}</p>
@@ -757,6 +763,11 @@ function medCard() {
 // bảng nhịp thở khi đang ngồi: gọi mỗi khung hình
 let medSig = '';
 const pct = v => String(v).replace('.', ',');
+function voidUi() {
+  const q = QI[S.set.qi | 0] || QI[0]; $('vdN').textContent = q.n;
+  for (const b of $('vdQi').children) b.setAttribute('aria-checked', b.dataset.q == (S.set.qi | 0));
+  $('vdCam').querySelector('span').textContent = VIEWS[G.med?.view || 0].n;
+}
 function medHud() {
   const m = G.med; if (!m) return;
   const s = medState(), k = breathR(m);

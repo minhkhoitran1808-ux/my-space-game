@@ -5,6 +5,7 @@ import { S, emit, track, gainMed, gainMedExp, medState, saveLocal } from './stat
 import { inVillage } from './village.js';
 import { sfx, vib } from './audio.js';
 import { sigilMesh, flyingSword } from './fxlib.js';
+import { Void, MERIDIANS } from './void.js';
 
 const d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const CHAKRA = 0x8ff0d8, GOLD = 0xffe08a;
@@ -29,13 +30,15 @@ export function startMed(g) {
   const grp = new THREE.Group(), sg = sigilMesh(CHAKRA, 1.7), sw = flyingSword(g.weaponGlow());
   sg.position.y = onAltar(g) ? 0.18 : 0.09; sw.scale.setScalar(0.75); grp.add(sg, sw); grp.position.copy(p.pos); grp.position.y = g.ground(p.pos.x, p.pos.z); g.scene.add(grp);
   p.model.sword.visible = false;
-  g.med = { t: 0, phase: 0, combo: 0, best: 0, sec: 0, tapped: false, grp, sg, sw, orb: 0, altar: onAltar(g) };
+  if (!g.void) { g.void = new Void(); g.void.setQuality(g.qNow); }
+  g.void.setQi(S.set.qi | 0); g.void.open.fill(0.3);
+  g.med = { view: 0, glide: true, dist: Math.min(g.cam.dist, 6.5), ty: 1.2, pitch0: g.cam.pitch, t: 0, phase: 0, combo: 0, best: 0, sec: 0, tapped: false, grp, sg, sw, orb: 0, altar: onAltar(g) };
   sfx('guard'); emit('med', g.med);
   return true;
 }
 export function stopMed(g, why) {
   const m = g.med; if (!m) return;
-  g.med = null; g.scene.remove(m.grp);
+  g.med = null; g.scene.remove(m.grp); g.cam.pitch = m.pitch0;
   m.grp.traverse(o => o.material?.dispose?.());
   if (g.player) g.player.model.sword.visible = true;
   emit('med', null); if (why) emit('toast', why);
@@ -51,7 +54,7 @@ export function breathe(g) {
   if (r === 'miss') { m.combo = 0; emit('breath', { r }); return r; }
   m.combo = Math.min(MED.maxCombo, m.combo + (r === 'perfect' ? 1 : 0)); m.best = Math.max(m.best, m.combo);
   const bonus = MED.rate * (r === 'perfect' ? 1.6 : 0.8) * (m.altar ? MED.altar : 1);
-  if (r === 'perfect') { sfx('learn'); vib('hit'); g.ring(p.pos, GOLD, 2.4, 0.6); g.parts.emit(p.pos.x, p.pos.y + 0.9, p.pos.z, { n: 16, col: GOLD, col2: 0xffffff, spd: 2, up: 2, life: 0.9, size: 0.22, grav: -1 }); } else sfx('click');
+  if (r === 'perfect') { g.void.pulse(1); sfx('learn'); vib('hit'); g.ring(p.pos, GOLD, 2.4, 0.6); g.parts.emit(p.pos.x, p.pos.y + 0.9, p.pos.z, { n: 16, col: GOLD, col2: 0xffffff, spd: 2, up: 2, life: 0.9, size: 0.22, grav: -1 }); } else sfx('click');
   push(g, bonus);
   // cửa ải: ba nhịp hoàn mỹ liên tiếp thì thông mạch
   const st = medState();
@@ -65,7 +68,8 @@ function push(g, n, gate = false) {
   g.refreshPlayer(); p.hp = p.mhp;
   g.pillar(p.pos, big ? GOLD : CHAKRA, big ? 2 : 1.2, big ? 1.3 : 0.8); g.ring(p.pos, big ? GOLD : CHAKRA, big ? 7 : 4, 0.8);
   g.text(p.root.position, `Sinh Lực tầng ${S.med.t}`, 'react', p.h + 0.6, big ? '#ffe08a' : '#8ff0d8');
-  sfx('level'); vib('level'); emit('medup', { t: S.med.t, big });
+  g.void?.pulse(big ? 3 : 2);
+  sfx('level'); vib('level'); emit('medup', { t: S.med.t, big, mer: big ? MERIDIANS[S.med.t / 10 - 1 | 0] : '' });
   saveLocal();
 }
 export function tickMed(g, dt) {
@@ -82,7 +86,7 @@ export function tickMed(g, dt) {
   const k = Math.min(1, m.t * 2), br = 1 - breathR(m);
   m.sg.material.opacity = k * (0.35 + 0.3 * br); m.sg.rotation.z += dt * (0.25 + m.combo * 0.08); m.sg.scale.setScalar((3 + 0.5 * (1 - br)) * k);
   m.sw.position.set(-Math.sin(p.yaw) * 0.62, 0.72 + Math.sin(g.t * 1.6) * 0.09, -Math.cos(p.yaw) * 0.62); m.sw.rotation.y = p.yaw;
-  if ((m.orb -= dt) <= 0) {
+  if (g.void.mix < 0.5 && (m.orb -= dt) <= 0) {
     m.orb = 0.1 / (1 + m.combo * 0.25);
     const a = Math.random() * 6.283, r = 1.6 + Math.random() * 1.6, y = 0.3 + Math.random() * 2, x = p.pos.x + Math.cos(a) * r, z = p.pos.z + Math.sin(a) * r, col = m.combo >= 3 ? GOLD : CHAKRA;
     // hạt bay từ ngoài vào: tự đặt vận tốc qua fx nhỏ

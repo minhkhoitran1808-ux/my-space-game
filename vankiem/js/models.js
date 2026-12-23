@@ -164,8 +164,7 @@ export function buildHero(o = {}) {
   part(head, SPH(), hair, [0, -0.02, -0.07], [0.165, 0.17, 0.13]);
   part(head, SPH(), hair, [0, 0.2, -0.06], [0.08, 0.075, 0.08]);
   part(head, CYL(), gold, [0, 0.21, -0.06], [0.012, 0.26, 0.012], [0, 0, Math.PI / 2]);
-  part(head, BOX(), dark, [0.058, 0.01, 0.152], [0.032, 0.045, 0.02]);
-  part(head, BOX(), dark, [-0.058, 0.01, 0.152], [0.032, 0.045, 0.02]);
+  const eyeM = [1, -1].map(s => part(head, BOX(), dark, [0.058 * s, 0.01, 0.152], [0.032, 0.045, 0.02]));
   part(head, BOX(), hair, [0.06, 0.065, 0.15], [0.05, 0.012, 0.02], [0, 0, -0.15]);
   part(head, BOX(), hair, [-0.06, 0.065, 0.15], [0.05, 0.012, 0.02], [0, 0, 0.15]);
   // tóc mai hai bên & dải buộc tóc
@@ -299,6 +298,7 @@ export function buildHero(o = {}) {
       skirt.rotation.x = cur.skirtX;
       if (cur.sit > 0.001 || sitOn) {
         const q = sitOn = cur.sit > 0.001 ? cur.sit : 0;
+        for (const e of eyeM) { e.scale.y = 0.045 * (1 - 0.82 * q); e.position.y = 0.01 - 0.012 * q; } // nhắm mắt nhập định
         skirt.scale.set(1 + 0.8 * q, 1 - 0.56 * q, 1 + 0.7 * q);
         // đùi xếp bằng: chỉ dựng khi ngồi lần đầu, thay cho đôi chân thẳng
         if (!lap) { lap = grp(hips); part(lap, SPH(), robe, [0, 0.0, 0.02], [0.3, 0.13, 0.27]); for (const d of [-1, 1]) part(lap, CAP(), robe, [0.24 * d, -0.09, 0.2], [0.13, 0.2, 0.13], [Math.PI / 2, 0, -0.95 * d]); }
