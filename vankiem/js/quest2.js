@@ -1,6 +1,7 @@
 // Vân Kiếm Lục — dữ liệu nhiệm vụ map 2 (Huyết Phong Lâm) và bảng gộp nhiệm vụ theo map
 import { Q1, NPC1 } from './data.js';
 import { Q3, NPC3 } from './quest3.js';
+import { Q4, NPC4 } from './quest4.js';
 
 export const NPC2 = [
   { id: 'linh', n: 'Hồng Lăng', job: 'Đội trưởng tuần khe', x: 4.4, z: -31, yaw: 0, prop: 'sword', q1: 1, look: { robe: 0xa8322a, robe2: 0x3a2a30, sex: 1, hs: 4, stern: 1, wide: 0 }, say: ['Vào khe thì nhìn tán Thần Thụ mà đi, đừng tin đường mòn.', 'Ai đi trong khe mà lá không bay, đừng bắt chuyện.'] },
@@ -37,4 +38,6 @@ export const QSET = [
     it: { hoyeu: ['lông cáo đỏ', 0xe0603a], nhendoc: ['tuyến độc', 0x9a6ad0], mocyeu: ['gỗ phong khô', 0xa8703a] }, soi: [[40, -119], [25, -112], [70, -92], [21, -146], [23, -79]] },
   { k: 'q3', z: 2, Q: Q3, N: NPC3, name: 'Hàn Băng Nguyên', cap: 32, brd: 'cổng trấn', at: { ben: [0, -50], thuyen: [14, -82], tam: [-1, -104], noan: [-80, -92], cot: [-60, -146], san: [80, -80], dong: [64, -144] },
     it: { tuyetlang: ['nanh sói tuyết', 0xe8f2ff], bangtinh: ['lõi hàn tinh', 0x9fe8ff], tuyetnhan: ['lông tuyết nhân', 0xf4f4f0] } },
+  { k: 'q4', z: 3, Q: Q4, N: NPC4, name: 'Hỏa Diệm Sơn', cap: 42, brd: 'cổng trấn', at: { loren: [38, -48], chay: [-46, -52], mo: [72, -160], cotda: [-70, -166], mieuhoa: [-45.6, -154], mieng: [0, -122] },
+    it: { hoalinh: ['tim lửa', 0xffa03a], dungnham: ['lõi dung nham', 0xff6a2a], hoanhayeu: ['lông quạ lửa', 0xff5a3a] } },
 ];

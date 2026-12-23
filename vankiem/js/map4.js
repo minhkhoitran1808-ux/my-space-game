@@ -5,6 +5,7 @@ import { U, NOISE, CLOUDS } from './look.js';
 import { buildVillage } from './village.js';
 import { mergeByMat } from './npc.js';
 import { Scatter, rng, softRamp } from './foliage.js';
+import { CLEAR4 } from './quest4.js';
 import { V, mix, sm, vn, fbm, tm, curve, noiseTex } from './map1.js';
 
 // ---------- bố cục ----------
@@ -62,12 +63,13 @@ export const PLACES = [
   { id: 'vonghoa', n: 'Vọng Hỏa Đài', x: LOOK[0], z: LOOK[1], r: 9, d: 'Đứng đây thấy cả chân núi phía đông' }, { id: 'mieng', n: 'Miệng Núi Lửa', x: PALACE[0], z: PALACE[1], r: 20, d: 'Hang ổ của Hỏa Kỳ Lân' }];
 const KEEP = [[FORGE, 9], [MINE, 8], [COLS, 5], [SHRINE, 8], [LOOK, 6], [PALACE, 19]];
 export const M4 = {
-  boss: PALACE, sun: [2.55, 1.35], walls: true, qs: 3, q1: false, nav: [-112, -234, 150, 176], chests: [polar(1.62, 99), polar(4.62, 98), lap(1.72)],
+  boss: PALACE, sun: [2.55, 1.35], walls: true, qs: 3, q1: true, nav: [-112, -234, 150, 176], chests: [polar(1.62, 99), polar(4.62, 98), lap(1.72)],
   inside: (x, z, pad = 0) => tri(B.D, x, z) < (pad < 0 ? 0.6 : -0.7 - pad * 0.1),
   clamp(p) { for (let i = 0; i < 5; i++) { const d = tri(B.D, p.x, p.z) + 0.8; if (d <= 0) return; const e = 0.8, gx = tri(B.D, p.x + e, p.z) - tri(B.D, p.x - e, p.z), gz = tri(B.D, p.x, p.z + e) - tri(B.D, p.x, p.z - e), l = Math.hypot(gx, gz) || 1; p.x -= gx / l * d; p.z -= gz / l * d; } },
   ok: (x, z) => tri(B.D, x, z) < -1.6 && vilD(x, z) > 9 && tri(B.W, x, z) > 2.2 && !KEEP.some(([c, r]) => Math.hypot(x - c[0], z - c[1]) < r + 1.5),
   mob(x, z) { const w = tri(B.W, x, z) < 12 ? [0.35, 0.5, 0.15] : rad(x, z) < 74 ? [0.3, 0.25, 0.45] : [0.45, 0.25, 0.3]; let r = Math.random(); for (let i = 0; i < 3; i++) if ((r -= w[i]) < 0) return i; return 0; },
   depth: (z, x = 0) => { const r = rad(x, z); return r > 74 ? 0.3 * Math.min(1, Math.max(0, (-30 - z) / 170)) : Math.min(1, 0.3 + 0.7 * (74 - r) / 44); },
+  bridge: (x, z) => rad(x, z) < 88 && CHAN.some(c => Math.abs((ang(x, z) - c + TAU * 1.5) % TAU - Math.PI) * rad(x, z) < 6.5), // trên cầu
   lava, wet: () => false, places: PLACES,
 };
 const GLSL = `uniform sampler2D tN, tM, tH; uniform vec4 uB; uniform float uSh;
@@ -78,7 +80,7 @@ export function buildMap4(world, G, pal, H) { // H: hàm phụ { decor }
   bake();
   const r = rng(4747), h = (x, z) => tri(B.H, x, z), W = (x, z) => tri(B.W, x, z), P = (x, z) => tri(B.P, x, z), D = (x, z) => tri(B.D, x, z), dist = (c, x, z) => Math.hypot(x - c[0], z - c[1]);
   const spread = (n, ok, A = [X0 + 6, X0 + (NX - 4) * CS, Z0 + 6, Z0 + (NZ - 4) * CS]) => { const o = []; for (let t = 0; o.length < n && t < n * 60; t++) { const x = mix(A[0], A[1], r()), z = mix(A[2], A[3], r()), k = ok(x, z); if (k && r() < k) o.push([x, z]); } return o; };
-  const free = (x, z, p) => vilD(x, z) > 3 && P(x, z) > p && W(x, z) > 1.6 && !KEEP.some(([c, q]) => dist(c, x, z) < q + 1.2), trunks = [];
+  const free = (x, z, p) => vilD(x, z) > 3 && P(x, z) > p && W(x, z) > 1.6 && !KEEP.some(([c, q]) => dist(c, x, z) < q + 1.2) && !CLEAR4.some(c => Math.hypot(c[0] - x, c[1] - z) < c[2] + p - 3), trunks = [];
   // bụi cỏ khô cháy sém quanh trấn và chân núi
   const S = new Scatter(world, G), at = (l, k0, k1, cols, sink = 0.1) => l.map(([x, z]) => { const c = new THREE.Color(cols[Math.floor(r() * cols.length)]).multiplyScalar(0.9 + r() * 0.2); return [x, h(x, z) - sink, z, mix(k0, k1, r()), r() * 6.28, c]; });
   S.put('bush', at(spread(170, (x, z) => D(x, z) < -0.5 && rad(x, z) > 74 && free(x, z, 2.4) && W(x, z) > 7 ? 1 : 0), 0.4, 0.95, [0x8a5a34, 0x9a4a2a, 0x6a4a3a, 0xa8703a])); S.finish();

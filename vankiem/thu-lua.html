@@ -34,6 +34,13 @@ h1{font:900 24px/1.05 'Noto Serif','DejaVu Serif',serif;color:var(--gold);margin
 #arrow{position:absolute;left:50%;top:44%;width:44px;height:44px;margin:-22px;font-size:26px;line-height:44px;color:var(--gold);text-shadow:0 2px 5px #000;pointer-events:none}
 #take,#dash{position:absolute;right:var(--r);border-radius:14px;padding:0 22px;min-height:56px;font-weight:700}#dash{bottom:var(--b);background:var(--pan);border:2px solid var(--line)}#take{bottom:calc(var(--b) + 68px);background:var(--gold);color:#24180a}
 #end{position:absolute;inset:0;background:rgba(13,29,49,.8);display:grid;place-content:center;text-align:center;padding:24px}#end b{font:900 clamp(30px,7vw,52px)/1.1 'Noto Serif','DejaVu Serif',serif;color:var(--gold)}#end p{font-size:18px;margin:12px 0 20px}#end button{background:var(--gold);color:#24180a;border-radius:14px;padding:0 26px;min-height:52px;font-weight:700}
+.dmg{position:absolute;left:0;top:0;display:none;font:800 18px/1 'Be Vietnam Pro',sans-serif;color:#fff;text-shadow:0 2px 0 #000,0 0 6px rgba(0,0,0,.6);white-space:nowrap;will-change:transform}
+.dmg.crit{color:#ffd23a;font-size:26px}.dmg.burn{font-size:13px;color:#ffb070;font-weight:700}
+.dmg.react{font:900 25px/1 'Noto Serif',serif;letter-spacing:.5px;text-shadow:0 2px 0 #000,0 0 12px currentColor,0 0 2px #000;z-index:3}
+.dmg.sig{font:800 21px/1 'Noto Serif',serif;color:#ff7a6a;text-shadow:0 2px 0 #000,0 0 14px #ff3a2a;z-index:3}
+.dmg.khac{font:800 13px/1 'Noto Sans',sans-serif;text-shadow:0 1px 0 #000,0 0 6px currentColor}
+.dmg.link{font:800 19px/1 'Noto Serif',serif;text-shadow:0 2px 0 #000,0 0 10px currentColor;z-index:3}
+.dmg.ult{font:900 32px/1 'Noto Serif',serif;text-shadow:0 2px 0 #000,0 0 18px currentColor;z-index:4}
 </style>
 <script>
 /* trang dạo chơi không được đụng vào dữ liệu chơi thật */

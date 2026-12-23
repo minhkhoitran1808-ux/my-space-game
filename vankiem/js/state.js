@@ -5,6 +5,7 @@ import {
 } from './data.js';
 import { Q2 } from './quest2.js';
 import { Q3 } from './quest3.js';
+import { Q4 } from './quest4.js';
 
 const KEY = 'vankiem_save_v1';
 export const rnd = (a, b) => a + Math.random() * (b - a);
@@ -37,7 +38,7 @@ export function newSave() {
     set: { autoSalvage: 0, autoPotion: true, quality: 'auto', qv: 1, camShake: true, autoQ: true, style: 'vivid', sfx: 0.8, mus: 0.5, vib: true },
     tutorial: 0,
     dun: { date: '', n: 0, clear: {} }, // Bí Cảnh: lượt nhận thưởng trong ngày & số lần thông quan
-    q1: { i: 0, cur: null, n: 0 }, q2: { i: 0, cur: null, n: 0, map: 0, fog: [] }, q3: { i: 0, cur: null, n: 0 }, // nhiệm vụ map 1: đã xong tới đâu, việc đang làm, số cáo thị đã xong
+    q1: { i: 0, cur: null, n: 0 }, q2: { i: 0, cur: null, n: 0, map: 0, fog: [] }, q3: { i: 0, cur: null, n: 0 }, q4: { i: 0, cur: null, n: 0 }, // nhiệm vụ map 1: đã xong tới đâu, việc đang làm, số cáo thị đã xong
     seen: {}, // nơi đã khám phá trên map
     ne: { n: 0, x: 0 }, // Né Đòn: bậc & điểm luyện
     kiep: 0, // số lần vượt kiếp hụt liên tiếp, bồi thêm Căn Cơ
@@ -80,6 +81,7 @@ function migrate(o) {
   if (!o.q1 || !(o.q1.i >= 0)) o.q1 = d.q1; if (o.q1.cur && !(o.q1.cur.b?.s || Q1[o.q1.cur.k])) o.q1.cur = null;
   if (!o.q2 || !(o.q2.i >= 0)) o.q2 = d.q2; if (!Array.isArray(o.q2.fog)) o.q2.fog = []; if (o.q2.cur && !(o.q2.cur.b?.s || Q2[o.q2.cur.k])) o.q2.cur = null;
   if (!o.q3 || !(o.q3.i >= 0)) o.q3 = d.q3; if (o.q3.cur && !(o.q3.cur.b?.s || Q3[o.q3.cur.k])) o.q3.cur = null;
+  if (!o.q4 || !(o.q4.i >= 0)) o.q4 = d.q4; if (o.q4.cur && !(o.q4.cur.b?.s || Q4[o.q4.cur.k])) o.q4.cur = null;
   // bản 0.4: chất lượng đồ họa tự động cho mọi save cũ
   if (!o.set.qv) { o.set.quality = 'auto'; o.set.qv = 1; }
   learnByLevel(o);
