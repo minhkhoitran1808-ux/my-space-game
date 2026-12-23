@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><title>Mẫu map</title><style>html,body{margin:0;height:100%;overflow:hidden;background:#000}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"../vankiem/lib/three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three'; import { MAPS, buildMap } from './maps.js'; import { Post } from '../vankiem/js/look.js';
+const r = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true }); r.setSize(innerWidth, innerHeight); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; document.body.append(r.domElement);
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(44, innerWidth / innerHeight, 0.5, 1400), post = new Post(r); let cur;
+window.MAPS = MAPS; window.load = id => { cur = buildMap(scene, id, cur?.w); const s = cur.w.sun; s.shadow.mapSize.set(4096, 4096); s.shadow.map?.dispose(); s.shadow.map = null; cur.w.sky.scale.setScalar(2.2); return r.info.render.calls; };
+window.shotG = (p, t, fov) => { const h = cur.M.h, y = h(p[0], p[1]), L = Math.hypot(t[0] - p[0], t[2] - p[1]), ux = (t[0] - p[0]) / L, uz = (t[2] - p[1]) / L, H = cur.w.hero.root; H.visible = true; H.position.set(p[0], y, p[1]); H.rotation.y = Math.atan2(ux, uz) + 0.25; const cx = p[0] - ux * 5.6 + uz * 1.5, cz = p[1] - uz * 5.6 - ux * 1.5; return shot([cx, Math.max(y + 2.7, h(cx, cz) + 1.2), cz], t, fov, 48, p); };
+window.shot = (p, t, fov, sh = 150, f) => { const s = cur.w.sun, c = s.shadow.camera; c.left = c.bottom = -sh; c.right = c.top = sh; c.near = 1; c.far = 520; c.updateProjectionMatrix(); s.shadow.normalBias = sh > 60 ? 0.35 : 0.08; const T = new THREE.Vector3(...t); if (f) T.lerp(new THREE.Vector3(f[0], T.y, f[1]), 0.45); else cur.w.hero.root.visible = false; s.target.position.copy(T); s.position.copy(T).addScaledVector(cur.w.sunDir, 240); cam.position.set(...p); cam.fov = fov; cam.updateProjectionMatrix(); cam.lookAt(...t); cur.w.sky.position.set(p[0], 0, p[2]); post.setSize(innerWidth, innerHeight, 1); post.render(scene, cam, 1); post.render(scene, cam, 1); return cur.M.lab.map(l => { const v = new THREE.Vector3(l[1], l[2], l[3]).project(cam); return [l[0], (v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight, l[4] || '', v.z]; }); };
+window.dots = id => (MAPS[id].mob || []).map(([x, z]) => { const v = new THREE.Vector3(x, MAPS[id].h(x, z) + 1, z).project(cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; });
+window.stat = () => { r.info.autoReset = false; r.info.reset(); r.setRenderTarget(null); r.render(scene, cam); return { calls: r.info.render.calls, tri: r.info.render.triangles }; };
+window.ready = 1;
+</script>

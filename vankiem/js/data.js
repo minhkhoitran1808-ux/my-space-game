@@ -22,11 +22,20 @@ export const PILLS = [
 ];
 // thiên kiếp: Căn Cơ (0–100) cho Đạo Tâm, tay nghề quyết định mất bao nhiêu. Chỉ số theo lần đột phá thứ 1..5
 export const TRIB = {
-  base: 40, art: 20, med: 20, pot: 20, kiep: 10, kiepMax: 2,       // nguồn Căn Cơ: tu vi, tâm pháp, Sinh Lực, đan hộ thân, ngộ ra sau mỗi lần thất bại
+  base: 40, art: 20, med: 20, dan: 20, pot: 20, kiep: 10, kiepMax: 2,       // nguồn Căn Cơ: tu vi, tâm pháp, Sinh Lực, đan hộ thân, ngộ ra sau mỗi lần thất bại
   artAt: [4, 6, 9, 12, 15],                                        // tổng bậc 4 chiêu đang mang để đạt trọn điểm tâm pháp
   hp0: 60, hp1: 0.4, dmg: [11, 15, 22], mul: [0.7, 0.9, 1, 1.05, 1.1], n: [6, 9, 9, 12, 12],
   gather: 2.4, rest: 0.9, lead: [1.45, 1.2, 1], gap: [1.8, 1.5, 1.25], // giây: tụ khí, nghỉ giữa đợt, thời gian vòng co, khoảng cách hai tia
   perfect: 0.14, good: 0.36, late: 0.2, cut: 0.35, auto: 0.85, loss: 0.3,
+};
+// lưới Đan Điền: mỗi Linh Ấn là một mảnh ghép 2–4 ô mang một hệ
+export const DAN = {
+  cell: 4, link: 6, core: 3, five: 10,          // điểm cộng hưởng: mỗi ô lấp, mỗi cặp tương sinh kề nhau, mỗi mảnh chạm lõi, đủ năm hệ
+  pt: 0.08,                                     // mỗi điểm cộng hưởng: +0,08% Công, Sinh lực và Phòng
+  stat: { hoa: ['atkP', 0.6], bang: ['hpP', 0.9], kiem: ['cdmg', 1.6], loi: ['skill', 0.9], phong: ['aspd', 0.55] }, // mỗi ô, phẩm thấp nhất
+  mult: [1, 1.35, 1.8, 2.4], q: [['Phàm', '#b9bfb6'], ['Linh', '#6fcf7b'], ['Huyền', '#5aa9f0'], ['Thiên', '#f0a23c']],
+  cap: 40, fuse: 2, ref: [1, 78, 118, 140, 140, 140], // ref: điểm cộng hưởng để đạt trọn Căn Cơ theo cảnh giới
+  lv: 11, core2: ['', 'Đạo Cơ', 'Kim Đan', 'Nguyên Anh', 'Nguyên Thần', 'Hư Đan'],
 };
 export const LEVEL_CAP = 60; // bản 0.1 mở tới 6 vùng đất
 

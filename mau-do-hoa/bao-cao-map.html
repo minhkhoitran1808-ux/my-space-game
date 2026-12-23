@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Kế hoạch map Vân Kiếm Lục</title>
+<meta name="claude:search" content="Báo cáo thiết kế sáu bản đồ mới cho game tiên hiệp Vân Kiếm Lục: hình dạng từng map, điểm nhận nhiệm vụ, luật yêu thú xuất hiện ngẫu nhiên, 12 nhiệm vụ của map 1 và thứ tự làm. Có ảnh dựng thử 3D toàn cảnh và góc nhìn trong game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600&family=Noto+Serif:wght@700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfcf6,#0d1a15);--ink:light-dark(#14231c,#e6efe6);--soft:light-dark(#e3edd6,#16291f);--mute:light-dark(#4b5c50,#a3b5a6);--red:light-dark(#b32c1b,#ff7a62);--line:light-dark(#c4d3b8,#2b4236)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Noto Serif",Georgia,serif;line-height:1.15;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(25px,3.4vw,36px);margin-bottom:14px}h3{font-size:21px}
+p{margin:0 0 12px;max-width:68ch}img{display:block;width:100%;height:auto}
+.b{padding:clamp(30px,5vw,64px) max(5vw,16px)}.in{max-width:1180px;margin:auto}
+.top{background:#123a2c;color:#f2f7ea;padding-top:clamp(24px,4vw,48px)}.top p{color:#d3e2cd;font-size:17px;margin-top:14px}
+.hero{background:#123a2c}.hero img{max-width:1600px;margin:auto}
+.soft{background:var(--soft)}
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:26px 34px;margin-top:22px}.three p{margin:6px 0 0}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:20px;margin:22px 0 8px}.nums b{display:block;font:700 40px/1.1 "Noto Serif",serif;color:var(--red)}
+.roll{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:10px}.roll figure{flex:0 0 min(86%,560px);margin:0;scroll-snap-align:start}
+figcaption{padding-top:8px;color:var(--mute);font-size:15px}figcaption b{color:var(--ink)}
+.q{display:grid;grid-template-columns:52px minmax(0,1fr);gap:4px 14px;padding:13px 0;border-top:1px solid var(--line)}.q>b{font:700 24px/1.3 "Noto Serif",serif;color:var(--red)}.q p{margin:2px 0 6px;color:var(--mute)}
+.bar{height:9px;border-radius:5px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:#4f9a3c}
+.qs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:0 48px}
+.m{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px 34px;align-items:start;padding:30px 0;border-top:1px solid var(--line)}.m .pic{display:grid;gap:10px}.m p{margin-top:8px}
+dl{margin:10px 0 0}dt{font-weight:600}dd{margin:0 0 9px;color:var(--mute)}
+li{margin-bottom:8px;max-width:70ch}ol,ul{padding-left:22px;margin:0}
+@media(max-width:760px){.m{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+<header class="b top"><div class="in"><h1>Sáu map, sáu hình dạng khác nhau</h1>
+<p>Hiện tại cả sáu vùng đều là một bãi tròn giống nhau, chỉ đổi màu cây. Bản mới cho mỗi map một địa hình riêng, 3 tới 5 điểm nhận nhiệm vụ, và yêu thú đi lang thang ngẫu nhiên khắp nơi. Người chơi lên cấp nhờ nhận nhiệm vụ rồi đi tìm quái. Làm map 1 trước.</p></div></header>
+<div class="hero"><img src="map/m1-toan-canh.jpg" width="1600" height="1000" alt="Toàn cảnh Thanh Vân Cốc: thôn ở phía nam, suối chảy từ thác phía bắc xuống hồ, rừng trúc phía tây, đồi miếu phía đông"></div>
+<section class="b soft"><div class="in"><h2>Ba luật chung cho mọi map</h2>
+<p>Ảnh trên là map 1. Dấu <b style="color:var(--red)">!</b> là nơi nhận nhiệm vụ, biển đỏ là hang yêu vương, chấm đỏ là một lần rải yêu thú.</p>
+<div class="three"><div><h3>Không có bãi quái</h3><p>Vào map lần nào yêu thú cũng đứng chỗ khác. Hạ một con thì con mới hiện ở nơi khác, cách người chơi 25 tới 45 bước. Hai con luôn cách nhau ít nhất 7 bước nên không tụ thành đám.</p></div>
+<div><h3>Nhiệm vụ dẫn đường</h3><p>Mỗi điểm có một nhân vật giao việc: săn, nhặt đồ, lần dấu, canh giữ, hộ tống. Tìm quá 20 giây chưa thấy con cần săn thì bản đồ nhỏ chỉ hướng con gần nhất.</p></div>
+<div><h3>Vẫn cày được mãi</h3><p>Làm hết chuỗi chính, bảng cáo thị trong thôn ra nhiệm vụ ngẫu nhiên liên tục. Nút Tự động sẽ tự nhận việc, đi săn rồi quay về trả.</p></div></div></div></section>
+<section class="b"><div class="in"><h2>Map 1: Thanh Vân Cốc</h2>
+<p>Thung lũng dài, đi từ thôn phía nam lên hang gấu phía bắc. Càng đi sâu càng mạnh. Dòng suối chia đôi thung lũng, hai cây cầu nối sang bờ bên kia. Rộng gấp khoảng 3 lần map cũ; chạy thẳng từ thôn tới hang mất chừng 30 giây.</p>
+<div class="roll" id="roll" tabindex="0" aria-label="Ảnh góc nhìn trong game của map 1"></div>
+<div class="nums"><div><b>12</b>nhiệm vụ chính</div><div><b>5</b>điểm nhận nhiệm vụ</div><div><b>81</b>yêu thú phải hạ, thay vì khoảng 209 nếu chỉ farm</div><div><b>53%</b>tu vi tới từ thưởng nhiệm vụ</div></div>
+<p>Số liệu trên tính theo bảng tu vi hiện có trong game. Làm đủ chuỗi thì vừa tròn cấp 10, sẵn sàng đột phá.</p></div></section>
+<section class="b soft"><div class="in"><h2>12 nhiệm vụ đưa người chơi đi hết map 1</h2><p>Thanh xanh là cấp đạt được sau khi trả nhiệm vụ.</p><div class="qs" id="qs"></div></div></section>
+<section class="b"><div class="in"><h2>Năm map còn lại</h2><p>Mỗi map có một cách đi riêng, để qua map mới là phải chơi khác đi.</p><div id="ms"></div></div></section>
+<section class="b soft"><div class="in"><h2>Thứ tự làm</h2><ol>
+<li><b>Bản 0.14, đất mới của map 1.</b> Địa hình, suối, cầu, thác, trúc, miếu, hang gấu và luật yêu thú ngẫu nhiên. Có bản chơi thử ngay sau bước này.</li>
+<li><b>Bản 0.15, nhiệm vụ của map 1.</b> Năm nhân vật giao việc, 12 nhiệm vụ, bảng cáo thị, chỉ hướng trên bản đồ nhỏ, Tự động làm nhiệm vụ.</li>
+<li><b>Từ bản 0.16, mỗi bản một map.</b> Huyết Phong Lâm, Hàn Băng Nguyên, Hỏa Diệm Sơn, U Minh Cổ Mộ, rồi Thiên Không Đảo.</li></ol>
+<p style="margin-top:16px">Lưới Đan Điền làm dở sẽ xếp sau map 1. Phần luật ghép mảnh và nút Tự xếp đã xong, còn thiếu giao diện.</p></div></section>
+<section class="b"><div class="in"><h2>Điều cần biết trước</h2><ul>
+<li><b>Ảnh là bản dựng thử, chưa chơi được.</b> Nó dùng đúng bộ vẽ của game nên màu và nét sẽ gần như vậy.</li>
+<li><b>Bản dựng thử còn quá nặng cho điện thoại.</b> Một khung hình cần khoảng 1.000 tới 1.700 lệnh vẽ, game hiện tại khoảng 140 tới 300. Phải gộp vật thể và ẩn cây ở xa; mục tiêu là dưới 300.</li>
+<li><b>Tiến trình cũ giữ nguyên.</b> Cấp, trang bị, linh thú và vùng đã mở không đổi. Ai đã qua map 1 vẫn quay lại làm nhiệm vụ mới được.</li>
+<li><b>Map 2 và map 6 khó nhất.</b> Ở bản đầu, cầu treo của map 2 chỉ để nhìn, người chơi đi dưới đáy khe. Map 6 cần luật rơi khỏi đảo: rơi thì được đưa về mép đảo, mất một ít máu.</li></ul></div></section>
+<script>{
+const $=i=>document.getElementById(i);
+$('roll').innerHTML=[['thon','Tân Thủ Thôn','Lão Mộc giao việc đầu tiên, có bảng cáo thị.'],['doi-tra','Đồi Trà','Ruộng bậc thang, phải canh trà ban đêm.'],['truc-hai','Trúc Hải','Rừng trúc rậm, lần dấu chân sói.'],['co-thu','Cổ Thụ Đài','Cây nghìn năm treo lụa đỏ, nhìn thấy từ xa để định hướng.'],['cau','Cầu Thanh Khê','Lối sang nửa bắc, thấy thác và hang gấu.'],['phe-mieu','Phế Miếu','Leo bậc đá, thắp lại ba đỉnh hương.'],['thac','Bến Thác','Ngư ông cần người hộ tống.'],['hang-gau','Hắc Hùng Động','Sân đấu yêu vương Hắc Hùng.']].map(([f,n,d])=>`<figure><img src="map/m1-${f}.jpg" width="1280" height="800" alt="${n}"><figcaption><b>${n}.</b> ${d}</figcaption></figure>`).join('');
+$('qs').innerHTML=[['Dọn cổng thôn','Thôn: hạ 6 Thỏ Yêu.',2.22],['Lông thỏ may áo','Thôn: nhặt 5 lông thỏ rơi từ Thỏ Yêu.',3.52],['Cứu đồi trà','Đồi Trà: hạ 8 Mộc Linh.',4.59],['Canh trà ban đêm','Đồi Trà: giữ lều qua 3 đợt, 10 yêu thú.',5.64],['Thư gửi Cổ Thụ','Đồi Trà: mang thư tới Cổ Thụ Đài, không phải đánh.',5.9],['Nhựa Mộc Linh','Cổ Thụ Đài: nhặt 6 cục nhựa.',6.72],['Dấu chân trong Trúc Hải','Cổ Thụ Đài: theo 4 dấu chân, hạ sói đầu đàn và 5 con sói.',7.34],['Ba đỉnh hương','Phế Miếu: thắp 3 đỉnh, mỗi đỉnh có 2 yêu thú chặn.',8.02],['Bầy sói quanh miếu','Phế Miếu: hạ 10 Lang Yêu.',8.81],['Đưa ngư ông qua cầu','Bến Thác: hộ tống về cầu, 8 yêu thú phục kích.',9.47],['Mật ong dụ gấu','Bến Thác: lấy 3 tổ ong, hạ 10 yêu thú canh tổ.',10],['Hắc Hùng Vương','Hắc Hùng Động: hạ yêu vương, mở map 2.',10]].map(([n,d,l],i)=>`<div class="q"><b>${i+1}</b><div><h3 style="font-size:18px">${n}</h3><p>${d} Đạt cấp ${Math.floor(l)}.</p><div class="bar"><i style="width:${l*10}%"></i></div></div></div>`).join('');
+$('ms').innerHTML=[['m2','Huyết Phong Lâm','10 tới 20','Mê cung khe núi','Vách cao hai bên, đường rẽ nhiều nhánh vòng về cây thần ở giữa.','Truy tìm hồ yêu giả dạng người, gom nhựa phong đỏ, cứu tiều phu lạc trong khe.','Hồ Ly Miếu, Huyết Hồ Mẫu'],
+['m3','Hàn Băng Nguyên','20 tới 30','Vòng tròn quanh hồ băng','Đi đường bờ cho an toàn hoặc băng qua hồ cho nhanh, nhưng mặt băng trơn.','Đốt lửa sưởi các trạm, tìm đồ trên thuyền cổ, phá cột băng.','Băng Cung, Băng Giao Vương'],
+['m4','Hỏa Diệm Sơn','30 tới 40','Leo núi theo đường xoắn ốc','Chân núi rộng, càng lên càng hẹp. Suối dung nham chắn ngang, chạm vào là mất máu.','Rèn vũ khí ở Địa Hỏa, đục mở lối, chạy lên núi trước khi dung nham trào.','Miệng Núi Lửa, Hỏa Kỳ Lân'],
+['m5','U Minh Cổ Mộ','40 tới 50','Trục thẳng, bốn bậc thềm','Đối xứng hai bên thần đạo. Mỗi bậc có cổng khóa, xong việc bậc dưới mới lên được bậc trên.','Thắp hồn đăng, đưa oan hồn siêu thoát, giải ấn từng cổng.','Minh Lăng, U Minh Quỷ Vương'],
+['m6','Thiên Không Đảo','50 tới 60','Quần đảo trên biển mây','Tám đảo cao thấp khác nhau, nối bằng cầu. Có nhiều đường vòng lên Thiên Cung.','Sửa cầu gãy, dẫn sét về Lôi Trì, đuổi phong điểu giữa các đảo.','Thiên Cung, Cửu Thiên Lôi Long']].map(([f,n,l,h,a,q,b])=>`<div class="m"><div class="pic"><img src="map/${f}-toan-canh.jpg" width="1600" height="1000" loading="lazy" alt="Toàn cảnh ${n}"><img src="map/${f}-trong-game.jpg" width="1280" height="800" loading="lazy" alt="Góc nhìn trong game ở ${n}"></div><div><h3>${n}</h3><p>Cấp ${l}. ${h}.</p><dl><dt>Cách đi</dt><dd>${a}</dd><dt>Nhiệm vụ</dt><dd>${q}</dd><dt>Yêu vương</dt><dd>${b}</dd></dl></div></div>`).join('');
+}</script></body></html>
