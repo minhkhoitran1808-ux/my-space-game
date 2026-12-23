@@ -506,7 +506,7 @@ export class Game {
     const r = Math.hypot(x, z), M = this.world.map; if (M) { if (Math.hypot(p.pos.x - M.boss[0], p.pos.z - M.boss[1]) < 34) [x, z] = M.boss; else for (let i = 0; i < 16 && !M.ok(x, z); i++) { const a = i * 0.8 + p.yaw; x = p.pos.x + Math.sin(a) * 11; z = p.pos.z + Math.cos(a) * 11; } }
     else if (r > BOUND - 6) { x *= (BOUND - 6) / r; z *= (BOUND - 6) / r; }
     this.boss = this.addMob(Z.boss, Z.lv[1] + 2, x, z);
-    this.boss.aggro = true;
+    this.boss.aggro = true; this.toughen(this.boss, ...(this.boss.D.zone || [1, 1]));
     // trận pháp yêu khí dưới chân theo hệ của vùng
     { const B = this.boss, sg = sigilMesh(ELEM[Z.res || 'kiem'].c, B.r * 2.6 + 1.5); sg.position.y = 0.06; B.root.add(sg); B.sigil = sg; }
     this.zoneKills = 0;
@@ -580,7 +580,7 @@ export class Game {
     } else emit('toast', dun ? `Ải ${T.wave}/${F.waves}${T.wave === 3 ? ' · Tinh anh' : ''}` : `Đợt ${T.wave}/${F.waves}`);
     this.parts.emit(0, 1, 2, { n: 60, col: 0x9a6aff, col2: 0xffffff, spd: 10, life: 0.8, size: 0.4 });
   }
-  // Bí Cảnh có phúc duyên cộng dồn nên yêu thú phải cứng hơn ngoài vùng đất
+  // nhân máu và công: yêu vương ở vùng đất (MOBS.zone), yêu thú Bí Cảnh (người chơi có phúc duyên cộng dồn)
   toughen(u, hp, atk) { u.mhp *= hp; u.hp = u.ghp = u.mhp; u.atk *= atk; }
   // ---------- phúc duyên giữa các ải ----------
   offerBless() {
