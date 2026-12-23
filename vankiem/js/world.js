@@ -57,13 +57,19 @@ function leafFan() {
 }
 const WIND_TREE = { amp: 0.018, off: 0, world: true }, OCC = { occl: true }, WIND_GRASS = { amp: 0.32 };
 
+const ARENAS = {
+  tower: { sky: 0x2a2450, fog: 0x4a3f72, ground: 0x6a6478, sun: 0xc8b0ff, sunK: 1.7, st: 0x8a86a0, st2: 0x4a4660, col: 0x5a3a8a, cap: 0xc8a8ff, ring: 0x9a6aff, em: 0xb48aff },
+  thuy: { sky: 0x123a5c, fog: 0x3f86a4, ground: 0x5a8496, sun: 0xc0ecff, sunK: 1.9, st: 0x8fb4c4, st2: 0x36586c, col: 0x2a6a8a, cap: 0xc8f4ff, ring: 0x6fdcff, em: 0xc8f4ff, prop: 0x9fe8ff, flag: 0x2a6a9a },
+  minh: { sky: 0x4a1420, fog: 0xa84a2c, ground: 0x7a5040, sun: 0xffc890, sunK: 2.0, st: 0xa88272, st2: 0x4a2a26, col: 0x8a2418, cap: 0xffc04a, ring: 0xff7a2a, em: 0xffa04a, prop: 0xffa050, flag: 0xc0392b },
+  kim: { sky: 0xb88a4a, fog: 0xf0d8a0, ground: 0xb89a62, sun: 0xfff0c8, sunK: 2.3, st: 0xe0c890, st2: 0x9a7a44, col: 0xb8862a, cap: 0xfff0b0, ring: 0xd99a20, em: 0xffe8a0, prop: 0xf0d080, flag: 0x9a3a1a },
+};
 export class World {
   constructor(scene) {
     this.scene = scene;
     this.group = null;
     this.arena = null;
     this.colliders = [];
-    this.anim = []; this.fades = []; this.houses = []; this.npcs = [];
+    this.anim = []; this.fades = []; this.houses = []; this.npcs = []; this.camBlocks = [];
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x556655, 1.25);
     scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight(0xffffff, 2.3);
@@ -120,7 +126,7 @@ export class World {
       this.scene.remove(g);
       g.traverse(o => { if (o.isMesh || o.isInstancedMesh || o.isPoints || o.isLine || o.isSprite) { o.geometry.dispose(); (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { for (const k of ['map', 'alphaMap', 'emissiveMap']) if (m[k] && !m[k].userData?.keep) m[k].dispose(); m.dispose(); }); } });
     }
-    this.group = this.arena = null; this.colliders = []; this.anim = []; this.fades = []; this.houses = []; this.npcs = []; this.pathB = null;
+    this.group = this.arena = null; this.colliders = []; this.anim = []; this.fades = []; this.houses = []; this.npcs = []; this.camBlocks = []; this.pathB = null;
   }
 
   palette(pal) {
@@ -476,23 +482,23 @@ export class World {
     this.clear();
     this.mode = 'arena';
     zoneSeed = 999; pools = []; this.lava = [];
-    const tw = style === 'tower';
-    // tháp trấn yêu: trời tím đêm, sương tím, đài đá xám xanh
-    this.palette(tw ? { sky: 0x2a2450, fog: 0x4a3f72, ground: 0x6a6478 } : { sky: 0x6f8fd8, fog: 0xe9d9e8, ground: 0x8a8070 });
-    this.sun.intensity = tw ? 1.7 : 2.4; this.sun.color.set(tw ? 0xc8b0ff : 0xffe8d0); this.hemi.intensity = tw ? 1.05 : 1.3;
+    const T = ARENAS[style], tw = !!T;
+    // tháp trấn yêu & Bí Cảnh: mỗi nơi một bảng màu; đài luận kiếm giữ trời xanh
+    this.palette(tw ? T : { sky: 0x6f8fd8, fog: 0xe9d9e8, ground: 0x8a8070 });
+    this.sun.intensity = tw ? T.sunK : 2.4; this.sun.color.set(tw ? T.sun : 0xffe8d0); this.hemi.intensity = tw ? 1.05 : 1.3;
     this.skyMat.uniforms.sunC.value.copy(this.sun.color); this.skyMat.uniforms.cloudK.value = tw ? 0.5 : 1;
     this.scene.fog.near = 60; this.scene.fog.far = 260;
     const G = new THREE.Group(); this.arena = G; this.scene.add(G);
-    const stone = tmat(tw ? 0x8a86a0 : 0xd8d0bf), stone2 = tmat(tw ? 0x4a4660 : 0xa89c86), red = tmat(tw ? 0x5a3a8a : 0xb8352c), gold = tmat(tw ? 0xc8a8ff : 0xe6c068);
+    const stone = tmat(tw ? T.st : 0xd8d0bf), stone2 = tmat(tw ? T.st2 : 0xa89c86), red = tmat(tw ? T.col : 0xb8352c), gold = tmat(tw ? T.cap : 0xe6c068);
     const plat = new THREE.Mesh(new THREE.CylinderGeometry(18, 18, 1.2, 48), stone); plat.position.y = -0.6; plat.receiveShadow = true; G.add(plat);
     const under = new THREE.Mesh(new THREE.ConeGeometry(18, 22, 12), stone2); under.position.y = -12.2; under.rotation.x = Math.PI; G.add(under);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(7.5, 8, 64), new THREE.MeshBasicMaterial({ color: tw ? 0x9a6aff : 0xd9463b, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; G.add(ring);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(7.5, 8, 64), new THREE.MeshBasicMaterial({ color: tw ? T.ring : 0xd9463b, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; G.add(ring);
     const yy = new THREE.Mesh(new THREE.RingGeometry(2.6, 2.8, 64), new THREE.MeshBasicMaterial({ color: 0x2a2a2a, side: THREE.DoubleSide })); yy.rotation.x = -Math.PI / 2; yy.position.y = 0.02; G.add(yy);
     for (let i = 0; i < 12; i++) {
       const a = i / 12 * Math.PI * 2;
       const c = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 5, 8), red); c.position.set(Math.cos(a) * 17, 2.5, Math.sin(a) * 17); c.castShadow = true; G.add(c);
       const cap = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), gold); cap.position.set(Math.cos(a) * 17, 5.2, Math.sin(a) * 17); G.add(cap);
-      const fl = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 3), new THREE.MeshToonMaterial({ color: i % 2 ? 0x2f8a7e : 0xf1f4f2, gradientMap: gradMap(), side: THREE.DoubleSide }));
+      const fl = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 3), new THREE.MeshToonMaterial({ color: i % 2 ? (T?.flag ?? 0x2f8a7e) : 0xf1f4f2, gradientMap: gradMap(), side: THREE.DoubleSide }));
       fl.position.set(Math.cos(a) * 17, 3.2, Math.sin(a) * 17); fl.rotation.y = -a; G.add(fl);
       this.anim.push({ o: fl, f: (o, t) => { o.rotation.y = -a + Math.sin(t * 2 + i) * 0.25; } });
     }
@@ -508,7 +514,17 @@ export class World {
       const m = new THREE.Mesh(mg, tmat(new THREE.Color(0x8a90b0).lerp(new THREE.Color(0xe9d9e8), 0.4)));
       m.scale.set(20 + Math.random() * 20, 60 + Math.random() * 80, 20); m.position.set(Math.cos(a) * d, 10, Math.sin(a) * d); G.add(m);
     }
-    if (tw) { this.embers(G, 0xb48aff, 3, 1.8, 140); this.embers(G, 0x7a5aff, 0, 0.9, 160); }
+    if (T?.prop) { // tinh thể / lửa đài / cột cát lơ lửng quanh đài
+      const pm = new THREE.MeshToonMaterial({ color: T.prop, emissive: T.ring, emissiveIntensity: 0.45, gradientMap: gradMap() });
+      for (let i = 0; i < 16; i++) {
+        const a = i / 16 * Math.PI * 2 + 0.2, d = 21 + (i % 3) * 3.5, h = 1.6 + (i * 7 % 5) * 0.7;
+        const m = new THREE.Mesh(style === 'kim' ? new THREE.BoxGeometry(1.3, h * 2.4, 1.3) : new THREE.OctahedronGeometry(1, 0), i % 2 ? pm : stone2);
+        if (style !== 'kim') m.scale.set(0.8, h, 0.8);
+        const y0 = (i % 4) * 1.2 - 0.5; m.position.set(Math.cos(a) * d, y0, Math.sin(a) * d); m.rotation.set((i % 3 - 1) * 0.25, i, (i % 2 - 0.5) * 0.4); G.add(m);
+        this.anim.push({ o: m, f: (o, t) => { o.position.y = y0 + Math.sin(t * 0.8 + i) * 0.5; } });
+      }
+    }
+    if (tw) { this.embers(G, T.em, 3, 1.8, 140); this.embers(G, T.ring, 0, 0.9, 160); }
     return G;
   }
   arenaHeight() { return 0; }

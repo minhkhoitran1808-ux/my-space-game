@@ -163,7 +163,7 @@ export function buildVillage(world, G, kind, heightAt, tmat) {
     // hàng hóa: bình, hũ, cuộn vải
     const cols = [0x4a7ab8, 0xd8b25a, 0x7ab86a, 0xb85a4a];
     for (let i = 0; i < 4; i++) { const v = cyl(0.13, 0.16, 0.32, tmat(cols[i]), 8); v.position.set(-0.8 + i * 0.52, 1.07, 0.1); g.add(v); }
-    world.colliders.push({ x, z, r: 1.35 });
+    world.colliders.push({ x, z, r: 1.35 }); world.camBlocks.push({ x, z, r: 1.75, h: groundY + 2.9 });
   };
   const lampPost = (x, z) => {
     const g = new THREE.Group(); g.position.set(x, groundY, z); V.add(g);

@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — dữ liệu game (cảnh giới, vùng đất, yêu thú, trang bị, linh thú, thần binh)
 
-export const VERSION = '0.8.2';
+export const VERSION = '0.9.0';
 
 // ---------- Cảnh giới tu luyện: mỗi cảnh giới 10 tầng (10 cấp) ----------
 export const REALMS = [
@@ -162,6 +162,10 @@ export const MOBS = {
   tho: { n: 'Thỏ Yêu', arch: 'quad', at: 'melee', spd: 3.2, hp: 0.8, atk: 0.8, look: { body: 0xd9c7a8, acc: 0xff8f8f, ear: 'long', size: 0.55, legs: 0.5, eye: 0xff3b3b } },
   moclinh: { n: 'Mộc Linh', arch: 'biped', at: 'ranged', spd: 2.0, hp: 1.0, atk: 1.0, look: { body: 0x6e4f33, acc: 0x8fd06a, size: 0.9, leafy: 1, eye: 0xfff06a } },
   soi: { n: 'Lang Yêu', arch: 'quad', at: 'charge', spd: 4.2, hp: 1.1, atk: 1.2, look: { body: 0x5b5f66, acc: 0xc9ccd2, ear: 'wolf', tails: 1, size: 0.85, eye: 0xffd23a } },
+  // cổ yêu trong Bí Cảnh
+  nguyetquy: { n: 'Nguyệt Giáp Cổ Quy', arch: 'quad', at: 'charge', spd: 2.6, hp: 1.1, atk: 0.95, boss: 1, look: { body: 0x35566a, acc: 0x9ae8f0, tails: 1, size: 2.1, legs: 0.55, bulky: 1, shell: 0x1c3a52, glow: 0x7adcff, eye: 0xc8f8ff } },
+  minhphuong: { n: 'Phần Thiên Minh Phượng', arch: 'flyer', at: 'ranged', spd: 3.6, hp: 0.95, atk: 1, boss: 1, look: { body: 0xb82a1e, acc: 0xffb03a, bird: 'phoenix', size: 2.0, glow: 0xff7a2a, eye: 0xfff0a0 } },
+  cokimsu: { n: 'Thái Cổ Kim Sư', arch: 'quad', at: 'charge', spd: 4.4, hp: 1, atk: 1.05, boss: 1, look: { body: 0xd8a840, acc: 0xfff0c0, ear: 'round', tails: 1, size: 2.1, bulky: 1, mane: 0x9a3a1a, glow: 0xffc83a, eye: 0xff5a2a } },
   gau: { n: 'Hắc Hùng Vương', arch: 'quad', at: 'charge', spd: 3.4, hp: 1, atk: 1, boss: 1, look: { body: 0x2a2522, acc: 0xc9a46a, ear: 'round', tails: 0, size: 2.4, legs: 0.8, eye: 0xff4a2a, bulky: 1 } },
 
   hoyeu: { n: 'Hồ Yêu', arch: 'quad', at: 'melee', spd: 4.0, hp: 0.9, atk: 1.1, look: { body: 0xb8432f, acc: 0xffe0c8, ear: 'fox', tails: 3, size: 0.75, eye: 0xffe14a } },
@@ -288,12 +292,44 @@ export function towerFloor(f) {
     res: E[f % 5], weak: E[(f + 2) % 5], elite: Math.min(0.35, 0.08 + f * 0.01), time: boss ? 150 : 120,
   };
 }
+// ---------- Bí Cảnh: 5 ải liên tiếp, sau mỗi ải chọn 1 phúc duyên, ải cuối gặp cổ yêu ----------
+export const DUN_FREE = 3; // số lượt nhận thưởng mỗi ngày
+export const DUNGEONS = [
+  { id: 'thuynguyet', n: 'Thủy Nguyệt Động', lv: 12, res: 'bang', weak: 'loi', mobs: ['tho', 'bangtinh', 'tuyetlang'], boss: 'nguyetquy', set: 'nguyet', arena: 'thuy', d: 'Hang băng dưới đáy hồ, nơi ánh trăng không bao giờ tắt. Rùa cổ ngủ trong đó đã nghìn năm.' },
+  { id: 'phanvu', n: 'Phần Vũ Đài', lv: 28, res: 'hoa', weak: 'bang', mobs: ['hoalinh', 'hoanhayeu', 'dungnham'], boss: 'minhphuong', set: 'phuong', arena: 'minh', d: 'Đài tế của tộc phượng. Lông vũ rơi xuống vẫn còn cháy.' },
+  { id: 'kimsudien', n: 'Kim Sư Điện', lv: 45, res: 'kiem', weak: 'phong', mobs: ['cuongthi', 'khoiloi', 'loithu'], boss: 'cokimsu', set: 'sutu', arena: 'kim', d: 'Điện vàng bỏ hoang giữa biển cát. Tượng sư tử trước cửa vẫn thở.' },
+];
+export const dungeonFloor = (i, plv) => { const D = DUNGEONS[i]; return { dun: i, f: i + 1, zi: Math.min(5, i * 2 + 1), lv: Math.max(D.lv, Math.min(66, plv)), mobs: D.mobs, boss: D.boss, waves: 5, n: 5, res: D.res, weak: D.weak, elite: 0.12, time: 300 }; };
+// trang bị theo bộ: chỉ rơi trong Bí Cảnh, ô nào cũng có trừ kiếm
+export const SETS = {
+  nguyet: { n: 'Nguyệt Giáp', c: '#8fe0ff', b2: { hpP: 10, defP: 10 }, b4: { hpP: 12, ls: 3 } },
+  phuong: { n: 'Phượng Vũ', c: '#ff9a5a', b2: { skill: 12 }, b4: { skill: 18, cdr: 10 } },
+  sutu: { n: 'Sư Vương', c: '#ffd76a', b2: { atkP: 8 }, b4: { crit: 8, cdmg: 25 } },
+};
+// phúc duyên: chỉ có tác dụng trong lượt đi Bí Cảnh. st: cộng chỉ số; còn lại xử lý trong game.js
+export const BLESS = [
+  { id: 'cuong', n: 'Cuồng Kiếm', d: 'Công +18%', mul: { atk: 1.18 } },
+  { id: 'tho', n: 'Trường Sinh', d: 'Sinh lực tối đa +25%, hồi ngay phần tăng thêm', mul: { hp: 1.25 } },
+  { id: 'giap', n: 'Kim Cương Thể', d: 'Phòng +40%', mul: { def: 1.4 } },
+  { id: 'nhan', n: 'Thiên Nhãn', d: 'Bạo kích +12%', add: { crit: 12 } },
+  { id: 'sat', n: 'Sát Ý', d: 'ST bạo kích +35%', add: { cdmg: 35 } },
+  { id: 'toc', n: 'Tật Phong', d: 'Tốc đánh +18%', add: { aspd: 18 } },
+  { id: 'phap', n: 'Pháp Thông', d: 'ST kỹ năng +25%', add: { skill: 25 } },
+  { id: 'luu', n: 'Lưu Chuyển', d: 'Giảm hồi chiêu 15%', add: { cdr: 15 } },
+  { id: 'huyet', n: 'Huyết Tế', d: 'Hút máu +3%', add: { ls: 3 } },
+  { id: 'loi', n: 'Lôi Phạt', d: 'Mỗi nhát trúng có thêm 18% gọi sét', fx: { thunder: 18 } },
+  { id: 'khi', n: 'Kiếm Khí', d: 'Nhát đâm phóng ra kiếm khí', fx: { wave: 1 }, once: 1 },
+  { id: 'xuan', n: 'Hồi Xuân', d: 'Hạ một yêu thú hồi 4% sinh lực', kill: 0.04 },
+  { id: 'ho', n: 'Hộ Mệnh', d: 'Đầu mỗi ải có khiên giảm nửa sát thương trong 8 giây', shield: 8, once: 1 },
+  { id: 'nguyen', n: 'Tụ Nguyên', d: 'Đầu mỗi ải tích sẵn 60 khí tuyệt kỹ', qi: 60, once: 1 },
+];
 export const AFFINITY = { res: 0.65, weak: 1.4 };
 // Giáp nguyên tố của yêu vương: dựng khi còn 50% sinh lực, giảm 60% sát thương.
 // Vỡ khi điểm giáp về 0: đòn hệ khắc -1, phản ứng -2; tự vỡ sau 12 giây.
 export const SHIELD = { at: 0.5, pts: 6, weak: 1, react: 2, cut: 0.4, maxT: 12, stun: 3.5 };
 // chiêu đặc trưng của yêu vương
-export const BOSS_SIG = { gau: 'Gầm Chấn Sơn', huyetho: 'Huyết Ảnh Phân Thân', banggiaoboss: 'Băng Lộ Hàn Tuyến', hoakylan: 'Hỏa Lộ Liệt Địa', quyvuong: 'Triệu Hồn Âm Binh', loilong: 'Cửu Thiên Lôi Tuyến' };
+export const BOSS_SIG = { gau: 'Gầm Chấn Sơn', huyetho: 'Huyết Ảnh Phân Thân', banggiaoboss: 'Băng Lộ Hàn Tuyến', hoakylan: 'Hỏa Lộ Liệt Địa', quyvuong: 'Triệu Hồn Âm Binh', loilong: 'Cửu Thiên Lôi Tuyến',
+  nguyetquy: 'Toàn Giáp Băng Luân', minhphuong: 'Vũ Lạc Phần Thiên', cokimsu: 'Sư Hống Chấn Thiên' };
 // phản ứng: thứ tự kiểm tra từ trên xuống
 export const REACTIONS = {
   vankiempha: { n: 'Vạn Kiếm Phá', a: 'kiem', b: '*', c: '#bfefff', d: 'Kiếm ấn đủ 3 tầng + chiêu hệ khác: các kiếm ấn nổ tung, mỗi tầng 160% Công.' },
@@ -361,6 +397,7 @@ export const ACH = [
   { k: 'kills', n: 'Trảm yêu', t: [50, 200, 600, 1500, 4000, 10000, 25000], r: [80, 120, 160, 220, 300, 400, 600] },
   { k: 'lv', n: 'Tu vi đạt cấp', t: [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60], r: [60, 150, 100, 200, 120, 250, 150, 300, 180, 350, 200, 500] },
   { k: 'boss', n: 'Hạ yêu vương', t: [1, 3, 6, 10, 20, 40], r: [200, 200, 250, 300, 400, 600] },
+  { k: 'dun', n: 'Thông quan Bí Cảnh', t: [1, 5, 15, 40, 100], r: [150, 150, 200, 300, 500] },
   { k: 'elite', n: 'Hạ tinh anh', t: [5, 20, 60, 150, 400], r: [80, 120, 160, 220, 300] },
   { k: 'pulls', n: 'Triệu hồi', t: [10, 30, 80, 150, 300], r: [100, 150, 200, 300, 400] },
   { k: 'enh', n: 'Cường hóa thành công', t: [5, 20, 60, 150, 400], r: [60, 100, 150, 200, 300] },

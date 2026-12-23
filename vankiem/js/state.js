@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — trạng thái người chơi: lưu, chỉ số, trang bị, gacha, tiến trình
 import {
-  SLOTS, SLOT_BY, GRADES, SUBS, ITEM_NAMES, GRADE_PREFIX, DIVINE, DIVINE_BY, STORY, BEASTS, BEAST_BY, CRAR,
+  SLOTS, SLOT_BY, GRADES, SUBS, ITEM_NAMES, GRADE_PREFIX, DIVINE, DIVINE_BY, STORY, SETS, DUNGEONS, DUN_FREE, BEASTS, BEAST_BY, CRAR,
   GACHA, LEVEL_CAP, PILLS, expNeed, ACH, DAILY, SKILLS, SKILL_BY, GUARDS, PAGES_LEARN, tierCost, TIER_MAX,
 } from './data.js';
 
@@ -34,6 +34,7 @@ export function newSave() {
     pvp: { rating: 1000, w: 0, l: 0, honor: 0 },
     set: { autoSalvage: 0, autoPotion: true, quality: 'auto', qv: 1, camShake: true, style: 'vivid', sfx: 0.8, mus: 0.5, vib: true },
     tutorial: 0,
+    dun: { date: '', n: 0, clear: {} }, // Bí Cảnh: lượt nhận thưởng trong ngày & số lần thông quan
     quest: { i: 0, base: 0 }, // chính tuyến: bước hiện tại & mốc đếm lúc nhận
     // kỹ năng: own = { id: bậc }, pages = tàn trang bí kíp, slots = 4 ô chủ động, codex = phản ứng đã khám phá
     skills: { own: { kiemkhi: 1 }, pages: {}, slots: ['kiemkhi', null, null, null], guard: 'kimquang', codex: {} },
@@ -98,6 +99,7 @@ export function itemMain(it) {
 }
 export function itemName(it) {
   if (it.dv) return DIVINE_BY[it.dv].n;
+  if (SETS[it.set]) return `${SETS[it.set].n} ${it.nm}`;
   return GRADE_PREFIX[it.g] + it.nm;
 }
 export function makeItem(s, g, il, src = 'farm', q = 0.55) {
@@ -120,6 +122,11 @@ export function makeDivine(id, il) {
 // ---------- chỉ số ----------
 export function beastMult(id) { const b = S.beasts[id]; return b ? 1 + 0.25 * (b.s - 1) : 0; }
 
+export function setCount(eq = S.eq) {
+  const c = {};
+  for (const k in eq) { const s = eq[k]?.set; if (Object.hasOwn(SETS, s ?? '')) c[s] = (c[s] || 0) + 1; }
+  return c;
+}
 export function calcStats(o = {}) {
   const lv = o.lv ?? S.lv;
   const rm = 1 + 0.1 * Math.floor((lv - 1) / 10);
@@ -139,6 +146,7 @@ export function calcStats(o = {}) {
     for (const [k, v] of it.subs) st[k] += v;
     if (it.dv) for (const [k, v] of Object.entries(DIVINE_BY[it.dv].fx)) { if (k in st && typeof st[k] === 'number') st[k] += v; else st.fx[k] = v; }
   }
+  for (const [k, n] of Object.entries(setCount(eq))) for (const [need, b] of [[2, SETS[k].b2], [4, SETS[k].b4]]) if (n >= need) for (const x in b) st[x] += b[x];
   if (!o.noGacha) {
     // bộ sưu tập: mỗi sao +0,6% Công và Sinh lực
     let stars = 0;
@@ -215,14 +223,14 @@ export function salvage(it) {
 }
 export function addItem(it, auto = true) {
   const cur = S.eq[it.s];
-  if (auto && !it.dv && it.src !== 'gacha' && it.g <= S.set.autoSalvage && cur && powerWith(it) <= power(calcStats())) {
+  if (auto && !it.dv && !it.set && it.src !== 'gacha' && it.g <= S.set.autoSalvage && cur && powerWith(it) <= power(calcStats())) {
     const v = salvageValue(it); S.iron += v.iron; S.silver += v.silver;
     return { salvaged: true, v };
   }
   S.bag.push(it);
   if (S.bag.length > BAG_CAP) {
     // túi đầy: phân giải món yếu nhất không khóa
-    const c = S.bag.filter(x => !x.lock && !x.dv).sort((a, b) => a.g - b.g || a.il - b.il)[0];
+    const c = S.bag.filter(x => !x.lock && !x.dv && !x.set).sort((a, b) => a.g - b.g || a.il - b.il)[0];
     if (c) salvage(c);
   }
   return { salvaged: false };
@@ -295,6 +303,15 @@ const DROP_W = {
 function wpick(w) { let t = w.reduce((a, b) => a + b, 0), x = Math.random() * t; for (let i = 0; i < w.length; i++) { x -= w[i]; if (x < 0) return i; } return w.length - 1; }
 export function rollDrop(lv, kind) {
   return makeItem(pick(SLOTS).k, wpick(DROP_W[kind]), lv, 'farm');
+}
+
+// ---------- Bí Cảnh ----------
+export function dunLeft() { const t = dayKey(); if (S.dun.date !== t) { S.dun.date = t; S.dun.n = 0; } return Math.max(0, DUN_FREE - S.dun.n); }
+export function rollSet(i, lv) {
+  const it = rollDrop(lv, 'boss');
+  if (it.s === 'wpn') { const s = pick(['head', 'robe', 'wrist', 'boot', 'jade']); return Object.assign(makeItem(s, Math.max(2, it.g), lv, 'farm', 0.65), { set: DUNGEONS[i].set }); }
+  if (it.g < 2) return Object.assign(makeItem(it.s, 2, lv, 'farm', 0.65), { set: DUNGEONS[i].set });
+  it.set = DUNGEONS[i].set; return it;
 }
 
 // ---------- linh thú ----------

@@ -1,13 +1,13 @@
 // Vân Kiếm Lục — giao diện: HUD, bảng chức năng, gacha, luận kiếm
 import {
   ZONES, MOBS, SKILLS, SKILL_BY, ELEM, LINKS, LINK_WHEN, GUARDS, ULTS, REACTIONS, QI_MAX, BOOK_DROPS, PAGES_LEARN, TIER_MAX, tierCost, STORY, SLOTS, SLOT_BY, GRADES, STAT_NAMES, PCT_STATS, DIVINE, DIVINE_BY, BEASTS, BEAST_BY, CRAR,
-  ROLE_NAMES, BSTAT_NAMES, SHIELD, TOWER_UNLOCK, towerFloor, GACHA, PILLS, REALMS, realmOf, ACH, DAILY, RANKS, rankOf, DAO_NAMES, LEVEL_CAP, VERSION,
+  ROLE_NAMES, BSTAT_NAMES, SHIELD, TOWER_UNLOCK, towerFloor, DUNGEONS, DUN_FREE, SETS, GACHA, PILLS, REALMS, realmOf, ACH, DAILY, RANKS, rankOf, DAO_NAMES, LEVEL_CAP, VERSION,
 } from './data.js';
 import {
   S, on, emit, calcStats, power, powerSplit, powerWith, itemMain, itemName, equip, unequip, bestEquip, enhance, enhCost,
   ENH_MAX, refine, refineCost, salvage, salvageValue, pullBeast, pullWeapon, canStar, starUp, toggleTeam, teamSlots, achState, claimAch,
   claimDaily, claimLogin, readyCount, ensureDaily, canBreak, breakthrough, maxedRealm, pillFor, expNeed, saveLocal, wipe,
-  setState, rnd, ri, pick, track, beastMult, BAG_CAP, skillTier, canUpgrade, upgradeSkill, setSlot, storyState, claimStory, rewardText,
+  setState, rnd, ri, pick, track, beastMult, BAG_CAP, skillTier, canUpgrade, upgradeSkill, setSlot, storyState, claimStory, setCount, dunLeft, rewardText,
 } from './state.js';
 import { defaultKit, ultOf } from './skills.js';
 import { portrait } from './models.js';
@@ -136,6 +136,15 @@ export function initUI(game, net) {
   $('story').onclick = () => { const s = storyState(); if (!s) return; if (s.ready || !s.q.go) openPanel('quest'); else openPanel(...s.q.go); };
   on('towerStart', () => { closePanel(); renderZoneHud(); });
   on('towerEnd', d => setTimeout(() => towerResult(d), d.win ? 1300 : 900));
+  on('bless', opts => {
+    const T = G.tower;
+    modal(`<h2>Chọn phúc duyên</h2><p class="muted">Qua ải ${T.wave}/${T.F.waves}. Có tác dụng tới hết lượt này.${G.auto ? ' Đang tự động: sau 3 giây sẽ tự chọn.' : ''}</p>
+      <div class="col">${opts.map((b, i) => `<button class="btn bless" data-b="${i}"><b>${b.n}</b><small>${b.d}</small></button>`).join('')}</div>
+      ${T.bless.length ? `<p class="tip">Đang có: ${T.bless.map(b => b.n).join(', ')}</p>` : ''}`, false);
+    $('mb').onclick = e => { const b = e.target.closest('[data-b]'); if (b) G.takeBless(+b.dataset.b); };
+    closePanel(); G.input.atk = false;
+  });
+  on('blessed', b => { closeModal(); feed(`Phúc duyên: ${b.n}`, '#ffe08a'); });
   on('skills', () => { actIcons(); schedule(); });
   on('learn', sk => { banner(sk.n, 'Lĩnh ngộ chiêu thức mới'); feed(`Lĩnh ngộ: ${sk.n}`, ELEM[sk.el].css); actIcons(); });
   on('discover', rid => { const R = REACTIONS[rid]; toast(`Khám phá tổ hợp: ${R.n} (+50 Linh thạch)`); });
@@ -257,7 +266,7 @@ function slowHud() {
       const es = $('bossEsh'); es.hidden = !b.esh;
       if (b.esh) { const Z = G.curAff(), E = ELEM[b.esh.el]; es.firstChild.style.width = (100 * b.esh.pts / SHIELD.pts) + '%'; es.firstChild.style.background = E.css; es.lastChild.textContent = `Giáp ${E.n} · ${Z.weak ? 'đánh hệ ' + ELEM[Z.weak].n + ' hoặc' : 'đánh khác hệ hoặc'} kích phản ứng để phá · ${Math.ceil(b.esh.t)}s`; } }
     else if (tw) { const T = G.tower, n = G.units.filter(u => u.kind === 'mob' && !u.dead).length;
-      setBar($('bossG').firstChild, T.wave, T.F.waves, T.wave, T.start > 0 ? 'Chuẩn bị…' : `Đợt ${T.wave}/${T.F.waves} · còn ${n} yêu thú · ${Math.max(0, Math.ceil(T.t))}s`); }
+      setBar($('bossG').firstChild, T.wave, T.F.waves, T.wave, T.choose ? 'Chọn phúc duyên' : T.start > 0 ? 'Chuẩn bị…' : `${T.F.dun !== undefined ? 'Ải' : 'Đợt'} ${T.wave}/${T.F.waves} · còn ${n} yêu thú · ${Math.max(0, Math.ceil(T.t))}s`); }
     else { const k = G.zoneKills; setBar($('bossG').firstChild, k, 40, k, k >= 40 ? 'Yêu vương đã cảm nhận sát khí' : `Sát khí ${k}/40`); }
   }
 }
@@ -306,6 +315,7 @@ function takeStory() {
 function renderZoneHud() {
   if (G.mode === 'tower' && G.tower) {
     const F = G.tower.F;
+    if (F.dun !== undefined) { $('zn').innerHTML = `${DUNGEONS[F.dun].n}<small>Kháng <b style="color:${ELEM[F.res].css}">${ELEM[F.res].n}</b> · sợ <b style="color:${ELEM[F.weak].css}">${ELEM[F.weak].n}</b> · Cấp ${F.lv}</small>`; return; }
     $('zn').innerHTML = `Trấn Yêu Tháp · Tầng ${F.f}<small>Kháng <b style="color:${ELEM[F.res].css}">${ELEM[F.res].n}</b> · sợ <b style="color:${ELEM[F.weak].css}">${ELEM[F.weak].n}</b> · Cấp ${F.lv}</small>`;
     return;
   }
@@ -437,7 +447,7 @@ function pChar(pb, t) {
   if (t === 'eq') {
     pb.innerHTML = splitCard() + `<h3>Trang bị</h3><div class="eqg">${SLOTS.map(s => slotBtn(S.eq[s.k], s.k, s.n)).join('')}</div>
       <div class="row" style="margin-top:10px"><button class="btn sm" id="bestBtn">Mặc đồ tốt nhất</button><span class="muted grow">Túi: ${S.bag.length}/${BAG_CAP}</span></div>
-      <h3>Ảnh đại diện</h3><div class="row"><label class="btn sm" for="avaF">Chọn ảnh từ máy</label><input type="file" id="avaF" accept="image/*" hidden>${ava ? '<button class="btn sm" id="avaX">Bỏ ảnh</button>' : ''}</div>
+      ${setSummary()}<h3>Ảnh đại diện</h3><div class="row"><label class="btn sm" for="avaF">Chọn ảnh từ máy</label><input type="file" id="avaF" accept="image/*" hidden>${ava ? '<button class="btn sm" id="avaX">Bỏ ảnh</button>' : ''}</div>
       <h3>Chỉ số</h3>${statRows(calcStats())}
       <p class="tip">Linh thú xuất chiến và bộ sưu tập linh thú cộng % chỉ số; thần binh từ Thần Binh Các có hiệu ứng riêng.</p>`;
     pb.querySelector('#bestBtn').onclick = () => { const n = bestEquip(); toast(n ? `Đã thay ${n} món` : 'Đang mặc đồ tốt nhất rồi'); };
@@ -450,14 +460,14 @@ function pChar(pb, t) {
     items = items.map(it => ({ it, d: powerWith(it) - cur })).sort((a, b) => b.it.g - a.it.g || b.d - a.d);
     pb.innerHTML = `<div class="chips">${[['all', 'Tất cả'], ...SLOTS.map(s => [s.k, s.n])].map(([k, n]) => `<button data-f="${k}" class="${bagFilter === k ? 'on' : ''}">${n}</button>`).join('')}</div>
       <div class="bag">${items.map(({ it, d }) => { const g = GRADES[it.g]; return `<button class="slot" data-id="${it.id}" style="border-color:${g.c}"><span class="sn">${SLOT_BY[it.s].n} · ${it.il}</span><span class="it" style="color:${g.c}">${esc(itemName(it))}</span><span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲ ' + fmt(d) : d < 0 ? '▼ ' + fmt(-d) : '='}</span>${it.e ? `<span class="e">+${it.e}</span>` : ''}${it.lock ? '<span class="lock-i">Khóa</span>' : ''}</button>`; }).join('') || '<p class="muted">Túi trống. Đánh yêu thú để nhặt trang bị.</p>'}</div>
-      <h3>Phân giải hàng loạt</h3><div class="card"><div class="row" style="flex-wrap:wrap"><span class="grow">Phân giải mọi món không khóa, không phải thần binh, từ phẩm</span>
+      <h3>Phân giải hàng loạt</h3><div class="card"><div class="row" style="flex-wrap:wrap"><span class="grow">Phân giải mọi món không khóa, không phải thần binh hay đồ bộ, từ phẩm</span>
       <select id="salvG">${GRADES.slice(0, 4).map((g, i) => `<option value="${i}" ${i === 1 ? 'selected' : ''}>${g.n} trở xuống</option>`).join('')}</select>
       <button class="btn sm red" id="salvBtn">Phân giải</button></div><p class="tip">Nhận Tinh thiết và Bạc để cường hóa.</p></div>`;
     pb.querySelector('.chips').onclick = e => { const b = e.target.closest('button'); if (b) { bagFilter = b.dataset.f; render(); } };
     pb.querySelector('.bag').onclick = e => { const b = e.target.closest('.slot'); if (b) itemModal(S.bag.find(x => x.id === +b.dataset.id)); };
     pb.querySelector('#salvBtn').onclick = () => {
       const mx = +pb.querySelector('#salvG').value; let iron = 0, silver = 0, n = 0;
-      for (const it of S.bag.slice()) if (!it.lock && !it.dv && it.g <= mx) { const v = salvage(it); iron += v.iron; silver += v.silver; n++; }
+      for (const it of S.bag.slice()) if (!it.lock && !it.dv && !it.set && it.g <= mx) { const v = salvage(it); iron += v.iron; silver += v.silver; n++; }
       toast(n ? `Phân giải ${n} món: +${iron} Tinh thiết, +${fmt(silver)} Bạc` : 'Không có món nào phù hợp'); render();
     };
   } else if (t === 'cult') {
@@ -504,7 +514,7 @@ function itemModal(it) {
       <div class="card" style="margin-top:10px"><div class="stats" style="grid-template-columns:1fr">
         <div><span>${STAT_NAMES[sl.main]}</span><b>${sv(sl.main, itemMain(it))}</b></div>
         ${it.subs.map(([k, v]) => `<div><span>${STAT_NAMES[k]}</span><b>${sv(k, v)}</b></div>`).join('')}
-      </div>${dv ? `<p style="margin:8px 0 0;color:var(--gold)">Thần thông: ${esc(dv.d)}</p>` : ''}</div>
+      </div>${dv ? `<p style="margin:8px 0 0;color:var(--gold)">Thần thông: ${esc(dv.d)}</p>` : ''}${SETS[it.set] ? `<p style="margin:8px 0 0;color:${SETS[it.set].c}">Bộ ${SETS[it.set].n}: ${setText(it.set)}</p>` : ''}</div>
       ${!equipped ? `<p class="${d > 0 ? 'up' : 'down'}" style="font-size:14px">${d > 0 ? `Lực chiến +${fmt(d)} nếu mặc` : d < 0 ? `Lực chiến −${fmt(-d)} nếu mặc` : 'Lực chiến không đổi'}</p>` : ''}
       <div class="card" style="margin-top:8px"><b>Cường hóa ${it.e}/${ENH_MAX}</b>
         ${it.e < ENH_MAX ? `<div class="muted">Tỉ lệ ${Math.round(c.rate * 100)}%${it.fs ? ` (đã cộng phúc duyên +${it.fs * 5}%)` : ''} · ${fmt(c.silver)} Bạc · ${c.iron} Tinh thiết (có ${fmt(S.silver)} / ${S.iron})</div><div class="muted">Mỗi cấp +10% chỉ số chính; mỗi 3 cấp một chỉ số phụ tăng. Thất bại không mất cấp, tích phúc duyên.</div>` : '<div class="muted">Đã cường hóa tối đa.</div>'}
@@ -701,7 +711,35 @@ function towerCard() {
     <div style="font-size:13px;margin-top:4px">Tầng ${F.f}: cấp ${F.lv} · kháng <b style="color:${ELEM[F.res].css}">${ELEM[F.res].n}</b> · sợ <b style="color:${ELEM[F.weak].css}">${ELEM[F.weak].n}</b>${F.boss ? ` · Yêu vương <b>${MOBS[F.boss].n}</b>` : ''}</div>
     <div class="row" style="margin-top:8px"><span class="grow"></span>${best > 0 ? `<button class="btn sm ghost" data-tw="${best}">Đánh lại tầng ${best}</button>` : ''}<button class="btn sm" data-tw="${best + 1}">Leo tầng ${best + 1}</button></div></div>`;
 }
-function towerResult({ win, f, loot }) {
+function dunCards() {
+  const left = dunLeft();
+  return `<h3>Bí Cảnh <span class="muted" style="font-size:13px">Còn ${left}/${DUN_FREE} lượt nhận thưởng hôm nay</span></h3>` + DUNGEONS.map((D, i) => {
+    const open = S.lv >= D.lv, B = MOBS[D.boss], st = SETS[D.set], n = S.dun.clear[D.id] || 0;
+    return `<div class="card zone ${open ? '' : 'lock'}" style="margin-bottom:10px"><img src="${port('dun_' + D.boss, B.arch, B.look, 200, 0.6)}" alt="" width="84" height="84" style="object-fit:contain">
+      <div><div class="row"><b class="grow serif" style="font-size:17px">${D.n}</b><span class="muted">${n ? `Đã qua ${n} lần` : `Cấp ${D.lv}+`}</span></div>
+      <div class="muted">${D.d}</div>
+      <div style="font-size:13px;margin-top:4px">Kháng <b style="color:${ELEM[D.res].css}">${ELEM[D.res].n}</b> · sợ <b style="color:${ELEM[D.weak].css}">${ELEM[D.weak].n}</b> · Cổ yêu: <b>${B.n}</b></div>
+      <div style="font-size:13px;margin-top:4px">Rơi bộ <b style="color:${st.c}">${st.n}</b>: ${setText(D.set)}</div>
+      <div class="row" style="margin-top:8px"><span class="grow muted">${open ? '' : `Đạt cấp ${D.lv} để mở`}</span>${open ? `<button class="btn sm ${left ? 'gold' : ''}" data-dun="${i}">Vào Bí Cảnh</button>` : ''}</div></div></div>`;
+  }).join('');
+}
+const bonusText = b => Object.entries(b).map(([k, v]) => `${STAT_NAMES[k].replace(' %', '')} +${v}%`).join(', ');
+const setText = k => `(2 món) ${bonusText(SETS[k].b2)} · (4 món) ${bonusText(SETS[k].b4)}`;
+function setSummary() {
+  const c = Object.entries(setCount()); if (!c.length) return '';
+  return `<div class="card" style="margin-top:10px">${c.map(([k, n]) => `<div><b style="color:${SETS[k].c}">Bộ ${SETS[k].n} ${n}/5</b><div class="${n >= 2 ? 'up' : 'muted'}" style="font-size:13px">2 món: ${bonusText(SETS[k].b2)}</div><div class="${n >= 4 ? 'up' : 'muted'}" style="font-size:13px">4 món: ${bonusText(SETS[k].b4)}</div></div>`).join('')}</div>`;
+}
+function dunResult({ win, dun, wave, loot, rewarded, left }) {
+  const D = DUNGEONS[dun];
+  modal(`<h2 style="color:${win ? '#ffe08a' : '#ff8a7a'}">${win ? `${D.n} thông quan` : `Dừng bước ở ải ${Math.max(1, wave)}/5`}</h2>
+    ${win ? `<div class="card">${loot.map(l => `<div style="color:${l.it ? SETS[l.it.set].c : l.c}">${l.it ? `${esc(itemName(l.it))} <span class="muted">(${GRADES[l.it.g].n})</span>` : esc(l.txt)}</div>`).join('')}</div>${rewarded ? '' : '<p class="muted">Hôm nay đã hết lượt nhận trang bị bộ. Lượt mới có vào 0 giờ.</p>'}`
+      : `<p class="muted">Thua không mất lượt nhận thưởng. Thử mang chiêu hệ ${ELEM[D.weak].n} và chọn phúc duyên phòng thủ sớm hơn.</p>`}
+    <div class="acts"><button class="btn" data-a="again">${win ? `Đi lại (còn ${left} lượt thưởng)` : 'Thử lại'}</button><button class="btn ghost" data-a="back">Về ${esc(ZONES[S.zone].n)}</button></div>`, false);
+  $('mb').onclick = e => { const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return; closeModal(); if (a === 'again') G.startDungeon(dun); else G.leaveTower(); };
+}
+function towerResult(d) {
+  if (d.dun !== undefined) return dunResult(d);
+  const { win, f, loot } = d;
   const L = loot.map(l => `<div style="color:${l.it ? GRADES[l.it.g].c : l.c}">${l.it ? `${l.salv ? 'Phân giải ' : ''}${esc(itemName(l.it))}` : esc(l.txt)}</div>`).join('');
   modal(`<h2 style="color:${win ? '#e6c3ff' : '#ff8a7a'}">${win ? `Thông quan tầng ${f}` : `Thất bại ở tầng ${f}`}</h2>
     ${win ? `<div class="card">${L}</div>` : `<p class="muted">Hết giờ hoặc trọng thương. Thử đổi bộ chiêu cho hợp khắc hệ của tầng (xem ở Bản đồ) rồi leo lại.</p>`}
@@ -715,7 +753,7 @@ function towerResult({ win, f, loot }) {
 
 // ---------- Bản đồ ----------
 function pMap(pb) {
-  pb.innerHTML = towerCard() + ZONES.map((Z, i) => {
+  pb.innerHTML = dunCards() + '<h3>Trấn Yêu Tháp</h3>' + towerCard() + '<h3>Vùng đất</h3>' + ZONES.map((Z, i) => {
     const open = i < S.unlocked, cleared = S.bossKilled[i];
     const hex = n => '#' + n.toString(16).padStart(6, '0');
     return `<div class="card zone ${open ? '' : 'lock'}" style="margin-bottom:10px">
@@ -726,7 +764,7 @@ function pMap(pb) {
       <div style="font-size:13px;margin-top:4px">Yêu thú: ${Z.mobs.map(k => MOBS[k].n).join(', ')} · Yêu vương: <b>${MOBS[Z.boss].n}</b>${cleared ? ' <span class="up">Đã hạ</span>' : ''}</div>
       <div class="row" style="margin-top:8px">${S.zone === i && G.mode === 'zone' ? '<span class="muted grow">Bạn đang ở đây</span>' : open ? `<span class="grow"></span><button class="btn sm" data-z="${i}">Truyền tống</button>` : `<span class="muted grow">Hạ yêu vương ${esc(MOBS[ZONES[i - 1].boss].n)} để mở</span>`}</div></div></div>`;
   }).join('') + '<p class="tip">Cứ hạ đủ 40 yêu thú (tinh anh tính 3) thì có thể khiêu chiến yêu vương. Yêu thú thấp hơn bạn trên 5 cấp chỉ cho 30% tu vi.</p>';
-  pb.onclick = e => { const t = e.target.closest('[data-tw]'); if (t) { closePanel(); G.startTower(+t.dataset.tw); return; } const b = e.target.closest('[data-z]'); if (b) { G.startZone(+b.dataset.z); saveLocal(); } };
+  pb.onclick = e => { const dn = e.target.closest('[data-dun]'); if (dn) { closePanel(); G.startDungeon(+dn.dataset.dun); return; } const t = e.target.closest('[data-tw]'); if (t) { closePanel(); G.startTower(+t.dataset.tw); return; } const b = e.target.closest('[data-z]'); if (b) { G.startZone(+b.dataset.z); saveLocal(); } };
 }
 
 // ---------- Luận kiếm ----------
