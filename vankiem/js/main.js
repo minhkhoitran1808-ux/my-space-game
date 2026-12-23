@@ -1,4 +1,5 @@
 // Vân Kiếm Lục — khởi động
+import { yeuGeo } from './yeuthu.js';
 import { Game } from './game.js';
 import { Net } from './net.js';
 import { initUI, hudTick, toast, modal, closeModal, fmt } from './ui.js';
@@ -75,6 +76,7 @@ function boot(data) {
   };
   requestAnimationFrame(loop);
   $('load').style.display = 'none';
+  setTimeout(() => (window.requestIdleCallback || setTimeout)(() => yeuGeo('hung')), 2500); // nặn sẵn Hắc Hùng Vương để lúc gọi boss không khựng
 
   const begin = () => { offline(game); if (!$('modal').classList.contains('open')) tutorial(); };
   if (!S.name) {

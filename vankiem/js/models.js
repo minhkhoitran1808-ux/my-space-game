@@ -1,4 +1,5 @@
 // Vân Kiếm Lục — mô hình 3D dựng bằng code (phong cách hoạt hình cel-shading)
+import { buildYeu } from './yeuthu.js';
 import * as THREE from 'three';
 import { patch } from './look.js';
 import { dressHero } from './hero.js';
@@ -670,7 +671,7 @@ function buildSerpent(L, M) {
   };
 }
 
-const BUILDERS = { quad: buildQuad, biped: buildBiped, flyer: buildFlyer, blob: buildBlob, spider: buildSpider, serpent: buildSerpent };
+const BUILDERS = { quad: buildQuad, biped: buildBiped, flyer: buildFlyer, blob: buildBlob, spider: buildSpider, serpent: buildSerpent, yeu: (L, M) => buildYeu(L.yeu, M) };
 
 // Tạo một sinh vật. Trả về { root, M, height, radius, anim(state,t,dt,speed) }
 export function buildCreature(arch, L, scale = 1) {
@@ -686,7 +687,8 @@ export function buildCreature(arch, L, scale = 1) {
     root.add(aura); b.aura = aura;
   }
   b.g.traverse(x => { if (x.isMesh) x.castShadow = true; });
-  return { root, M, height: b.height * s, radius: b.radius * s, flyer: !!b.flyer, anim: b.anim, aura: b.aura };
+  if (b.rig) M.fade = b.fade;
+  return { root, M, height: b.height * s, radius: b.radius * s, flyer: !!b.flyer, anim: b.anim, aura: b.aura, rig: b.rig, skel: b.skel, mesh: b.mesh, bones: b.bones, glow: b.glow };
 }
 
 // Ảnh chân dung cho giao diện (vẽ một lần vào canvas 2D)

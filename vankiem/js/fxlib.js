@@ -113,3 +113,39 @@ export function setOpacity(obj, k) {
     else { if (mt.userData.op0 === undefined) mt.userData.op0 = mt.opacity; mt.opacity = mt.userData.op0 * k; }
   });
 }
+
+// ---------- dấu cảnh báo ôm theo mặt đất ----------
+const warnMat = (col, frag, op = 1) => new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, side: THREE.DoubleSide, uniforms: { uC: { value: new THREE.Color(col) }, uK: { value: 0 }, uOp: { value: op }, uT: { value: 0 } },
+  vertexShader: 'attribute vec2 rk; varying vec2 v; void main(){ v = rk; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform vec3 uC; uniform float uK, uOp, uT; varying vec2 v; void main(){ float a; vec3 c = uC; ${frag} a = min(a * uOp, 1.6); gl_FragColor = vec4(c * a * 1.5, min(a * 0.9, 1.0)); }`,
+});
+function warnMesh(rk, idx, mat) {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(rk.length / 2 * 3), 3)); g.setAttribute('rk', new THREE.Float32BufferAttribute(rk, 2)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 2; m.userData.free = () => { g.dispose(); mat.dispose(); }; return m;
+}
+const lattice = (nu, nv) => { const I = []; for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = i * (nv + 1) + j, b = a + nv + 1; I.push(a, b, a + 1, a + 1, b, b + 1); } return I; };
+// vòng tròn: viền sáng cố định, lòng đỏ lan dần ra tới viền là lúc đòn giáng xuống
+export function warnDisc(col, gy, x, z, r) {
+  const NA = 44, NR = 7, rk = []; for (let i = 0; i <= NA; i++) for (let j = 0; j <= NR; j++) rk.push(j / NR, i / NA);
+  const m = warnMesh(rk, lattice(NA, NR), warnMat(col, `float r = v.x, an = v.y * 6.2832; float e = smoothstep(0.93, 0.955, r) * smoothstep(1.0, 0.985, r); float f = (1.0 - smoothstep(uK - 0.015, uK, r)); float fr = smoothstep(uK - 0.16, uK, r) * f; float tick = step(0.86, r) * step(r, 0.93) * step(0.6, fract(v.y * 24.0 + uT * 0.35)); a = e * 0.95 + f * 0.2 + fr * 0.4 + 0.09 + tick * 0.35; c = mix(uC, vec3(1.0, 0.85, 0.6), (e + fr) * 0.35 * uK);`)), P = m.geometry.attributes.position;
+  m.place = (x, z) => { m.position.set(x, 0, z); let k = 0; for (let i = 0; i <= NA; i++) for (let j = 0; j <= NR; j++) { const a = i / NA * 6.28319, q = j / NR * r, X = Math.sin(a) * q, Z = Math.cos(a) * q; P.setXYZ(k++, X, gy(x + X, z + Z) + 0.13, Z); } P.needsUpdate = true; }; m.place(x, z); return m;
+}
+// dải thẳng: mũi tên chạy dọc theo hướng đòn
+export function warnLine(col, gy, x, z, yaw, len, w) {
+  const NL = Math.max(4, Math.ceil(len / 0.9)), rk = []; for (let i = 0; i <= NL; i++) for (let j = 0; j <= 2; j++) rk.push(i / NL * len, j / 2);
+  const m = warnMesh(rk, lattice(NL, 2), warnMat(col, `float s = abs(v.y - 0.5) * 2.0; float ed = smoothstep(0.86, 0.93, s); float L = ${len.toFixed(2)}; float h = v.x / L; float ch = smoothstep(0.55, 0.62, fract(v.x * 0.42 + s * 0.45 - uT * 1.7)); float f = 1.0 - smoothstep(uK - 0.03, uK, h); a = (ed * 0.75 + 0.12 + ch * 0.22 * (1.0 - ed) + f * 0.2) * smoothstep(0.0, 0.05, h) * smoothstep(1.0, 0.94, h);`)), P = m.geometry.attributes.position, sn = Math.sin(yaw), cs = Math.cos(yaw);
+  let k = 0; m.position.set(x, 0, z); for (let i = 0; i <= NL; i++) for (let j = 0; j <= 2; j++) { const a = i / NL * len, b = (j / 2 - 0.5) * w, X = sn * a + cs * b, Z = cs * a - sn * b; P.setXYZ(k++, X, gy(x + X, z + Z) + 0.13, Z); } return m;
+}
+// sóng đất: gờ sáng nhô lên, lan ra và men theo địa hình
+export function warnWave(col, gy, x, z) {
+  const NA = 48, rk = []; for (let i = 0; i <= NA; i++) for (let j = 0; j <= 3; j++) rk.push(j / 3, i / NA);
+  const m = warnMesh(rk, lattice(NA, 3), warnMat(col, `float n = 0.75 + 0.25 * sin(v.y * 100.0 + uT * 9.0); a = v.x * v.x * n; c = mix(uC, vec3(1.0, 0.95, 0.85), smoothstep(0.7, 1.0, v.x) * 0.6);`)), P = m.geometry.attributes.position, R = [-1.5, -0.7, -0.15, 0], H = [0.05, 0.12, 0.4, 0.75]; m.position.set(x, 0, z);
+  m.grow = r => { let k = 0; for (let i = 0; i <= NA; i++) { const a = i / NA * 6.28319, s = Math.sin(a), c = Math.cos(a), y = gy(x + s * r, z + c * r); for (let j = 0; j <= 3; j++) { const q = Math.max(0.05, r + R[j]); P.setXYZ(k++, s * q, y + H[j], c * q); } } P.needsUpdate = true; }; m.grow(0.5); return m;
+}
+// hình quạt trước mặt: báo đòn tát, đòn quật
+export function warnFan(col, r, arc) {
+  const NA = 20, NR = 5, rk = []; for (let i = 0; i <= NA; i++) for (let j = 0; j <= NR; j++) rk.push(j / NR, i / NA);
+  const m = warnMesh(rk, lattice(NA, NR), warnMat(col, `float r = v.x, s = abs(v.y - 0.5) * 2.0; float e = max(smoothstep(0.92, 0.95, r), smoothstep(0.93, 0.97, s) * 0.7); float f = 1.0 - smoothstep(uK - 0.03, uK, r); a = (e * 0.8 + 0.1 + f * 0.26) * smoothstep(0.05, 0.25, r);`)), P = m.geometry.attributes.position;
+  m.place = (gy, x, z, yaw) => { m.position.set(x, 0, z); let k = 0; for (let i = 0; i <= NA; i++) for (let j = 0; j <= NR; j++) { const a = yaw + (i / NA - 0.5) * arc, q = j / NR * r, X = Math.sin(a) * q, Z = Math.cos(a) * q; P.setXYZ(k++, X, gy(x + X, z + Z) + 0.13, Z); } P.needsUpdate = true; }; return m;
+}

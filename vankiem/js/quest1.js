@@ -15,11 +15,20 @@ class Nav {
   constructor(g) {
     const n = GW * GH, w = g.world; this.g = g; this.ok = new Uint8Array(n); this.h = new Float32Array(n); this.wet = new Uint8Array(n);
     for (let j = 0, i = 0; j < GH; j++) for (let k = 0; k < GW; k++, i++) { const x = GX + k * G0, z = GZ + j * G0; if (!w.map.inside(x, z, 1)) continue; let f = 1; for (const c of w.near(x, z)) if (Math.hypot(c.x - x, c.z - z) < c.r + 0.5) { f = 0; break; } this.ok[i] = f; this.h[i] = g.ground(x, z); this.wet[i] = w.map.wet(x, z) ? 1 : 0; }
+    // chỉ giữ vùng đi tới được từ cổng thôn: hốc kín sát tường không được nhận làm điểm xuất phát
+    const seen = new Uint8Array(n), Q = [this.cell(0, -8)]; seen[Q[0]] = 1; for (let q = 0; q < Q.length; q++) for (const d of [1, -1, GW, -GW]) { const j = Q[q] + d; if (j >= 0 && j < n && this.ok[j] && !seen[j]) { seen[j] = 1; Q.push(j); } } if (Q.length > 2000) this.ok = seen;
   }
   cell(x, z) { // ô đi được gần nhất
     const a = clamp(Math.round((x - GX) / G0), 0, GW - 1), b = clamp(Math.round((z - GZ) / G0), 0, GH - 1); let best = -1, bd = 1e9;
     for (let r = 0; r < 7 && best < 0; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; const u = a + i, v = b + j; if (u < 0 || v < 0 || u >= GW || v >= GH || !this.ok[v * GW + u]) continue; const d = Math.hypot(GX + u * G0 - x, GZ + v * G0 - z); if (d < bd) { bd = d; best = v * GW + u; } }
     return best;
+  }
+  // đang ở hốc ngoài vùng đi được: dò lưới mịn 0,5 m quanh mình để tìm khe ra; bị vây kín thì trả về chỗ trống gần nhất để nhấc ra
+  escape(p, r = 0.42) {
+    const c0 = this.cell(p.x, p.z); if (c0 < 0) return null; const main = (x, z) => { const a = Math.round((x - GX) / G0), b = Math.round((z - GZ) / G0), i = b * GW + a; return this.ok[i] && Math.hypot(GX + a * G0 - x, GZ + b * G0 - z) < 0.45; };
+    const R = 30, W = 2 * R + 1, seen = new Int32Array(W * W).fill(-1), w = this.g.world, free = (x, z) => { for (const c of w.near(x, z)) if (Math.hypot(c.x - x, c.z - z) < c.r + r) return false; return true; }, Q = [R * W + R]; seen[Q[0]] = Q[0];
+    for (let q = 0; q < Q.length; q++) { const i = Q[q], a = i % W, b = i / W | 0, x = p.x + (a - R) * 0.5, z = p.z + (b - R) * 0.5; if (main(x, z)) { const P = [{ x, z }]; for (let k = i; seen[k] !== k; k = seen[k]) P.push({ x: p.x + (k % W - R) * 0.5, z: p.z + ((k / W | 0) - R) * 0.5 }); return { P: P.reverse() }; } for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const m = a + u, n = b + v, j = n * W + m; if (m < 0 || n < 0 || m >= W || n >= W || seen[j] >= 0 || !free(p.x + (m - R) * 0.5, p.z + (n - R) * 0.5)) continue; seen[j] = i; Q.push(j); } }
+    return { out: { x: GX + c0 % GW * G0, z: GZ + (c0 / GW | 0) * G0 } };
   }
   path(a, b) {
     const s = this.cell(a.x, a.z), e = this.cell(b.x, b.z); if (s < 0 || e < 0) return null;
@@ -175,10 +184,16 @@ export class MapQuests {
   // hướng đi kế tiếp tới mục tiêu, hoặc null khi đã tới
   steer(u, dt) {
     const G = this.goal; if (!G) return null; const d = hyp(G, u.pos), stop = G.hold || (G.npc || G.board || G.use ? 1.9 : 2.2); if (d < stop) { this.path = null; return null; }
-    if ((this.stuckT = (this.stuckT || 0) - dt) <= 0) { const o = this.stuckP; if (o && this.path && hyp(o, u.pos) < 0.7 && u.dodgeT <= 0) { this.path = null; this.jolt = 0.5; this.joltA = rnd(0, 6.28); } this.stuckP = { x: u.pos.x, z: u.pos.z }; this.stuckT = 0.9; }
-    if ((this.jolt = (this.jolt || 0) - dt) > 0) return new THREE.Vector3(Math.cos(this.joltA), 0, Math.sin(this.joltA));
-    if (!this.path || hyp(this.path.to, G) > 2 || this.path.i >= this.path.P.length) { const P = this.grid.path(u.pos, G); if (!P) return new THREE.Vector3(G.x - u.pos.x, 0, G.z - u.pos.z).normalize(); this.path = { P, i: 1, to: { x: G.x, z: G.z } }; }
-    const A = this.path; while (A.i < A.P.length - 1 && hyp(A.P[A.i], u.pos) < 1.25) A.i++; const q = A.P[Math.min(A.i, A.P.length - 1)]; const v = new THREE.Vector3(q.x - u.pos.x, 0, q.z - u.pos.z); if (A.i >= A.P.length - 1 && v.length() < 0.5) { this.path = null; return null; } return v.normalize();
+    if ((this.stuckT = (this.stuckT || 0) - dt) <= 0) { const o = this.stuckP; if (o && hyp(o, u.pos) < 0.7 && u.dodgeT <= 0) { this.path = null; this.jolt = 0.4 + 0.25 * (this.joltN = Math.min(5, (this.joltN || 0) + 1)); this.joltA = rnd(0, 6.28); } else this.joltN = 0; this.stuckP = { x: u.pos.x, z: u.pos.z }; this.stuckT = 0.9; }
+    if ((this.jolt = (this.jolt || 0) - dt) > 0 && !this.trap) return new THREE.Vector3(Math.cos(this.joltA), 0, Math.sin(this.joltA));
+    if (!this.path || hyp(this.path.to, G) > 2 || this.path.i >= this.path.P.length) {
+      const c = this.grid.cell(u.pos.x, u.pos.z), t = this.g.t;
+      if (c >= 0 && Math.hypot(GX + c % GW * G0 - u.pos.x, GZ + (c / GW | 0) * G0 - u.pos.z) > 1.1) {
+        if (this.trap && t - this.trap.t1 < 0.6) { this.trap.t1 = t; if (t - this.trap.t0 > 1.6) { const o = this.trap.out; u.pos.x = o.x; u.pos.z = o.z; this.trap = null; this.g.ring?.(u.pos, 0x9fe6ff, 2, 0.5); } return new THREE.Vector3(G.x - u.pos.x, 0, G.z - u.pos.z).normalize(); }
+        const E = this.grid.escape(u.pos); if (E?.P?.length > 1) this.path = { P: E.P, i: 0, to: { x: G.x, z: G.z }, fine: 1 }; else if (E?.out) { this.trap = { t0: t, t1: t, out: E.out }; return new THREE.Vector3(0, 0, 1); }
+      } else this.trap = null;
+      const P = this.path?.fine ? 0 : this.grid.path(u.pos, G); if (P === 0) ; else if (!P) return new THREE.Vector3(G.x - u.pos.x, 0, G.z - u.pos.z).normalize(); else this.path = { P, i: 1, to: { x: G.x, z: G.z } }; }
+    const A = this.path; while (A.i < A.P.length - 1 && hyp(A.P[A.i], u.pos) < (A.fine ? 0.3 : 1.25)) A.i++; if (A.fine && A.i >= A.P.length - 1 && hyp(A.P[A.i], u.pos) < 0.5) { this.path = null; return this.steer(u, 0); } const q = A.P[Math.min(A.i, A.P.length - 1)]; const v = new THREE.Vector3(q.x - u.pos.x, 0, q.z - u.pos.z); if (A.i >= A.P.length - 1 && v.length() < 0.5) { this.path = null; return null; } return v.normalize();
   }
   walk() { if (!this.on || !this.goal) return false; if (this.goal.mob && !this.goal.late) this.idle = 99; this.nav = 1; this.path = null; return true; } // bấm vào khung nhiệm vụ
   walkMove(u, dt) { if (this.goal?.mob && hyp(this.goal, u.pos) < 4) { this.nav = null; return null; } const v = this.steer(u, dt); if (!v) { this.nav = null; this.touch(false); } return v; }

@@ -98,9 +98,17 @@ const SFX = {
   tick: (t, n) => n > 0 ? tone(t, { type: 'triangle', f: 880, dur: 0.08, g: 0.12 }) : gong(t, 196, 1.6, 0.22),
   win: t => [523, 659, 784, 1047].forEach((f, i) => tone(t + i * 0.12, { type: 'triangle', f, dur: 0.7, g: 0.12, wet: 0.5 })),
   lose: t => [392, 349, 294, 262].forEach((f, i) => tone(t + i * 0.16, { type: 'triangle', f, dur: 0.7, g: 0.1, wet: 0.5 })),
+  // tiếng yêu thú
+  whoosh: t => noise(t, { f: 700, fEnd: 2600, dur: 0.2, g: 0.5, q: 0.9, a: 0.02 }),
+  hop: t => { noise(t, { ft: 'lowpass', f: 700, dur: 0.12, g: 0.3 }); tone(t, { f: 210, fEnd: 420, dur: 0.12, g: 0.09 }); },
+  root: t => { noise(t, { ft: 'lowpass', f: 420, fEnd: 160, dur: 0.45, g: 0.6, q: 0.8 }); for (let i = 0; i < 5; i++) noise(t + Math.random() * 0.25, { f: 1500 + Math.random() * 1500, dur: 0.03, g: 0.22, a: 0.001, q: 3 }); },
+  slam: (t, k = 1) => boom(t, 0.55 * k, 0.6 * k),
+  growl: (t, k = 1) => { for (let i = 0; i < 9; i++) tone(t + i * 0.045, { type: 'sawtooth', f: (92 + (i % 2) * 14) * k, fEnd: 70 * k, dur: 0.07, g: 0.1, lp: 520 }); noise(t, { ft: 'lowpass', f: 380, dur: 0.42, g: 0.22, a: 0.08 }); },
+  roar: (t, k = 1) => { for (const [f, d] of [[105, 0], [109, 14], [157, -9]]) tone(t, { type: 'sawtooth', f: f * k, fEnd: 48 * k, dur: 1.25, g: 0.13, a: 0.12, lp: 900, det: d, wet: 0.5 }); noise(t, { f: 620, fEnd: 220, dur: 1.2, g: 0.6, a: 0.1, q: 0.7, wet: 0.5 }); },
+  howl: t => { for (const [d, g] of [[0, 0.13], [0.28, 0.07]]) { tone(t + d, { type: 'triangle', f: 270, fEnd: 560, slide: 0.35, dur: 0.5, g, a: 0.12, wet: 0.7 }); tone(t + d + 0.38, { type: 'triangle', f: 560, fEnd: 390, dur: 1.1, g, a: 0.08, wet: 0.7 }); } },
   learn: t => chime(t, [784, 1047, 1319, 1568], 0.08, 0.09, 1),
 };
-const GAP = { hit: 0.045, swing: 0.03, kill: 0.04, loot: 0.12, react: 0.09, click: 0.03, cast: 0.05, hurt: 0.08, shieldBreak: 0.3, boss: 1 };
+const GAP = { hit: 0.045, swing: 0.03, kill: 0.04, loot: 0.12, react: 0.09, click: 0.03, cast: 0.05, hurt: 0.08, shieldBreak: 0.3, boss: 1, growl: 0.5, roar: 0.8, howl: 1.2, root: 0.12, slam: 0.15, whoosh: 0.06, hop: 0.1 };
 
 export function sfx(k, a) {
   if (!ctx || ctx.state !== 'running' || !SFX[k] || vol().s <= 0) return;

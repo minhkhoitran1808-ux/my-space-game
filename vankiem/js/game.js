@@ -1,5 +1,6 @@
 // Vân Kiếm Lục — lõi trò chơi: camera góc nhìn thứ ba, điều khiển, chiến đấu, AI, hiệu ứng
 import * as THREE from 'three';
+import { yeuStep, dirtStep } from './yeuchieu.js';
 import { MapQuests } from './quest1.js';
 import { ZONES, MOBS, SKILL_BY, BEAST_BY, CRAR, GRADES, PILLS, LEVEL_CAP, WPN_EL, BOOK_DROPS, AFFINITY, SHIELD, BOSS_SIG, ELEM, towerFloor, DUNGEONS, dungeonFloor, BLESS } from './data.js';
 import {
@@ -13,7 +14,7 @@ import { sfx, vib } from './audio.js';
 import { startMed, stopMed, tickMed, breathe, breathR } from './med.js';
 import { TVIEW } from './trib.js';
 import { VIEWS, VFOV } from './void.js';
-import { crescentGeo, crescentMat, sigilMesh, shieldMat, flyingSword, setOpacity, FXK } from './fxlib.js';
+import { crescentGeo, crescentMat, sigilMesh, shieldMat, flyingSword, setOpacity, FXK, warnDisc, warnLine, warnWave } from './fxlib.js';
 
 const V3 = THREE.Vector3;
 const _v = new V3(), _v2 = new V3();
@@ -442,8 +443,8 @@ export class Game {
     stopMed(this); if (this.void) this.void.mix = 0;
     for (const u of this.units.slice()) this.removeUnit(u);
     for (const p of this.projs) this.scene.remove(p.mesh);
-    for (const f of this.fx) this.scene.remove(f.mesh);
-    for (const t of this.teles) this.scene.remove(t.mesh);
+    for (const f of this.fx) { this.scene.remove(f.mesh); f.mesh?.userData?.free?.(); }
+    for (const t of this.teles) { this.scene.remove(t.mesh); t.mesh.userData.free(); }
     this.projs = []; this.fx = []; this.teles = []; this.units = []; this.pets = [];
     this.boss = null; this.player = null; this.enemyHero = null;
     this.q1.beam.visible = false; this.q1.nav = null;
@@ -801,16 +802,10 @@ export class Game {
     mesh.position.copy(p); mesh.scale.set(r, 1, r); this.scene.add(mesh);
     this.fx.push({ kind: 'pillar', mesh, t: 0, dur, r });
   }
+  gy = (x, z) => this.ground(x, z);
   telegraph(x, z, r, dur, cb, col = 0xff3a3a) {
-    const grp = new THREE.Group();
-    const y = this.ground(x, z) + 0.08;
-    const edge = new THREE.Mesh(fxg('tring', () => new THREE.RingGeometry(0.96, 1, 48)), addMat(col, 0.9));
-    const fill = new THREE.Mesh(fxg('tdisc', () => new THREE.CircleGeometry(1, 48)), addMat(col, 0.25));
-    edge.rotation.x = fill.rotation.x = -Math.PI / 2;
-    grp.add(edge); grp.add(fill); grp.position.set(x, y, z); grp.scale.setScalar(r);
-    this.scene.add(grp);
-    const t = { x, z, r, t: 0, dur, cb, mesh: grp, fill };
-    this.teles.push(t);
+    const mesh = warnDisc(col, this.gy, x, z, r), t = { x, z, r, t: 0, dur, cb, mesh };
+    this.scene.add(mesh); this.teles.push(t);
     return t;
   }
   mobShot(m, target, o = {}) {
@@ -886,7 +881,7 @@ export class Game {
     if (tgt.isPlayer && this.med?.trib) return 0; // trong hư không độ kiếp, đòn ngoài đời không chạm tới
     let d = this.mitigate(raw, lv, tgt);
     if (tgt.boss && tgt.invul > 0) d = 0;
-    if (tgt.stunT > 0) d *= 1.35;
+    if (tgt.stunT > 0) d *= 1.35; else if (tgt.openT > 0) d *= 1.2; // đánh đúng lúc nó hở sườn
     tgt.hp -= d; tgt.flash = 1;
     if (kb) tgt.kb.add(kb.clone().multiplyScalar(tgt.boss ? 0.15 : tgt.elite ? 0.5 : 1));
     const cls = tgt.isPlayer ? 'hurt' : dot ? 'burn' : crit ? 'crit' : 'hit';
@@ -1133,7 +1128,7 @@ export class Game {
     u.dodgeCd -= dt; u.invul -= dt; u.shieldT -= dt; u.potCd -= dt; u.comboT -= dt; u.castT -= dt; u.queued -= dt;
     u.hurtT = (u.hurtT || 0) - dt;
     u.flash = Math.max(0, u.flash - dt * 6);
-    u.model.M.flash(u.flash * 0.7);
+    u.model.M.flash(u.flash * 0.32);
     u.ghp += (u.hp - u.ghp) * Math.min(1, dt * (u.ghp > u.hp ? 2.5 : 20));
     if (u.dead) {
       u.deadT += dt;
@@ -1313,12 +1308,18 @@ export class Game {
   updateMob(u, dt) {
     const st = u.state;
     u.flash = Math.max(0, u.flash - dt * 6);
-    u.model.M.flash(u.flash * 0.8);
+    u.model.M.flash(u.flash * (u.model.rig ? 0.5 : 0.8)); st.hurt = u.flash; if (u.flash > 0.95) st.hs = Math.random() < 0.5 ? 1 : -1;
+    if (u.model.rig) st.lod = this.player && d2(u.pos, this.player.pos) > (u.boss ? 34 : { low: 4.5, med: 9 }[this.qNow] || 15) ? 1 : 0;
     u.ghp += (u.hp - u.ghp) * Math.min(1, dt * (u.ghp > u.hp ? 2.5 : 20));
     u.invul -= dt;
     if (u.dead) {
       u.deadT += dt;
       const k = Math.min(1, u.deadT / 1.1);
+      if (u.model.rig) { // ngã gục rồi tan thành linh khí
+        st.dead = u.deadT; st.mode = 'idle'; u.hop = (u.hop || 0) * 0.85; u.model.anim(st, this.t + u.lv, dt, 0); u.root.position.y = u.pos.y + u.hop; u.model.M.fade(1 - Math.max(0, (u.deadT - 0.55) / 0.85));
+        if (u.deadT > 0.55 && Math.random() < 0.6) this.parts.emit(u.pos.x + rnd(-u.r, u.r), u.pos.y + 0.4, u.pos.z + rnd(-u.r, u.r), { n: 1, col: u.model.glow, col2: 0xffffff, spd: 0.6, up: 2.5, life: 0.8, size: 0.3, grav: -2 });
+        if (u.deadT > 1.4) this.removeUnit(u); return;
+      }
       u.root.position.y = u.pos.y - k * 0.8;
       u.root.scale.setScalar(1 - k * 0.6);
       u.model.M.fade(1 - k);
@@ -1330,7 +1331,7 @@ export class Game {
     else if (u.boss && !u.eshDone && (this.mode === 'zone' || this.mode === 'tower') && u.hp < u.mhp * SHIELD.at) this.raiseShield(u);
     if (SK.tickStatus(this, u, dt)) {
       // bị đóng băng / hất tung: đứng yên, không ra đòn
-      u.atkT = -1; st.mode = 'idle';
+      u.atkT = -1; st.mode = u.model.rig && !(u.frozenT > 0) ? 'stun' : 'idle'; u.act = null; u.hop = 0; u.openT = 0;
       if (u.kb.lengthSq() > 0.01) { u.pos.addScaledVector(u.kb, dt); u.kb.multiplyScalar(Math.pow(0.02, dt)); }
       this.bound(u);
       u.model.anim(st, this.t + u.lv, u.frozenT > 0 ? 0 : dt, 0);
@@ -1346,7 +1347,8 @@ export class Game {
     if (u.aggro && (!tgt || (!u.boss && d2(u.pos, u.home) > 34))) { u.aggro = false; u.hp = Math.min(u.mhp, u.hp + u.mhp * 0.3); }
     const spd = u.spd * (u.slowT > 0 ? 0.6 : 1) * (u.boss && u.hp < u.mhp * 0.3 ? 1.25 : 1);
     let mv = 0;
-    if (u.atkT >= 0) {
+    if (u.model.rig && u.D.yeu && ((u.aggro && tgt) || (u.act && u.atkT >= 0))) mv = yeuStep(this, u, tgt || p, tgt ? dist : 9, spd, dt);
+    else if (u.atkT >= 0) {
       // đang ra đòn
       u.atkT += dt;
       const dur = u.atkDur;
@@ -1415,8 +1417,9 @@ export class Game {
     this.bound(u);
     u.model.anim(st, this.t + u.lv, dt, mv);
     if (u.model.aura) u.model.aura.rotation.z += dt;
+    if (!u.aggro) { st.alert = 0; st.glow = u.elite ? 0.35 : 0; }
     if (u.sigil) { u.sigil.rotation.z -= dt * 0.5; u.sigil.material.opacity = 0.55 + 0.2 * Math.sin(this.t * 2); }
-    u.root.position.copy(u.pos);
+    u.root.position.copy(u.pos); if (u.hop) u.root.position.y += u.hop;
     u.root.rotation.y = u.yaw;
   }
   shockAt(p, h = 1) { this.shock = { x: p.x, y: p.y + h, z: p.z, t: 0 }; }
@@ -1478,8 +1481,7 @@ export class Game {
   }
   // ---------- chiêu đặc trưng của yêu vương ----------
   lineAttack(u, ox, oz, yaw, len, w, delay, mul, col, after) {
-    const mesh = new THREE.Mesh(fxg('tline', () => { const g = new THREE.PlaneGeometry(1.4, 1); g.rotateX(-Math.PI / 2); g.translate(0, 0, 0.5); return g; }), addMat(col, 0.3));
-    mesh.position.set(ox, this.ground(ox, oz) + 0.12, oz); mesh.rotation.y = yaw; mesh.scale.set(w / 1.4, 1, len);
+    const mesh = warnLine(col, this.gy, ox, oz, yaw, len, w), LU = mesh.material.uniforms;
     this.scene.add(mesh);
     const dir = new V3(Math.sin(yaw), 0, Math.cos(yaw));
     const danger = function (o) {
@@ -1489,7 +1491,7 @@ export class Game {
       return new V3(dir.z, 0, -dir.x).multiplyScalar(side >= 0 ? 1 : -1);
     };
     this.fx.push({ kind: 'x', mesh, t: 0, danger, upd: (f) => {
-      if (f.t < delay) { mesh.material.opacity = 0.12 + 0.16 * (f.t / delay) + 0.06 * Math.sin(f.t * 20); return false; }
+      if (f.t < delay) { LU.uK.value = f.t / delay; LU.uT.value = f.t; LU.uOp.value = Math.min(1, f.t * 7); return false; }
       if (!f.fired) {
         f.fired = true;
         for (const o of this.foes(u)) {
@@ -1497,10 +1499,10 @@ export class Game {
           if (along > -0.5 && along < len + 0.5 && side < w / 2 + o.r * 0.6) { this.damage(u, o, mul); if (after && !o.dead && !(o.invul > 0)) after(o); }
         }
         for (let i = 0; i < len; i += 1.5) this.parts.emit(ox + dir.x * i, this.ground(ox + dir.x * i, oz + dir.z * i) + 0.3, oz + dir.z * i, { n: 4, col, col2: 0xffffff, spd: 4, up: 3, life: 0.5, size: 0.4 });
-        mesh.material.opacity = 0.5;
+        LU.uOp.value = 2.4;
         if (this.player && d2(this.player.pos, { x: ox, z: oz }) < len + 6) this.shake = Math.max(this.shake, 0.3);
       }
-      mesh.material.opacity *= 0.85;
+      LU.uOp.value *= 0.85;
       return f.t > delay + 0.35;
     } });
   }
@@ -1567,9 +1569,7 @@ export class Game {
     }
   }
   shockRing(u, delay, rMax, spd, mul, col) {
-    const mesh = new THREE.Mesh(fxg('shR', () => new THREE.RingGeometry(0.86, 1, 64)), addMat(col, 0.9));
-    mesh.rotation.x = -Math.PI / 2; mesh.visible = false;
-    const c = u.pos.clone(); mesh.position.set(c.x, this.ground(c.x, c.z) + 0.15, c.z);
+    const c = u.pos.clone(), mesh = warnWave(col, this.gy, c.x, c.z); mesh.visible = false;
     this.scene.add(mesh);
     const hitS = new Set();
     const danger = function (o) {
@@ -1581,7 +1581,7 @@ export class Game {
     this.fx.push({ kind: 'x', mesh, t: 0, danger, upd: (f) => {
       const tt = f.t - delay; if (tt < 0) return false;
       mesh.visible = true;
-      const r = 1 + tt * spd; mesh.scale.setScalar(r); mesh.material.opacity = 0.9 * (1 - r / rMax);
+      const r = 1 + tt * spd; mesh.grow(r); mesh.material.uniforms.uT.value = tt; mesh.material.uniforms.uOp.value = 1.5 * (1 - r / rMax);
       for (const o of this.foes(u)) if (!hitS.has(o) && Math.abs(d2(o.pos, c) - r) < 0.7 + o.r * 0.5) { hitS.add(o); this.damage(u, o, mul, { kb: new V3(o.pos.x - c.x, 0, o.pos.z - c.z).normalize().multiplyScalar(6) }); }
       if (tt < 0.05) this.parts.emit(c.x, c.y + 0.3, c.z, { n: 20, col, col2: 0xffffff, spd: 9, life: 0.5, size: 0.4, flat: true });
       return r >= rMax;
@@ -1601,11 +1601,9 @@ export class Game {
       return f.t > 3.2;
     } });
   }
-  telegraphLine(u, len) {
-    const mesh = new THREE.Mesh(fxg('tline', () => { const g = new THREE.PlaneGeometry(1.4, 1); g.rotateX(-Math.PI / 2); g.translate(0, 0, 0.5); return g; }), addMat(0xff3a3a, 0.35));
-    mesh.position.copy(u.pos); mesh.position.y += 0.1; mesh.rotation.y = u.yaw; mesh.scale.set(1, 1, len);
-    this.scene.add(mesh);
-    this.fx.push({ kind: 'fade', mesh, t: 0, dur: 0.6 });
+  telegraphLine(u, len, w = 1.4, dur = 0.6) {
+    const mesh = warnLine(0xff3a3a, this.gy, u.pos.x, u.pos.z, u.yaw, len, w), U = mesh.material.uniforms; this.scene.add(mesh);
+    this.fx.push({ kind: 'x', mesh, t: 0, upd: f => { const k = f.t / dur; U.uK.value = k * 1.6; U.uT.value = f.t; U.uOp.value = Math.min(1, f.t * 10) * (1 - Math.max(0, k - 0.6) / 0.4) || 0; return k >= 1 || u.dead; } });
   }
   blast(src, x, z, r, mul) {
     this.ring({ x, z }, 0xff6a3a, r, 0.45);
@@ -1715,6 +1713,7 @@ export class Game {
     }
   }
   updateFx(dt) {
+    dirtStep(this, dt);
     for (const f of this.fx.slice()) {
       f.t += dt;
       let done = false;
@@ -1761,16 +1760,15 @@ export class Game {
         f.mesh.rotation.y += dt * 4;
         if (f.t > 3) done = true;
       }
-      if (done) { this.scene.remove(f.mesh); f.mesh.traverse(m => m.material?.dispose()); if (f.own) f.mesh.geometry.dispose(); this.fx.splice(this.fx.indexOf(f), 1); }
+      if (done) { this.scene.remove(f.mesh); f.mesh.traverse(m => { if (!m.material?.__keep) m.material?.dispose(); }); f.mesh.userData?.free?.(); if (f.own) f.mesh.geometry.dispose(); this.fx.splice(this.fx.indexOf(f), 1); }
     }
   }
   updateTeles(dt) {
     for (const t of this.teles.slice()) {
       t.t += dt;
       const k = Math.min(1, t.t / t.dur);
-      t.fill.scale.setScalar(k);
-      t.fill.material.opacity = 0.2 + k * 0.25;
-      if (k >= 1) { this.scene.remove(t.mesh); this.teles.splice(this.teles.indexOf(t), 1); t.cb(t); }
+      const U = t.mesh.material.uniforms; U.uK.value = k; U.uT.value = t.t; U.uOp.value = Math.min(1, t.t * 8);
+      if (k >= 1) { this.scene.remove(t.mesh); t.mesh.userData.free(); this.teles.splice(this.teles.indexOf(t), 1); t.cb(t); }
     }
   }
   updateCamera(dt) {
