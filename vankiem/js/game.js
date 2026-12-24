@@ -15,6 +15,9 @@ import {
   S, emit, on, rnd, ri, pick, calcStats, gainExp, rollDrop, addItem, track, itemName, beastMult, saveLocal, addPages, rollPiece, addPiece, storyState, dunLeft, rollSet, power,
 } from './state.js';
 import * as SK from './skills.js';
+import * as LUC from './luc.js';
+import * as VET from './vetdanh.js';
+import { phanUng } from './trungdon.js';
 import { wield, lookKey, okLook } from './weapon.js';
 import { buildHero, buildCreature } from './models.js';
 import { World, heightAt, BOUND, inVillage, hasMap, loadMap } from './world.js';
@@ -660,7 +663,7 @@ export class Game {
     if (!this.canAct(u) || u.atkT >= 0) return;
     u.combo = u.comboT > 0 ? (u.combo % 3) + 1 : 1;
     u.atkDur = (u.combo === 3 ? 0.5 : 0.36) / (1 + (u.st.aspd || 0) / 100);
-    u.atkT = 0; u.hitDone = false; u.queued = 0; u.lunge = 0;
+    u.atkT = 0; u.hitDone = false; u.queued = 0; u.lunge = 0; u.state.sk = null;
     // khóa mục tiêu mềm (nhát đâm khóa xa hơn để lao tới)
     const t = this.softTarget(u, u.combo === 3 ? 8 : 7);
     if (t) u.yaw = Math.atan2(t.pos.x - u.pos.x, t.pos.z - u.pos.z);
@@ -684,7 +687,7 @@ export class Game {
     const mv = u.isPlayer ? this.moveInput() : null;
     u.dodgeDir.copy(mv || u.aiDodgeDir || dirOf(u.yaw)).normalize();
     u.yaw = Math.atan2(u.dodgeDir.x, u.dodgeDir.z);
-    u.dodgeT = 0.3; u.dodgeCd = 0.85; u.invul = 0.34; u.atkT = -1; u.dashSpd = 0; u.pdDone = false;
+    u.state.sk = null; u.dodgeT = 0.3; u.dodgeCd = 0.85; u.invul = 0.34; u.atkT = -1; u.dashSpd = 0; u.pdDone = false;
     if (u.isPlayer) { sfx('dodge'); vib('dodge'); }
     SK.onEvent(u, 'dodge');
     this.parts.emit(u.pos.x, u.pos.y + 0.8, u.pos.z, { n: 14, col: 0xdff6ff, spd: 2, life: 0.5, size: 0.3, grav: 0 });
@@ -704,84 +707,9 @@ export class Game {
   // ======================================================================
   // KỸ NĂNG & HIỆU ỨNG
   // ======================================================================
-  // vệt kiếm của đòn đánh thường: 2 nhát quét ngang (trái->phải, phải->trái) và 1 nhát đâm thẳng
-  swingFx(u, f) {
-    const col = u.isPlayer ? this.weaponGlow() : (u.glowCol || 0xff8a8a);
-    const y = u.pos.y + 1.05;
-    if (u.isPlayer) sfx('swing', u.combo);
-    if (u.combo !== 3) {
-      const d = u.combo === 1 ? 1 : -1; // 1: trái -> phải
-      const mesh = new THREE.Mesh(crescentGeo(), crescentMat(col));
-      mesh.position.set(u.pos.x, y, u.pos.z);
-      mesh.rotation.set(0, u.yaw + d * 0.9, d * 0.14); mesh.scale.set(1.15, 1, 0.55); mesh.renderOrder = 6;
-      this.scene.add(mesh);
-      this.fx.push({ kind: 'swing', mesh, t: 0, upd: (fx, dt) => {
-        const k = fx.t / 0.22, m = Math.min(1, k * 1.5);
-        mesh.rotation.y = u.yaw + d * (0.9 - 1.8 * m);
-        mesh.scale.set(1.15 + k * 0.25, 1, 0.55 + m * 0.75);
-        mesh.material.uniforms.uOp.value = Math.max(0, 1 - k * k);
-        return k >= 1;
-      } });
-      const sp = u.pos.clone().addScaledVector(f, 1.8);
-      this.parts.emit(sp.x, y, sp.z, { n: 8, col, col2: 0xffffff, spd: 4, life: 0.25, size: 0.2, flat: true });
-    } else {
-      // mũi đâm: cột sáng mảnh phóng dọc hướng nhìn + vòng xung kích ở mũi
-      const geo = fxg('thrust', () => { const g = new THREE.ConeGeometry(0.22, 4.6, 10, 1, true); g.rotateX(Math.PI / 2); g.translate(0, 0, 2.3); return g; });
-      const mat = glowMat(col, 2.2, 0.9);
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.set(u.pos.x, y, u.pos.z); mesh.rotation.y = u.yaw; mesh.renderOrder = 6;
-      this.scene.add(mesh);
-      this.fx.push({ kind: 'thrust', mesh, t: 0, upd: (fx) => {
-        const k = fx.t / 0.24;
-        mesh.scale.set(1 - k * 0.6, 1 - k * 0.6, 0.5 + Math.min(1, k * 3) * 0.7);
-        mat.opacity = 0.9 * (1 - k);
-        return k >= 1;
-      } });
-      const tp = u.pos.clone().addScaledVector(f, 4.2);
-      const rg = new THREE.Mesh(fxg('ring', () => new THREE.RingGeometry(0.6, 0.95, 32)), addMat(col, 0.9));
-      rg.position.set(tp.x, y, tp.z); rg.rotation.y = u.yaw; this.scene.add(rg);
-      this.fx.push({ kind: 'thrustRing', mesh: rg, t: 0, upd: (fx) => { const k = fx.t / 0.3; rg.scale.setScalar(0.4 + k * 1.6); rg.material.opacity = 0.9 * (1 - k); return k >= 1; } });
-      this.parts.emit(tp.x, y, tp.z, { n: 14, col, col2: 0xffffff, spd: 6, life: 0.3, size: 0.24 });
-    }
-  }
-  wave(u, mul, scale = 1, cosmetic = false, el = null) {
-    const col = u.isPlayer ? this.weaponGlow() : (u.glowCol || 0xff8a8a);
-    const mesh = new THREE.Mesh(crescentGeo(), crescentMat(col));
-    const f = dirOf(u.yaw).clone();
-    mesh.position.copy(u.pos).add(f.clone().multiplyScalar(1)); mesh.position.y += 1.0;
-    mesh.rotation.set(0, u.yaw, (Math.random() < 0.5 ? -1 : 1) * rnd(0.45, 0.8)); mesh.scale.setScalar(scale * 1.15);
-    this.scene.add(mesh);
-    this.parts.emit(mesh.position.x, mesh.position.y, mesh.position.z, { n: 16, col, col2: 0xffffff, spd: 5, life: 0.35, size: 0.28, flat: true });
-    this.projs.push({ kind: 'wave', src: u, team: u.team, mesh, vel: f.multiplyScalar(24), life: 0.85, r: 1.6 * scale, mul, hit: new Set(), pierce: true, cosmetic, el });
-  }
-  swordRain(u, c, mul, cosmetic = false, o = {}) {
-    const col = u.isPlayer ? this.weaponGlow() : (u.glowCol || 0xff8a8a);
-    const R = o.r || 3.4, N = o.n || 10;
-    // trận pháp phù văn dưới chân mục tiêu
-    if (o.sigil !== false) {
-      const sg = sigilMesh(col, R + 0.4, 0); sg.position.set(c.x, this.ground(c.x, c.z) + 0.07, c.z); this.scene.add(sg);
-      this.fx.push({ kind: 'sigil', mesh: sg, t: 0, dur: 1.5, spin: 1.2 });
-    }
-    for (let i = 0; i < N; i++) {
-      const a = rnd(0, 6.28), r = Math.sqrt(Math.random()) * R;
-      const x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r, gy = this.ground(x, z);
-      const mesh = flyingSword(col);
-      mesh.rotation.set(Math.PI + rnd(-0.12, 0.12), rnd(0, 6.28), rnd(-0.12, 0.12)); mesh.position.set(x, gy + 14, z); mesh.visible = false;
-      this.scene.add(mesh);
-      this.fx.push({ kind: 'sword', mesh, col, t: -i * 0.07 - 0.25, x, z, gy, src: u, mul, cosmetic, el: o.el, aim: !cosmetic && i < N * (o.aim || 0) ? { c, R } : null });
-    }
-    this.ring(c, col, R + 0.2, 0.9, 0.25);
-  }
-  // vết chém lóe trên mục tiêu: lưỡi trăng mảnh quay về phía camera, xoay ngẫu nhiên
-  slashMark(tgt, crit) {
-    const col = crit ? 0xffd76a : this.weaponGlow();
-    const mesh = new THREE.Mesh(crescentGeo(true), crescentMat(col));
-    mesh.position.set(tgt.pos.x, tgt.pos.y + tgt.h * 0.55, tgt.pos.z);
-    mesh.quaternion.copy(this.camera.quaternion); mesh.rotateZ(rnd(0, 6.28));
-    const s = (crit ? 0.55 : 0.38) * Math.max(0.8, Math.min(2, tgt.h * 0.6));
-    mesh.scale.setScalar(s); mesh.renderOrder = 7; this.scene.add(mesh);
-    this.fx.push({ kind: 'slash', mesh, t: 0, dur: crit ? 0.2 : 0.14, s });
-  }
+  swingFx(u, f) { VET.swingFx(this, u, f); }
+  wave(u, mul, scale = 1, cosmetic = false, el = null) { VET.wave(this, u, mul, scale, cosmetic, el); }
+  swordRain(u, c, mul, cosmetic = false, o = {}) { VET.swordRain(this, u, c, mul, cosmetic, o); }
   goldShield(u, col = 0xffc84a) {
     const mesh = new THREE.Mesh(fxg('shield', () => new THREE.IcosahedronGeometry(1.25, 4)), shieldMat(col));
     mesh.position.copy(u.pos); this.scene.add(mesh);
@@ -864,6 +792,7 @@ export class Game {
       return est;
     }
     const d = this.applyDamage(tgt, raw, s.lv, crit, o.kb, o.dot); if (tgt.isPlayer && !o.dot) src.hitP = this.t;
+    if (!o.dot) { LUC.trung(this, src, tgt, d, mul, crit, o); if (!tgt.isPlayer && d > 0 && this.player && d2(tgt.pos, this.player.pos) < 22) sfx('trung', { el: o.el, crit, w: mul }); }
     if (src?.isPlayer && d > 0 && !o.dot) vib(crit ? 'crit' : 'hit');
     if (s.ls && src.kind === 'hero' && d > 0 && !o.dot) src.hp = Math.min(src.mhp, src.hp + d * s.ls / 100);
     if (tgt.dead) this.onKill(tgt, src);
@@ -898,9 +827,6 @@ export class Game {
     if (kb) tgt.kb.add(kb.clone().multiplyScalar(tgt.boss ? 0.15 : tgt.elite ? 0.5 : 1));
     const cls = tgt.isPlayer ? 'hurt' : dot ? 'burn' : crit ? 'crit' : 'hit';
     this.text(tgt.root.position, Math.round(d) + (crit ? '!' : ''), cls, tgt.h);
-    const c = tgt.isPlayer ? 0xff5a5a : 0xffe0a0;
-    if (!dot) this.parts.emit(tgt.pos.x, tgt.pos.y + tgt.h * 0.55, tgt.pos.z, { n: crit ? 14 : 7, col: c, col2: 0xffffff, spd: crit ? 7 : 4, life: 0.4, size: 0.22 });
-    if (!tgt.isPlayer && d > 0 && !dot) { this.slashMark(tgt, crit); if (this.player && d2(tgt.pos, this.player.pos) < 22) sfx('hit', crit); }
     if (tgt.isPlayer && this.med && d > 0) stopMed(this, 'Bị đánh trúng, tâm thần xao động!');
     if (tgt.isPlayer) { this.shake = Math.max(this.shake, 0.18); emit('hurt'); if (tgt.state.mode !== 'atk' && tgt.castT <= 0) tgt.hurtT = 0.18; }
     if (tgt.hp <= 0) { tgt.hp = 0; tgt.dead = true; tgt.deadT = 0; }
@@ -1027,6 +953,7 @@ export class Game {
     let sdt = dt;
     if (this.hitstop > 0) { this.hitstop -= dt; sdt = dt * 0.08; }
     else if (this.slowmo > 0) { this.slowmo -= dt; sdt = dt * 0.35; }
+    else sdt = LUC.nhip(this, dt);
     if (this.paused) sdt = 0;
     const p = this.player;
     if (sdt > 0) {
@@ -1045,7 +972,7 @@ export class Game {
       else if (this.mode === 'tower') this.updateTower(sdt);
     }
     if (p) {
-      const active = p.atkT >= 0 && p.atkT / p.atkDur > 0.15 && p.atkT / p.atkDur < 0.8;
+      const active = LUC.vetKiem(p) ?? (p.atkT >= 0 && p.atkT / p.atkDur > 0.15 && p.atkT / p.atkDur < 0.8);
       this.trail.update(active, p.model.base.getWorldPosition(_v2).clone(), p.model.tip.getWorldPosition(new V3()));
       this.world.follow(p.root.position);
     }
@@ -1140,7 +1067,7 @@ export class Game {
 
   updateHero(u, dt) {
     const st = u.state;
-    st.t += dt;
+    st.t += dt; st.sT = (st.sT || 0) + dt;
     SK.tickHero(u, dt); u.slowT -= dt;
     u.dodgeCd -= dt; u.invul -= dt; u.shieldT -= dt; u.potCd -= dt; u.comboT -= dt; u.castT -= dt; u.queued -= dt;
     u.hurtT = (u.hurtT || 0) - dt;
@@ -1257,7 +1184,7 @@ export class Game {
         if (along < -0.3 || side > o.r + 0.9) continue;
       }
       const kb = (thrust ? f.clone() : _v2.clone()).multiplyScalar(thrust ? 9 : 3);
-      this.damage(u, o, mul, { kb, el });
+      this.dangChem = true; try { this.damage(u, o, mul, { kb, el }); } finally { this.dangChem = false; }
       n++;
       if (u.st.fx.thunder && Math.random() < u.st.fx.thunder / 100) { this.lightning(o.pos); this.damage(u, o, 1.2); }
     }
@@ -1452,7 +1379,7 @@ export class Game {
     if (!u.aggro) { st.alert = 0; st.glow = u.elite ? 0.35 : 0; }
     if (u.sigil) { u.sigil.rotation.z -= dt * 0.5; u.sigil.material.opacity = 0.55 + 0.2 * Math.sin(this.t * 2); }
     u.root.position.copy(u.pos); if (u.hop) u.root.position.y += u.hop;
-    u.root.rotation.y = u.yaw;
+    u.root.rotation.y = u.yaw; phanUng(u, dt);
   }
   // yêu thú đứng chơi ở xa hoặc sau lưng máy quay: vài khung mới tính dáng một lần, dồn thời gian lại nên nhịp đi không đổi. Đã để ý người chơi thì luôn tính đủ
   animMob(u, st, dt, mv) {
@@ -1776,23 +1703,8 @@ export class Game {
         const u = f.u; f.mesh.position.copy(u.pos); f.mesh.position.y += 1;
         f.mesh.rotation.y += dt; f.mesh.material.uniforms.uT.value = f.t; f.mesh.material.uniforms.uOp.value = Math.min(1, f.t * 4) * (0.85 + Math.sin(f.t * 8) * 0.15);
         done = u.shieldT <= 0 || u.dead || !this.units.includes(u);
-      } else if (f.kind === 'sword') {
-        if (f.t >= 0) {
-          if (f.aim) { const L = this.foes(f.src).filter(o => d2(o.pos, f.aim.c) < f.aim.R + 3), o = L.length && pick(L); f.aim = null; if (o) { f.x = o.pos.x + rnd(-0.5, 0.5); f.z = o.pos.z + rnd(-0.5, 0.5); f.gy = this.ground(f.x, f.z); f.mesh.position.set(f.x, f.gy + 14, f.z); } }
-          f.mesh.visible = true;
-          const k = Math.min(1, f.t / 0.22);
-          f.mesh.position.y = f.gy + 14 * (1 - k * k) + 0.2;
-          if (k >= 1 && !f.landed) {
-            f.landed = true;
-            this.parts.emit(f.x, f.gy + 0.2, f.z, { n: 14, col: f.col, col2: 0xffffff, spd: 5, life: 0.45, size: 0.3, flat: true });
-            this.ring({ x: f.x, z: f.z }, f.col, 1.6, 0.35);
-            if (!f.cosmetic) for (const o of this.foes(f.src)) if (Math.hypot(o.pos.x - f.x, o.pos.z - f.z) < 1.9 + o.r) this.damage(f.src, o, f.mul, { el: f.el });
-            if (f.src.isPlayer) this.shake = Math.max(this.shake, 0.08);
-          }
-          if (f.landed) setOpacity(f.mesh, Math.max(0, 1 - (f.t - 0.22) * 2.6));
-          done = f.t > 0.6;
-        }
-      } else if (f.kind === 'sigil') {
+      } else if (f.kind === 'sword') done = VET.kiemRoi(this, f, dt);
+      else if (f.kind === 'sigil') {
         const k = f.t / f.dur;
         f.mesh.material.opacity = Math.min(1, k * 6) * (1 - Math.max(0, (k - 0.6) / 0.4));
         f.mesh.rotation.z += dt * f.spin; f.mesh.scale.setScalar(f.mesh.scale.x * (1 + dt * 0.08));
@@ -1830,7 +1742,7 @@ export class Game {
     // camera tự quay về sau lưng khi đang di chuyển (nếu người chơi không xoay)
     if (this.t - C.touched > 2.5 && p.spd > 1 && p.atkT < 0) C.yaw += angDiff(C.yaw, p.yaw) * Math.min(1, dt * 0.9);
     const m = this.med, target = _v2.set(p.root.position.x, p.root.position.y + (m ? m.ty : 1.55), p.root.position.z);
-    const fov = 55 + (VFOV - 55) * (m ? Math.min(1, this.void.mix * 1.4) : this.void?.mix || 0);
+    const fov = 55 + (VFOV - 55) * (m ? Math.min(1, this.void.mix * 1.4) : this.void?.mix || 0) + (m ? 0 : LUC.ongKinh(this));
     if (Math.abs(fov - this.camera.fov) > 0.01) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
     if (m) { // tọa thiền: lướt tới góc máy đã chọn, rồi đung đưa rất nhẹ
       const V = m.trib ? TVIEW : VIEWS[m.view], k = 1 - Math.exp(-dt * 3.2);
@@ -1851,11 +1763,7 @@ export class Game {
     if (!C.init) { C.init = true; C.look.copy(target); C.cur.copy(want); }
     C.cur.lerp(want, Math.min(1, dt * 12));
     this.camera.position.copy(C.cur);
-    if (this.shake > 0) {
-      const s = this.shake * (S.set.camShake ? 0.35 : 0.05);
-      this.camera.position.x += rnd(-s, s); this.camera.position.y += rnd(-s, s);
-      this.shake = Math.max(0, this.shake - dt * 2.2);
-    }
-    this.camera.lookAt(C.look);
+    const L = LUC.mayQuay(this, dt); this.camera.position.add(L);
+    this.camera.lookAt(_v2.copy(C.look).addScaledVector(L, 0.55));
   }
 }

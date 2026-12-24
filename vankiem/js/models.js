@@ -1,4 +1,5 @@
 // Vân Kiếm Lục — mô hình 3D dựng bằng code (phong cách hoạt hình cel-shading)
+import { THE } from './thechieu.js';
 import { buildYeu } from './yeuthu.js';
 import * as THREE from 'three';
 import { patch } from './look.js';
@@ -129,9 +130,9 @@ export function buildHero(o = {}) {
   const J = {
     hipsY: 0.92, bodyX: 0, chestY: 0, chestX: 0, chestZ: 0, headX: 0,
     lsx: 0, lsz: 0.12, lsy: 0, lex: 0, rsx: 0, rsz: -0.12, rsy: 0, rex: 0, swx: Math.PI / 2, swz: 0,
-    llx: 0, rlx: 0, lk: 0.06, rk: 0.06, lf: 0, rf: 0, lly: 0, rly: 0, hipX: 0, hipZ: 0, hipYaw: 0, headY: 0, lift: 0, foot: 1, skirtX: 0, sit: 0,
+    llx: 0, rlx: 0, lk: 0.06, rk: 0.06, lf: 0, rf: 0, lly: 0, rly: 0, hipX: 0, hipZ: 0, hipYaw: 0, headY: 0, lift: 0, foot: 1, skirtX: 0, sit: 0, turn: 0, tiltX: 0, tiltZ: 0, rise: 0,
   };
-  const cur = { ...J }, sd = Math.random() * 50; let blink = 1 + Math.random() * 3, lid = false; let sitOn = 0, lap = null, shut = false;
+  let xoay = 0; const cur = { ...J }, sd = Math.random() * 50; let blink = 1 + Math.random() * 3, lid = false; let sitOn = 0, lap = null, shut = false;
   const h = {
     root, M, bladeM, tip, base, sword, arms, legs, chest, head, hips, skirt, tail, body,
     height: 1.9, radius: 0.45,
@@ -189,6 +190,8 @@ export function buildHero(o = {}) {
         T.rsx = -2.2 * k; T.lsx = -1.6 * k; T.lsz = 0.35; T.rex = -0.1; T.lex = -0.6; T.swx = Math.PI / 2 - 0.1;
         T.chestX = -0.15 * k; T.headX = -0.2 * k; T.llx = -0.3 * k; T.lk = 0.42 * k; T.rlx = 0.16 * k; T.rk = 0.1;
       }
+      // dáng riêng của chiêu: đè lên dáng đang có, chân vẫn theo dáng chạy nếu đang chạy
+      const D = s.sk && s.sT < THE[s.sk]?.T && s.mode !== 'dead' && s.mode !== 'med' ? THE[s.sk] : null;
       if (s.mode === 'dodge') {
         T.chestX = 0.72; T.headX = -0.35; T.llx = -1.15; T.lk = 1.25; T.rlx = 0.75; T.rk = 0.35; T.rf = 0.6; T.lsx = 0.9; T.lex = -0.5; T.rsx = 1.1; T.swx = Math.PI / 2 + 1.0; T.skirtX = 0.3;
       }
@@ -199,11 +202,13 @@ export function buildHero(o = {}) {
         T.sit = 1; T.foot = 0; T.hipsY = 0.31 + b * 0.008; T.chestX = 0.02 + b * 0.02; T.headX = 0.1;
         T.llx = T.rlx = -1.45; T.lsx = T.rsx = -0.62 + b * 0.03; T.lsz = 0.2; T.rsz = -0.2; T.lsy = 0.55; T.rsy = -0.55; T.lex = T.rex = -1.05;
       }
+      if (D) { const L = s.mode === 'run' && [T.llx, T.rlx, T.lk, T.rk, T.lf, T.rf, T.hipYaw]; D.f(T, s.sT, s.sT / D.T); if (L) [T.llx, T.rlx, T.lk, T.rk, T.lf, T.rf, T.hipYaw] = L; }
       if (h.rigid) { T.foot = 0; T.hipX = T.hipZ = T.hipYaw = T.lly = T.rly = 0; if (sp <= 0.5) T.llx = T.rlx = 0; }
-      const kq = 1 - Math.exp(-dt * (s.mode === 'atk' ? 32 : 14));
+      const kq = 1 - Math.exp(-dt * (s.mode === 'atk' ? 32 : D ? 34 : 14)), turn = D ? xoay = T.turn : xoay = (xoay - Math.round(xoay / 6.2832) * 6.2832) * Math.exp(-dt * 14); T.turn = 0;
       for (const kk in T) cur[kk] = lerp(cur[kk], T[kk], kq);
       // hông cao vừa đủ để bàn chân trụ chạm đất, nên chân không lơ lửng cũng không lún
       const L1 = 0.44, L2 = 0.42, reach = (a, k) => L1 * Math.cos(a) + L2 * Math.cos(a + k), gy = Math.max(reach(cur.llx, cur.lk), reach(cur.rlx, cur.rk)) + 0.062;
+      body.rotation.set(cur.tiltX, turn, cur.tiltZ); body.position.y = cur.rise;
       hips.position.set(cur.hipX, lerp(cur.hipsY, gy + cur.lift, cur.foot), 0); hips.rotation.set(0, cur.hipYaw, cur.hipZ);
       chest.rotation.set(cur.chestX, cur.chestY - cur.hipYaw, cur.chestZ - cur.hipZ * 0.6);
       head.rotation.set(cur.headX - cur.chestX * 0.62, h.gaze ?? cur.headY, -cur.chestZ * 0.6);

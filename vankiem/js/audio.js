@@ -1,6 +1,7 @@
 // Vân Kiếm Lục — âm thanh & rung. Mọi âm đều tổng hợp bằng Web Audio (không cần tệp âm thanh).
 // sfx(tên, tham số) phát hiệu ứng; vib(kiểu) rung máy; tick(game, dt) điều khiển nhạc nền ngũ cung theo khu & giao chiến.
 import { S, on } from './state.js';
+import { heCua } from './luc.js';
 
 let ctx = null, master, sfxBus, musBus, verb, noiseBuf;
 const last = {};
@@ -79,6 +80,10 @@ const SFX = {
   dodge: t => noise(t, { f: 450, fEnd: 2400, dur: 0.24, g: 0.6, q: 1, a: 0.03 }),
   perfect: t => { noise(t, { f: 3000, fEnd: 600, dur: 0.3, g: 0.2, q: 2 }); chime(t + 0.05, [1319, 1760, 2637, 3520], 0.1, 0.06, 0.9); },
   cast: (t, el) => (ELS[el] || ELS.kiem)(t),
+  // tiếng riêng của từng chiêu, theo mã chiêu; chưa có thì dùng tiếng theo hệ
+  chieu: (t, id) => { const el = heCua(id), k = id.split(':')[0]; k === 'ult' ? SFX.ult(t, el) : k === 'guard' ? SFX.guard(t) : k === 'link' ? SFX.link(t, el) : SFX.cast(t, el); },
+  // trúng đòn: el hệ (có thể trống), w hệ số đòn (đánh thường khoảng 1, chiêu nặng 3 trở lên)
+  trung: (t, { el, crit, w } = {}) => SFX.hit(t, crit),
   link: (t, el) => { (ELS[el] || ELS.kiem)(t); chime(t + 0.05, [1047, 1568], 0.08, 0.05, 0.5); },
   react: (t, el) => { boom(t, 0.6, 0.55); (ELS[el] || ELS.kiem)(t + 0.02); },
   ult: (t, el) => { tone(t, { type: 'sawtooth', f: 180, fEnd: 900, dur: 0.6, g: 0.12, lp: 2200, a: 0.3 }); boom(t + 0.55, 0.65, 0.8); gong(t + 0.55, 98, 2.6, 0.16); (ELS[el] || ELS.kiem)(t + 0.6); },
@@ -109,13 +114,13 @@ const SFX = {
   howl: t => { for (const [d, g] of [[0, 0.13], [0.28, 0.07]]) { tone(t + d, { type: 'triangle', f: 270, fEnd: 560, slide: 0.35, dur: 0.5, g, a: 0.12, wet: 0.7 }); tone(t + d + 0.38, { type: 'triangle', f: 560, fEnd: 390, dur: 1.1, g, a: 0.08, wet: 0.7 }); } },
   learn: t => chime(t, [784, 1047, 1319, 1568], 0.08, 0.09, 1),
 };
-const GAP = { hit: 0.045, swing: 0.03, kill: 0.04, loot: 0.12, react: 0.09, click: 0.03, cast: 0.05, hurt: 0.08, shieldBreak: 0.3, boss: 1, growl: 0.5, roar: 0.8, howl: 1.2, root: 0.12, slam: 0.15, whoosh: 0.06, hop: 0.1 };
+const GAP = { hit: 0.045, trung: 0.045, swing: 0.03, kill: 0.04, loot: 0.12, react: 0.09, click: 0.03, cast: 0.05, hurt: 0.08, shieldBreak: 0.3, boss: 1, growl: 0.5, roar: 0.8, howl: 1.2, root: 0.12, slam: 0.15, whoosh: 0.06, hop: 0.1 };
 
 export function sfx(k, a) {
   if (!ctx || ctx.state !== 'running' || !SFX[k] || vol().s <= 0) return;
   const now = ctx.currentTime;
   if (now - (last[k] ?? -9) < (GAP[k] ?? 0.02)) return;
-  if (voices > 28 && !['react', 'ult', 'bossKill', 'level', 'gacha', 'shieldBreak'].includes(k)) return;
+  if (voices > 28 && !['react', 'ult', 'chieu', 'bossKill', 'level', 'gacha', 'shieldBreak'].includes(k)) return;
   last[k] = now; voices++; setTimeout(() => voices--, 400);
   try { SFX[k](now + 0.03, a); } catch (e) { }
 }

@@ -4,6 +4,7 @@ import { ELEM, SKILLS, SKILL_BY, LINKS, LINK_CD, GUARDS, ULTS, REACTIONS, QI_MAX
 import { S, emit, rnd, track, discover } from './state.js';
 import { sfx, vib } from './audio.js';
 import { chieuMoi } from './chieumoi.js';
+import { raChieu } from './luc.js';
 import { patch, NOISE, U } from './look.js';
 import { crescentGeo, crescentMat, sigilMesh, sigilTex, shieldMat, flyingSword, boltMesh, setOpacity, pooled, glowMat, warnDisc, warnLine, GLOW, rich, kindOf, shockMesh, plasmaMat, fireNeedle, fireDragon } from './fxlib.js';
 
@@ -68,8 +69,8 @@ export function castSlot(g, u, slot) {
     u.qi = 0;
     aim(g, u, 16);
     const ctx = mkCtx(g, u, U.mul * (1 + spell / 100), el, 16);
-    ULT[el](g, u, ctx);
-    if (u.isPlayer) { sfx('ult', el); vib('ult'); }
+    ULT[el](g, u, ctx); raChieu(g, u, 'ult:' + el);
+    if (u.isPlayer) vib('ult');
     g.text(u.root.position, U.n, 'ult', u.h + 1.1, ELEM[el].css);
     if (u.isPlayer) g.netFx('sk', { id: 'ult:' + el, ...pos(ctx) });
     return true;
@@ -81,8 +82,7 @@ export function castSlot(g, u, slot) {
     if (u.mp < G.mp) { if (u.isPlayer) emit('toast', 'Không đủ linh lực'); return false; }
     u.mp -= G.mp; u.cds[id] = G.cd * (1 - (u.st.cdr || 0) / 100); u.atkT = -1;
     if (u.isPlayer) track('skills');
-    GUARD[id](g, u, mkCtx(g, u, G.mul * (1 + spell / 100), G.el || null, 4, G.p));
-    if (u.isPlayer) sfx('guard');
+    GUARD[id](g, u, mkCtx(g, u, G.mul * (1 + spell / 100), G.el || null, 4, G.p)); raChieu(g, u, 'guard:' + id);
     if (u.isPlayer) g.netFx('sk', { id: 'guard:' + id });
     return true;
   }
@@ -97,8 +97,7 @@ export function castSlot(g, u, slot) {
     u.atkT = -1;
     aim(g, u, 14);
     const ctx = mkCtx(g, u, L.mul * (1 + spell / 100) * tierMul(kit, id), L.el, 14, L.p);
-    LINK[sk.link.to](g, u, ctx);
-    if (u.isPlayer) sfx('link', L.el);
+    LINK[sk.link.to](g, u, ctx); raChieu(g, u, 'link:' + sk.link.to);
     u.qi = Math.min(QI_MAX, (u.qi || 0) + 5);
     if (ctx.t) addBreak(g, ctx.t, BREAK.link);
     g.text(u.root.position, L.n, 'link', u.h + 0.9, ELEM[L.el].css);
@@ -115,8 +114,7 @@ export function castSlot(g, u, slot) {
   if (u.isPlayer) track('skills');
   aim(g, u, sk.rng + 2);
   const ctx = mkCtx(g, u, sk.mul * (g.duel && sk.p.duel || 1) * (1 + spell / 100) * tierMul(kit, id), sk.el, sk.rng, paramsOf(g, kit, sk)); ctx.id = id;
-  CAST[id](g, u, ctx);
-  if (u.isPlayer) sfx('cast', sk.el);
+  CAST[id](g, u, ctx); raChieu(g, u, id);
   if (u.isPlayer) g.netFx('sk', { id, ...pos(ctx) });
   return true;
 }
@@ -187,6 +185,8 @@ export function castFx(g, u, m) {
   else if (kind === 'link' && has(LINK, key)) { ctx.el = LINKS[key].el; ctx.p = LINKS[key].p || {}; LINK[key](g, u, ctx); }
   else if (kind === 'ult' && has(ULT, key)) { ctx.el = key; ULT[key](g, u, ctx); }
   else if (kind === 'guard' && has(GUARD, key)) { const G = GUARDS.find(x => x.id === key); ctx.el = G.el || null; ctx.p = G.p; GUARD[key](g, u, ctx); }
+  else return;
+  raChieu(g, u, kind === 'sk' ? key : id);
 }
 
 // gây sát thương mang hệ (bỏ qua nếu chỉ là hiệu ứng)
