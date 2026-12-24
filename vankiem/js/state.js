@@ -39,7 +39,7 @@ export function newSave() {
     ach: {},
     daily: { date: '', prog: {}, claimed: {}, login: false },
     pvp: { rating: 1000, w: 0, l: 0, honor: 0 },
-    set: { autoSalvage: 0, autoPotion: true, quality: 'auto', qv: 1, camShake: true, autoQ: true, style: 'vivid', sfx: 0.8, mus: 0.5, vib: true },
+    set: { autoSalvage: 0, autoPotion: true, quality: 'auto', qv: 1, fps: 0, camShake: true, autoQ: true, style: 'vivid', sfx: 0.8, mus: 0.5, vib: true },
     tutorial: 0, guide: {}, // hướng dẫn: 1 là xong hết, guide giữ các mẹo đã xem
     dun: { date: '', n: 0, clear: {} }, // Bí Cảnh: lượt nhận thưởng trong ngày & số lần thông quan
     q1: { i: 0, cur: null, n: 0 }, q2: { i: 0, cur: null, n: 0, map: 0, fog: [] }, q3: { i: 0, cur: null, n: 0 }, q4: { i: 0, cur: null, n: 0 }, q5: { i: 0, cur: null, n: 0, g: 0 }, q6: { i: 0, cur: null, n: 0, g: 0 }, q7: { i: 0, cur: null, n: 0, g: 0 }, // nhiệm vụ map 1: đã xong tới đâu, việc đang làm, số cáo thị đã xong

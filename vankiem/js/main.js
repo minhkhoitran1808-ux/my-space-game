@@ -1,5 +1,6 @@
 // Vân Kiếm Lục — khởi động
-import { yeuGeo } from './yeuthu.js';
+import { yeuTick } from './yeuthu.js';
+import { loadMap } from './world.js';
 import { Game } from './game.js';
 import { Net } from './net.js';
 import { initUI, hudTick, toast, modal, closeModal, fmt } from './ui.js';
@@ -36,13 +37,14 @@ function offline(game) {
   $('mb').onclick = e => { if (e.target.dataset.a) { $('mb').onclick = null; S.away = null; gainExp(exp); S.silver += silver; S.iron += iron; const up = gainMed(qi); saveLocal(); closeModal(); game.refreshPlayer(); if (up) toast(`Sinh Lực tăng ${up} tầng, đạt tầng ${S.med.t}`); } };
 }
 
-function boot(data) {
+async function boot(data) {
   const local = loadLocal();
   const hot = data && data.S && typeof data.S.lv === 'number' ? data.S : null;
   if (hot && (!local || (hot.savedAt || 0) >= (local.savedAt || 0))) setState(hot);
   else if (local) setState(local);
   ensureDaily();
 
+  try { await loadMap(Math.max(0, Math.min(S.zone, S.unlocked - 1))); } catch (e) { fail('Chưa tải được vùng đất đang chơi. Hãy kiểm tra mạng rồi mở lại game.'); return; }
   let game;
   try { game = new Game($('cv'), $('ov')); }
   catch (e) { fail('Trình duyệt này chưa bật WebGL nên không vẽ được thế giới 3D. Hãy thử Chrome, Edge, Firefox hoặc Safari bản mới.'); return; }
@@ -52,16 +54,18 @@ function boot(data) {
   game.setQuality(S.set.quality); game.post.setStyle(S.set.style || 'vivid');
   game.startZone(Math.max(0, Math.min(S.zone, S.unlocked - 1)));
 
-  let last = performance.now();
+  let last = performance.now(), next = 0;
   const loop = now => {
+    if (S.set.fps === 30) { if (now < next - 2) { requestAnimationFrame(loop); return; } next = Math.max(next + 1000 / 30, now); } // hẹn giờ cộng dồn để màn 60, 90, 120 Hz đều ra đúng 30
     const real = (now - last) / 1000, dt = Math.min(0.05, real); last = now;
     if (real < 1) game.perfTick(real);
     try { game.update(dt); hudTick(dt); guideTick(dt); audioTick(game, dt); } catch (e) { console.error(e); }
+    yeuTick(S.set.fps === 30 ? 6 : 3); // nặn dần yêu thú, mỗi khung một ít
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
   $('load').style.display = 'none';
-  { const L = S.zone === 1 ? ['homau', 'hung'] : S.unlocked > 1 ? ['hung', 'ho', 'chu', 'gia', 'homau'] : ['hung'], next = () => (window.requestIdleCallback || setTimeout)(() => { yeuGeo(L.shift()); if (L.length) setTimeout(next, 900); }); setTimeout(next, 2500); } // nặn sẵn yêu vương và yêu thú khu sau, từng con một lúc máy rảnh, để khi gặp không khựng
+  setTimeout(async () => { for (let i = 1; i < S.unlocked; i++) await loadMap(i).catch(() => {}); }, 8000); // các map đã mở: tải mã sẵn lúc rảnh để dịch chuyển không phải chờ
 
   if (!S.name) {
     $('start').hidden = false;

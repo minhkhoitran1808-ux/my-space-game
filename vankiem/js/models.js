@@ -673,18 +673,18 @@ function buildSerpent(L, M) {
   };
 }
 
-const BUILDERS = { quad: buildQuad, biped: buildBiped, flyer: buildFlyer, blob: buildBlob, spider: buildSpider, serpent: buildSerpent, yeu: (L, M) => buildYeu(L.yeu, M) };
+const BUILDERS = { quad: buildQuad, biped: buildBiped, flyer: buildFlyer, blob: buildBlob, spider: buildSpider, serpent: buildSerpent, yeu: (L, M, lazy) => buildYeu(L.yeu, M, lazy) };
 
 // Tạo một sinh vật. Trả về { root, M, height, radius, anim(state,t,dt,speed) }
-export function buildCreature(arch, L, scale = 1) {
+export function buildCreature(arch, L, scale = 1, lazy = false) {
   const M = new Mats();
-  const b = BUILDERS[arch](L, M);
+  const b = BUILDERS[arch](L, M, lazy);
   const root = new THREE.Group();
   const s = (L.size || 1) * scale;
   b.g.scale.setScalar(s);
   root.add(b.g);
   if (L.glow) {
-    const aura = new THREE.Mesh(geo('aura', () => new THREE.RingGeometry(0.6, 0.95, 32)), new THREE.MeshBasicMaterial({ color: L.glow, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide }));
+    const aura = new THREE.Mesh(geo('aura', () => new THREE.RingGeometry(0.6, 0.95, 32)), new THREE.MeshBasicMaterial({ color: L.glow, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }));
     aura.rotation.x = -Math.PI / 2; aura.position.y = 0.04; aura.scale.setScalar(s * 1.1);
     root.add(aura); b.aura = aura;
   }

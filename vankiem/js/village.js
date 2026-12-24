@@ -50,7 +50,7 @@ export function buildVillage(world, G, kind, heightAt, tmat) {
   const groundY = heightAt(0, 4);
   const M = {
     stone: tmat(0xb8b0a0), wood: tmat(0x6e3f26), red: tmat(0xa8352a), dark: tmat(0x3a261a), gold: tmat(0xd9b25a),
-    wall: tmat(WALL[kind] || 0xeee4cf), roof: tmat(ROOF[kind] || 0x2f4a48, { side: THREE.DoubleSide, transparent: true }),
+    wall: tmat(WALL[kind] || 0xeee4cf), roof: tmat(ROOF[kind] || 0x2f4a48, { side: THREE.DoubleSide, forceSinglePass: true, transparent: true }),
     ridge: tmat(0x2a2a2e, { transparent: true }),
     paper: new THREE.MeshBasicMaterial({ color: 0xffd890 }), lamp: new THREE.MeshBasicMaterial({ color: 0xff9a4a }),
     cloth: tmat(0xc0392b, { side: THREE.DoubleSide }), water: tmat(0x1f4a6a),

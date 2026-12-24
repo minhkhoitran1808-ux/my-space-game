@@ -240,7 +240,7 @@ export function fallers(world, G, cfg) {
   const n = 170, petal = cfg.fall === 'petal';
   const g = petal ? new THREE.CircleGeometry(0.07, 6) : new THREE.CircleGeometry(0.11, 6);
   g.scale(1, petal ? 0.7 : 0.26, 1);
-  const im = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, transparent: true, opacity: 0.95 }), n);
+  const im = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, forceSinglePass: true, transparent: true, opacity: 0.95 }), n);
   im.frustumCulled = false;
   const P = [];
   for (let i = 0; i < n; i++) {
@@ -282,7 +282,7 @@ export function butterflies(world, G, rand, wisp) {
   for (let i = 0; i < (wisp ? 10 : 12); i++) {
     const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(cols[i % cols.length]).multiplyScalar(wisp ? 2 : 1), vertexColors: true, side: THREE.DoubleSide });
     const b = new THREE.Group(), L = new THREE.Mesh(wg, mat), R = new THREE.Mesh(wg, mat);
-    R.scale.x = -1; b.add(L); b.add(R);
+    R.scale.x = -1; b.add(L); b.add(R); if (i > 2) L.userData.lite0 = R.userData.lite0 = true;
     if (wisp) { const glow = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), new THREE.MeshBasicMaterial({ color: mat.color })); b.add(glow); }
     b.scale.setScalar(wisp ? 0.8 : 1);
     const st = { x: (rand() - 0.5) * 30, z: (rand() - 0.5) * 30, y: 1, tx: 0, tz: 0, ty: 1, ph: rand() * 6, t: 0 };
@@ -417,7 +417,7 @@ export function groundMist(world, G, col, op) {
       }`,
   });
   const ms = [];
-  for (const y of [0.4]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(64, 64), mat); m.rotation.x = -Math.PI / 2; m.position.y = y; m.renderOrder = 3; G.add(m); ms.push(m); }
+  for (const y of [0.4]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(64, 64), mat); m.rotation.x = -Math.PI / 2; m.position.y = y; m.renderOrder = 3; m.userData.lite0 = true; G.add(m); ms.push(m); }
   world.anim.push({ o: mat, f: (o, t, dt, c) => { o.uniforms.uTime.value = t; o.uniforms.uCen.value.set(c.x, c.z); for (const m of ms) m.position.set(c.x, c.y + 0.4, c.z); } });
 }
 

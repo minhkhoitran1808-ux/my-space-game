@@ -248,13 +248,13 @@ function template(h, L, M, part) {
 /** Mặc áo, đội tóc, vẽ mặt cho khung xương h. L: {} là Bạch Y Kiếm Tiên; có robe/robe2/hair thì theo màu đó; lite: ít đa giác */
 export function dressHero(h, L, part) {
   const M = h.M, T = template(h, L, M, part), mats = {};
-  const mat = k => mats[k] || (mats[k] = k === 'blade' ? h.bladeM : M.get(0xffffff, { vertexColors: true, side: THREE.DoubleSide, emissive: k }));
+  const mat = (k, c = k) => mats[c] || (mats[c] = k === 'blade' ? h.bladeM : M.get(0xffffff, { vertexColors: true, side: THREE.DoubleSide, emissive: k }));
   const face = h.faceM = M.get(0xffffff, { map: T.face, transparent: true, depthWrite: false }); face.userData.plate = true;
   bones(h).forEach((b, i) => {
     const t = T.bones[i]; b.position.copy(t.p); b.scale.setScalar(t.s);
-    if (b === h.skirt && !L.lite) { // vải theo chân
+    if (b === h.skirt && !L.lite) { // vải theo chân; vật liệu riêng, vì dùng chung với phần không xương thì mỗi khung phải tra lại shader
       const B = [0, 1, 2].map(() => new THREE.Bone()); B[1].position.x = -0.1; B[2].position.x = 0.1; B[0].add(B[1], B[2]); b.add(B[0]); b.updateMatrixWorld(true); const sk = new THREE.Skeleton(B); h.cloth = [B[1], B[2]];
-      for (const [k, g] of t.l) { const m = new THREE.SkinnedMesh(g, mat(k)); m.castShadow = true; m.frustumCulled = false; b.add(m); m.updateMatrixWorld(true); m.bind(sk); } h.skel = sk; return;
+      for (const [k, g] of t.l) { const m = new THREE.SkinnedMesh(g, mat(k, 'xương' + k)); m.castShadow = true; m.frustumCulled = false; b.add(m); m.updateMatrixWorld(true); m.bind(sk); } h.skel = sk; return;
     }
     for (const [k, g] of t.l) { const m = part(b, g, k === 'face' ? face : mat(k)); if (k === 'face') { m.renderOrder = 1; m.castShadow = false; m.name = 'face'; h.faceMesh = m; } }
   });
