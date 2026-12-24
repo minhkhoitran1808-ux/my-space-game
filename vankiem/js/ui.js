@@ -1,10 +1,12 @@
 // Vân Kiếm Lục — giao diện: HUD, bảng chức năng, gacha, luận kiếm
 import { QI, VIEWS } from './void.js';
 import { breathe, breathR, medRate } from './med.js';
+import { initThapUi, thapCard, thapHud } from './thapui.js';
+import { thapReady } from './thap.js';
 import { initTribUi, openTribPrep, closeTribPrep, tribHud } from './tribui.js';
 import { DAN,
   ZONES, MOBS, SKILLS, SKILL_BY, ELEM, LINKS, LINK_WHEN, GUARDS, ULTS, REACTIONS, QI_MAX, BOOK_DROPS, PAGES_LEARN, TIER_MAX, TIER_MUL, tierCost, STORY, SLOTS, SLOT_BY, GRADES, STAT_NAMES, PCT_STATS, DIVINE, DIVINE_BY, BEASTS, BEAST_BY, CRAR,
-  ITEM_NAMES, ROLE_NAMES, BSTAT_NAMES, SHIELD, TOWER_UNLOCK, towerFloor, DUNGEONS, DUN_FREE, SETS, MED, medHp, medDef, GACHA, PILLS, REALMS, realmOf, ACH, DAILY, RANKS, rankOf, DAO_NAMES, LEVEL_CAP, VERSION,
+  ITEM_NAMES, ROLE_NAMES, BSTAT_NAMES, SHIELD, TOWER_UNLOCK, DUNGEONS, DUN_FREE, SETS, MED, medHp, medDef, GACHA, PILLS, REALMS, realmOf, ACH, DAILY, RANKS, rankOf, DAO_NAMES, LEVEL_CAP, VERSION,
 } from './data.js';
 import {
   S, on, emit, calcStats, power, powerSplit, powerWith, itemMain, itemName, equip, unequip, bestEquip, enhance, enhCost,
@@ -131,6 +133,7 @@ export function initUI(game, net) {
   }
   $('bossBtn').onclick = () => { if (!G.summonBoss()) toast('Chưa thể khiêu chiến lúc này'); };
   $('modal').addEventListener('pointerdown', e => { if (e.target.id === 'modal' && modalDismiss) closeModal(); });
+  initThapUi({ G: game, modal, closeModal, openPanel, closePanel, toast, fmt, render: () => schedule() });
   initTribUi({ G: game, openPanel, closePanel, modal, closeModal, fmt });
   initSys(); initLook({ G: game, closePanel, toast, enter }); initFit({ G: game, closePanel, toast, feed, enter });
   addEventListener('keydown', e => {
@@ -300,7 +303,7 @@ function slowHud() {
       const es = $('bossEsh'); es.hidden = !b.esh;
       if (b.esh) { const Z = G.curAff(), E = ELEM[b.esh.el]; es.firstChild.style.width = (100 * b.esh.pts / SHIELD.pts) + '%'; es.firstChild.style.background = E.css; es.lastChild.textContent = `Giáp ${E.n} · ${Z.weak ? 'đánh hệ ' + ELEM[Z.weak].n + ' hoặc' : 'đánh khác hệ hoặc'} kích phản ứng để phá · ${Math.ceil(b.esh.t)}s`; } }
     else if (tw) { const T = G.tower, n = G.units.filter(u => u.kind === 'mob' && !u.dead).length;
-      setBar($('bossG').firstChild, T.wave, T.F.waves, T.wave, T.choose ? 'Chọn phúc duyên' : T.start > 0 ? 'Chuẩn bị…' : `${T.F.dun !== undefined ? 'Ải' : 'Đợt'} ${T.wave}/${T.F.waves} · còn ${n} yêu thú · ${Math.max(0, Math.ceil(T.t))}s`); }
+      if (T.F.thap) { const h = thapHud(T); setBar($('bossG').firstChild, h.v, h.m, h.v, h.t); } else setBar($('bossG').firstChild, T.wave, T.F.waves, T.wave, T.choose ? 'Chọn phúc duyên' : T.start > 0 ? 'Chuẩn bị…' : `${T.F.dun !== undefined ? 'Ải' : 'Đợt'} ${T.wave}/${T.F.waves} · còn ${n} yêu thú · ${Math.max(0, Math.ceil(T.t))}s`); }
     else { const k = G.zoneKills; setBar($('bossG').firstChild, k, 40, k, k >= 40 ? 'Yêu vương đã cảm nhận sát khí' : `Sát khí ${k}/40`); }
   }
 }
@@ -432,6 +435,7 @@ function minimap() {
 function dots() {
   const n = readyCount();
   const d = document.querySelector('#nav [data-p=quest] .dot'); if (d) { d.hidden = !n; d.textContent = n; }
+  const tw = document.querySelector('#nav [data-p=map] .dot'); if (tw) { const k = S.lv >= TOWER_UNLOCK ? thapReady() : 0; tw.hidden = !k; tw.textContent = k; }
   const c = document.querySelector('#nav [data-p=char] .dot'); if (c) { const b = canBreak() || (S.lv >= DAN.lv && !S.dan.gift); c.hidden = !b; c.textContent = '!'; }
   const sd = document.querySelector('#nav [data-p=skill] .dot'); if (sd) { const k = S.skills; const n = SKILLS.some(x => canUpgrade(x.id)) || (k.slots.includes(null) && Object.keys(k.own).some(id => !k.slots.includes(id))); sd.hidden = !n; sd.textContent = '!'; }
   const bb = document.querySelector('#nav [data-p=beast] .dot'); if (bb) { const s = Object.keys(S.beasts).some(canStar); bb.hidden = !s; bb.textContent = '!'; }
@@ -784,11 +788,7 @@ function showPull(cards) {
 function towerCard() {
   const best = S.tower?.best || 0, open = S.unlocked >= TOWER_UNLOCK;
   if (!open) return `<div class="card zone lock" style="margin-bottom:10px"><div><b class="serif" style="font-size:17px">Trấn Yêu Tháp</b><div class="muted">Hạ ${esc(MOBS[ZONES[0].boss].n)} để mở tháp.</div></div></div>`;
-  const F = towerFloor(best + 1);
-  return `<div class="card tower" style="margin-bottom:10px"><div class="row"><b class="grow serif" style="font-size:17px">Trấn Yêu Tháp</b><span class="muted">Đã thông tầng ${best}</span></div>
-    <div class="muted">Mỗi tầng ${F.waves} đợt yêu thú trong ${F.time} giây, khắc hệ đổi theo tầng, cứ 5 tầng có một yêu vương. Lần đầu thông tầng nhận Linh thạch, tàn trang bí kíp và Tinh thiết.</div>
-    <div style="font-size:13px;margin-top:4px">Tầng ${F.f}: cấp ${F.lv} · kháng <b style="color:${ELEM[F.res].css}">${ELEM[F.res].n}</b> · sợ <b style="color:${ELEM[F.weak].css}">${ELEM[F.weak].n}</b>${F.boss ? ` · Yêu vương <b>${MOBS[F.boss].n}</b>` : ''}</div>
-    <div class="row" style="margin-top:8px"><span class="grow"></span>${best > 0 ? `<button class="btn sm ghost" data-tw="${best}">Đánh lại tầng ${best}</button>` : ''}<button class="btn sm" data-tw="${best + 1}">Leo tầng ${best + 1}</button></div></div>`;
+  return thapCard();
 }
 function dunCards() {
   const left = dunLeft();
@@ -857,19 +857,7 @@ function medHud() {
   $('medS').textContent = s.full ? 'Đã đạt tầng cao nhất' : s.capped ? `Lên cấp ${S.lv + 1} để luyện tiếp` : s.gate ? `Cửa ải: cần ${MED.gate} nhịp hoàn mỹ liên tiếp` : `Sinh lực +${pct(medHp(s.t))}% · còn khoảng ${mmss(Math.ceil((s.need - s.x) / medRate(G)))}`;
 }
 const mmss = s => s >= 60 ? `${Math.floor(s / 60)} phút ${s % 60} giây` : `${s} giây`;
-function towerResult(d) {
-  if (d.dun !== undefined) return dunResult(d);
-  const { win, f, loot } = d;
-  const L = loot.map(l => `<div style="color:${l.it ? GRADES[l.it.g].c : l.c}">${l.it ? `${l.salv ? 'Phân giải ' : ''}${esc(itemName(l.it))}` : esc(l.txt)}</div>`).join('');
-  modal(`<h2 style="color:${win ? '#e6c3ff' : '#ff8a7a'}">${win ? `Thông quan tầng ${f}` : `Thất bại ở tầng ${f}`}</h2>
-    ${win ? `<div class="card">${L}</div>` : `<p class="muted">Hết giờ hoặc trọng thương. Thử đổi bộ chiêu cho hợp khắc hệ của tầng (xem ở Bản đồ) rồi leo lại.</p>`}
-    <div class="acts">${win ? `<button class="btn" data-a="next">Leo tầng ${f + 1}</button>` : `<button class="btn" data-a="retry">Thử lại</button>`}<button class="btn ghost" data-a="back">Về ${esc(ZONES[S.zone].n)}</button></div>`, false);
-  $('mb').onclick = e => {
-    const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
-    closeModal();
-    if (a === 'next') G.startTower(f + 1); else if (a === 'retry') G.startTower(f); else G.leaveTower();
-  };
-}
+function towerResult(d) { if (!d.thap) dunResult(d); } // tháp có bảng riêng ở thapui.js
 
 // ---------- Bản đồ ----------
 function pMap(pb) {
