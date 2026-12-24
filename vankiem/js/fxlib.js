@@ -333,9 +333,9 @@ export const cotMesh = (col, kind) => { const m = new THREE.Mesh(once('cotG', ()
 // đuôi phóng: đầu ở gốc, đuôi kéo về -z dài 1. Hai mặt chéo nên hướng nào cũng thấy
 const duoiMat = lucMat('duoi', 'attribute vec2 ek; varying vec2 v; void main(){ v = ek; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   `varying vec2 v; void main(){ float y = v.y, x = abs(v.x), n = vkNoise(vec2(v.x * 5.0 + uS, y * 5.0 + uTime * 9.0)), l = vkNoise(vec2(v.x * 13.0 + uS, y * 2.2 + uTime * 6.0)), w = (1.0 - y * 0.8) * smoothstep(0.0, 0.06, y), hot;
-    float a = smoothstep(w, w * 0.25, x + (n - 0.5) * 0.5 * y) * (0.3 + 0.8 * l) * smoothstep(1.0, 0.25, y + n * 0.25); hot = smoothstep(0.22 * w, 0.0, x) * (1.0 - y);
+    float a = smoothstep(w, w * 0.25, x + (n - 0.5) * 0.5 * y) * (0.3 + 0.8 * l) * smoothstep(1.0, 0.25, y + n * 0.25); hot = smoothstep(0.14 * w, 0.0, x) * (1.0 - y) * 0.8;
     if (uE > 0.5 && uE < 1.5) { float j = (vkNoise(vec2(y * 9.0, floor(uTime * 24.0) + uS)) - 0.5) * 0.9 * smoothstep(0.0, 0.2, y), q = abs(v.x - j); a = a * 0.35 + smoothstep(0.12, 0.0, q) * (1.0 - y); hot = smoothstep(0.08, 0.0, q); }
-    a = clamp(a + hot * 0.4, 0.0, 1.0) * uOp * (1.0 - uK); vec3 c = uE > 2.5 && uE < 3.5 ? mix(vec3(1.1, 0.18, 0.02), vec3(2.2, 0.9, 0.16), l * (1.2 - y)) : vkDeep(uC) * 1.8; gl_FragColor = vec4(mix(c, mix(uC, vec3(1.0), 0.6) * 2.4, hot) * a, a * 0.75); }`);
+    a = clamp(a + hot * 0.4, 0.0, 1.0) * uOp * (1.0 - uK); vec3 c = uE > 2.5 && uE < 3.5 ? mix(vec3(1.1, 0.18, 0.02), vec3(2.2, 0.9, 0.16), l * (1.2 - y)) : vkDeep(uC) * 1.8; gl_FragColor = vec4(mix(c, mix(uC, vec3(1.0), 0.3) * 1.9, hot) * a, a * 0.8); }`);
 export const duoiMesh = (col, kind) => { const m = new THREE.Mesh(once('duoiG', () => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, -1, 0, -1, 1, 0, -1, 0, -1, 0, 0, 1, 0, 0, -1, -1, 0, 1, -1], 3)); g.setAttribute('ek', new THREE.Float32BufferAttribute([-1, 0, 1, 0, -1, 1, 1, 1, -1, 0, 1, 0, -1, 1, 1, 1], 2)); g.setIndex([0, 1, 2, 1, 3, 2, 4, 5, 6, 5, 7, 6]); return g; }), duoiMat(col, kind)); m.renderOrder = 6; return m; };
 
 // mảnh văng: hai chục mảnh bay theo đường ném rồi nằm lại, tính hết trong shader. uK ở đây là giây, uL là thời gian sống
