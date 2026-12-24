@@ -4,14 +4,17 @@ import { ZONES } from './data.js';
 import { gradMap } from './models.js';
 import { patch } from './look.js';
 import { decorate, PONDS, pondLevel, fallers, butterflies, groundMist, ZCFG } from './decor.js';
-import { buildMap2, field as field2, M2 } from './map2.js';
-import { buildMap3, field as field3, M3 } from './map3.js';
-import { buildMap4, field as field4, M4 } from './map4.js';
-import { buildMap5, field as field5, M5 } from './map5.js';
-import { buildMap6, field as field6, M6 } from './map6.js';
 import { buildMap1, field as field1, M1 } from './map1.js';
+import { Lite } from './nhe.js';
+import { mergeByMat } from './npc.js';
 import { buildVillage, villageDist, inVillage } from './village.js';
 export { inVillage };
+
+// ---------- mã của map 2 đến 6 chỉ tải khi cần (số thứ tự zi tính từ 0) ----------
+const MAPS = {}, wait = {}, SRC = { 2: () => import('./map2.js'), 3: () => import('./map3.js'), 4: () => import('./map4.js'), 5: () => import('./map5.js'), 6: () => import('./map6.js') };
+export const hasMap = zi => !SRC[zi + 1] || !!MAPS[zi + 1];
+export const loadMap = zi => hasMap(zi) ? Promise.resolve() : wait[zi] ||= SRC[zi + 1]().then(m => { MAPS[zi + 1] = m; }).finally(() => { wait[zi] = null; });
+if (!window.__mapSau) await Promise.all([1, 2, 3, 4, 5].map(loadMap)); // các trang thử gọi thẳng startZone nên tải sẵn đủ map
 
 export const BOUND = 60; // bán kính vùng chơi
 
@@ -77,7 +80,7 @@ export class World {
     this.group = null;
     this.arena = null;
     this.colliders = []; this.own = []; this.map = null; this.mini = null; this.uSh = { value: 22 };
-    this.anim = []; this.fades = []; this.houses = []; this.npcs = []; this.camBlocks = []; this.altar = null;
+    this.anim = []; this.fades = []; this.houses = []; this.npcs = []; this.camBlocks = []; this.altar = null; this.lite = new Lite(this);
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x556655, 1.25);
     scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight(0xffffff, 2.3);
@@ -118,14 +121,14 @@ export class World {
   }
 
   setShadowQuality(q) {
-    this.q = q; this.sun.castShadow = q !== 'low';
-    const R = q === 'high' ? 27 : 22, sc = this.sun.shadow.camera; if (sc.right !== R) { sc.left = sc.bottom = -R; sc.right = sc.top = R; sc.updateProjectionMatrix(); } this.uSh.value = q === 'low' ? 0 : R; this.lit();
+    this.q = q; const lo = q === 'low' || q === 'ultra'; this.sun.castShadow = !lo; this.lite.set(q === 'ultra');
+    const R = q === 'high' ? 27 : 22, sc = this.sun.shadow.camera; if (sc.right !== R) { sc.left = sc.bottom = -R; sc.right = sc.top = R; sc.updateProjectionMatrix(); } this.uSh.value = lo ? 0 : R; this.lit();
     const s = q === 'high' ? 2048 : 1024;
     if (this.sun.shadow.mapSize.x !== s) { this.sun.shadow.mapSize.set(s, s); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; }
   }
 
   // mức thấp không có hậu kỳ chỉnh màu: bớt sáng nền để màu vẫn đậm
-  lit() { if (this.map?.sun) { const [a, b] = this.map.sun, l = this.q === 'low' ? 0.86 : 1; this.sun.intensity = a * l; this.hemi.intensity = b * l; } else if (this.map) { const l = this.q === 'low'; this.sun.intensity = l ? 2.7 : 3.15; this.hemi.intensity = l ? 0.95 : 1.3; } }
+  lit() { if (this.map?.sun) { const [a, b] = this.map.sun, l = this.q === 'low' || this.q === 'ultra' ? 0.86 : 1; this.sun.intensity = a * l; this.hemi.intensity = b * l; } else if (this.map) { const l = this.q === 'low' || this.q === 'ultra'; this.sun.intensity = l ? 2.7 : 3.15; this.hemi.intensity = l ? 0.95 : 1.3; } }
   follow(p) {
     this.sun.position.set(p.x + this.sunDir.x * 40, p.y + this.sunDir.y * 40, p.z + this.sunDir.z * 40);
     this.sun.target.position.copy(p);
@@ -133,6 +136,7 @@ export class World {
   }
 
   clear() {
+    this.lite.release();
     for (const g of [this.group, this.arena]) if (g) {
       this.scene.remove(g);
       g.traverse(o => { if (o.isMesh || o.isInstancedMesh || o.isPoints || o.isLine || o.isSprite) { o.geometry.dispose(); o.skeleton?.dispose(); (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { for (const k of ['map', 'alphaMap', 'emissiveMap']) if (m[k] && !m[k].userData?.keep) m[k].dispose(); m.dispose(); }); } });
@@ -159,36 +163,36 @@ export class World {
   // chỗ yêu thú được phép xuất hiện
   spawnOk(x, z) { return this.map ? this.map.ok(x, z) : Math.hypot(x, z) <= BOUND - 4 && !inVillage(x, z, 8); }
   buildSecond(pal, rand) {
-    const G = this.group; field = field2; this.map = M2; this.pathB = null; this.lava = []; pools = [];
+    const G = this.group; field = MAPS[2].field; this.map = MAPS[2].M2; this.pathB = null; this.lava = []; pools = [];
     this.scene.fog.near = 26; this.scene.fog.far = 230; this.lit();
-    buildMap2(this, G, pal, { decor: () => { fallers(this, G, ZCFG.maple); groundMist(this, G, 0xffe0cc, 0.12); this.embers(G, 0xffd0a0, 3, 1.5, 110); } });
+    MAPS[2].buildMap2(this, G, pal, { decor: () => { fallers(this, G, ZCFG.maple); groundMist(this, G, 0xffe0cc, 0.12); this.embers(G, 0xffd0a0, 3, 1.5, 110); } });
     this.pavilion(G, pal); this.portal = this.circle(G, 0, 6, 0x9fe8ff);
     // ở sâu trong khe thì không vẽ trấn và cư dân
     let L = null; this.anim.push({ o: G, f: (o, t, dt, c) => { const v = Math.hypot(c.x, c.z - 4) < 115; if (L && L.v === v) return; L ||= {}; L.v = v; for (const k of G.children) if ((k.isGroup || k.type === 'Object3D') && Math.abs(k.position.x) < 26 && k.position.z > -14 && k.position.z < 32 && k.position.y < 14) k.visible = v; } });
     return G;
   }
   buildThird(pal, rand) {
-    const G = this.group; field = field3; this.map = M3; this.pathB = null; this.lava = []; pools = [];
+    const G = this.group; field = MAPS[3].field; this.map = MAPS[3].M3; this.pathB = null; this.lava = []; pools = [];
     this.scene.fog.near = 30; this.scene.fog.far = 250; this.sun.color.set(0xfff3e4); this.lit();
-    buildMap3(this, G, pal, { decor: () => { this.embers(G, 0xffffff, 1, 0.8, 420); this.embers(G, 0xbfe8ff, 3, 1.4, 90); groundMist(this, G, 0xe4f2ff, 0.16); } });
+    MAPS[3].buildMap3(this, G, pal, { decor: () => { this.embers(G, 0xffffff, 1, 0.8, 420); this.embers(G, 0xbfe8ff, 3, 1.4, 90); groundMist(this, G, 0xe4f2ff, 0.16); } });
     this.pavilion(G, pal); this.portal = this.circle(G, 0, 6, 0x9fe8ff); return G;
   }
   buildFourth(pal, rand) {
-    const G = this.group; field = field4; this.map = M4; this.pathB = null; this.lava = []; pools = [];
+    const G = this.group; field = MAPS[4].field; this.map = MAPS[4].M4; this.pathB = null; this.lava = []; pools = [];
     this.scene.fog.near = 46; this.scene.fog.far = 330; this.sun.color.set(0xffe2cc); this.skyMat.uniforms.sunC.value.set(0xffb070); this.skyMat.uniforms.sunK.value = 0.9; this.skyMat.uniforms.cloudK.value = 0.8; this.lit();
-    buildMap4(this, G, pal, { decor: () => { this.embers(G, 0xff9a3a, 0, 1.1, 200); this.embers(G, 0xb8a8a4, 1, 0.8, 160); groundMist(this, G, 0xffb48a, 0.12); } });
+    MAPS[4].buildMap4(this, G, pal, { decor: () => { this.embers(G, 0xff9a3a, 0, 1.1, 200); this.embers(G, 0xb8a8a4, 1, 0.8, 160); groundMist(this, G, 0xffb48a, 0.12); } });
     this.pavilion(G, pal); this.portal = this.circle(G, 0, 6, 0x9fe8ff); return G;
   }
   buildFifth(pal, rand) {
-    const G = this.group; field = field5; this.map = M5; this.pathB = null; this.lava = []; pools = [];
+    const G = this.group; field = MAPS[5].field; this.map = MAPS[5].M5; this.pathB = null; this.lava = []; pools = [];
     this.scene.fog.near = 30; this.scene.fog.far = 250; this.sun.color.set(0xc4d4ff); this.hemi.color.set(0x9fb2ff); this.skyMat.uniforms.sunC.value.set(0xdfe8ff); this.skyMat.uniforms.sunK.value = 1.1; this.skyMat.uniforms.cloudK.value = 0.55; this.lit();
-    buildMap5(this, G, pal, { decor: () => { this.embers(G, 0x7affd8, 3, 2, 150); this.embers(G, 0xe8ecff, 1, 0.9, 110); groundMist(this, G, 0x8fd0e0, 0.16); } });
+    MAPS[5].buildMap5(this, G, pal, { decor: () => { this.embers(G, 0x7affd8, 3, 2, 150); this.embers(G, 0xe8ecff, 1, 0.9, 110); groundMist(this, G, 0x8fd0e0, 0.16); } });
     this.pavilion(G, pal); this.portal = this.circle(G, 0, 6, 0x9fe8ff); return G;
   }
   buildSixth(pal, rand) {
-    const G = this.group; field = field6; this.map = M6; this.pathB = null; this.lava = []; pools = [];
+    const G = this.group; field = MAPS[6].field; this.map = MAPS[6].M6; this.pathB = null; this.lava = []; pools = [];
     this.scene.fog.near = 60; this.scene.fog.far = 360; this.sun.color.set(0xfff0d6); this.skyMat.uniforms.sunC.value.set(0xffe2b0); this.skyMat.uniforms.sunK.value = 1.1; this.skyMat.uniforms.cloudK.value = 1; this.lit();
-    buildMap6(this, G, pal, { decor: () => { fallers(this, G, ZCFG.cloud || ZCFG.maple); this.embers(G, 0xfff0c0, 3, 1.4, 90); } });
+    MAPS[6].buildMap6(this, G, pal, { decor: () => { fallers(this, G, ZCFG.cloud || ZCFG.maple); this.embers(G, 0xfff0c0, 3, 1.4, 90); } });
     this.pavilion(G, pal); this.portal = this.circle(G, 0, 6, 0x9fe8ff); return G;
   }
   buildFirst(pal, rand) {
@@ -308,7 +312,7 @@ export class World {
       const k = 4 + Math.floor(rand() * 4);
       for (let j = 0; j < k; j++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), cm); const big = 1 - Math.abs(j - (k - 1) / 2) / k; m.position.set((j - (k - 1) / 2) * 3.2, big * 1.6 + rand() * 0.6, (rand() - 0.5) * 2.5); m.scale.set(3 + big * 3 + rand() * 1.5, 2 + big * 2.2 + rand(), 2.6 + rand()); cg.add(m); }
       // đáy mây phẳng
-      cg.scale.y = 0.85;
+      mergeByMat(cg); cg.scale.y = 0.85; // cả đám mây chung một chất liệu: gộp thành một lệnh vẽ
       const a = rand() * Math.PI * 2, d = 90 + rand() * 80;
       cg.position.set(Math.cos(a) * d, 25 + rand() * 30, Math.sin(a) * d);
       G.add(cg);
@@ -609,7 +613,7 @@ export class World {
   }
   update(t, dt, center, cam) {
     this.dusk(dt);
-    this.camPos = cam; this.skyMat.uniforms.uT.value = t;
+    this.lite.tick(dt, this.view); this.camPos = cam; this.skyMat.uniforms.uT.value = t;
     for (const a of this.anim) a.f(a.o, t, dt, center);
     if (!cam) return;
     for (const f of this.fades) {
@@ -618,7 +622,7 @@ export class World {
       const o = f.o + ((hide ? 0.18 : 1) - f.o) * Math.min(1, dt * 8);
       if (Math.abs(o - f.o) < 1e-3) continue;
       f.o = o;
-      for (const m of f.mats) { m.opacity = o; m.depthWrite = o > 0.95; }
+      for (const m of f.mats) { m.opacity = o; m.depthWrite = m.forceSinglePass = o > 0.95; }
     }
   }
 }
