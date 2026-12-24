@@ -1274,7 +1274,7 @@ export class Game {
       const k = Math.min(1, u.deadT / 1.1);
       if (u.model.rig) { // ngã gục rồi tan thành linh khí
         st.dead = u.deadT; st.mode = 'idle'; u.hop = (u.hop || 0) * 0.85; u.model.anim(st, this.t + u.lv, dt, 0); u.root.position.y = u.pos.y + u.hop; u.model.M.fade(1 - Math.max(0, (u.deadT - 0.55) / 0.85));
-        if (u.deadT > 0.55 && Math.random() < 0.6) this.parts.emit(u.pos.x + rnd(-u.r, u.r), u.pos.y + 0.4, u.pos.z + rnd(-u.r, u.r), { n: 1, col: u.model.glow, col2: 0xffffff, spd: 0.6, up: 2.5, life: 0.8, size: 0.3, grav: -2 });
+        if (u.deadT > 0.55 && Math.random() < 0.6) this.parts.emit(u.root.position.x + rnd(-u.r, u.r), u.pos.y + 0.4, u.root.position.z + rnd(-u.r, u.r), { n: 1, col: u.model.glow, col2: 0xffffff, spd: 0.6, up: 2.5, life: 0.8, size: 0.3, grav: -2 });
         if (u.deadT > 1.4) this.removeUnit(u); return;
       }
       u.root.position.y = u.pos.y - k * 0.8;
