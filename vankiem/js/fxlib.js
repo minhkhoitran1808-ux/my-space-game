@@ -270,6 +270,7 @@ export class Trail {
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 6; scene.add(this.mesh);
   }
   update(active, base, tip) {
+    if (active && this.pts.length && this.pts[0][1].distanceTo(tip) > 3) this.pts.length = 0; // dịch chuyển tức thời: cắt vệt, không kéo thành mảng lớn
     if (active) { this.pts.unshift([base.clone(), tip.clone()]); if (this.pts.length > this.n) this.pts.pop(); }
     else if (this.pts.length) { this.pts.pop(); if (this.pts.length) this.pts.pop(); }
     const m = this.pts.length; this.mesh.visible = m > 1; if (m < 2) return;
