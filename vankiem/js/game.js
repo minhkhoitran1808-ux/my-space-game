@@ -1635,7 +1635,7 @@ export class Game {
     }
     if (role === 'heal' && pt.hcd <= 0 && !o.remote && o.hp < o.mhp) {
       pt.hcd = 4;
-      const amt = o.mhp * (0.025 + 0.012 * pt.b.r) * Math.sqrt(pt.mult);
+      const amt = o.mhp * CRAR[pt.b.r].h * Math.sqrt(pt.mult);
       this.heal(o, amt);
       this.parts.emit(o.pos.x, o.pos.y + 1, o.pos.z, { n: 12, col: 0x9affb0, spd: 1.5, up: 2, life: 0.8, size: 0.25, grav: -1 });
     }

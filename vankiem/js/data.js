@@ -111,17 +111,17 @@ export const DIVINE = [
 export const DIVINE_BY = Object.fromEntries(DIVINE.map(d => [d.id, d]));
 
 // ---------- Linh thú (gacha Linh Thú Các) ----------
-// độ hiếm của loài, cố định: b phần chỉ số cộng cho chủ, d sát thương mỗi đòn, dup Linh thạch khi trùng quá nhiều, p tỉ lệ triệu hồi (%). Cấp sao nằm ở bacpet.js
+// độ hiếm của loài, cố định: b phần chỉ số cộng cho chủ, d sát thương mỗi đòn, h lượng trị thương mỗi lần theo Sinh lực của chủ, dup Linh thạch khi trùng quá nhiều, p tỉ lệ triệu hồi (%). Cấp sao nằm ở bacpet.js
 export const CRAR = [
-  { n: 'E', c: '#9aa7ad', b: 0.04, d: 0.14, dup: 5, p: 26 },
-  { n: 'D', c: '#6fcf7b', b: 0.045, d: 0.15, dup: 5, p: 20 },
-  { n: 'C', c: '#4fd0c0', b: 0.05, d: 0.16, dup: 5, p: 14 },
-  { n: 'B', c: '#5aa9f0', b: 0.08, d: 0.2, dup: 15, p: 19 },
-  { n: 'A', c: '#b07cff', b: 0.09, d: 0.22, dup: 15, p: 12 },
-  { n: 'S', c: '#f0a23c', b: 0.14, d: 0.3, dup: 50, p: 5 },
-  { n: 'SR', c: '#ff7a4a', b: 0.16, d: 0.33, dup: 50, p: 3 },
-  { n: 'SSR', c: '#ff5a8a', b: 0.22, d: 0.45, dup: 150, p: 0.7 },
-  { n: 'UR', c: '#ffe27a', b: 0.24, d: 0.48, dup: 150, p: 0.3 },
+  { n: 'E', c: '#9aa7ad', b: 0.04, d: 0.14, h: 0.025, dup: 5, p: 26 },
+  { n: 'D', c: '#6fcf7b', b: 0.045, d: 0.15, h: 0.026, dup: 5, p: 20 },
+  { n: 'C', c: '#4fd0c0', b: 0.05, d: 0.16, h: 0.027, dup: 5, p: 14 },
+  { n: 'B', c: '#5aa9f0', b: 0.08, d: 0.2, h: 0.037, dup: 15, p: 19 },
+  { n: 'A', c: '#b07cff', b: 0.09, d: 0.22, h: 0.038, dup: 15, p: 12 },
+  { n: 'S', c: '#f0a23c', b: 0.14, d: 0.3, h: 0.049, dup: 50, p: 5 },
+  { n: 'SR', c: '#ff7a4a', b: 0.16, d: 0.33, h: 0.051, dup: 50, p: 3 },
+  { n: 'SSR', c: '#ff5a8a', b: 0.22, d: 0.45, h: 0.061, dup: 150, p: 0.7 },
+  { n: 'UR', c: '#ffe27a', b: 0.24, d: 0.48, h: 0.063, dup: 150, p: 0.3 },
 ];
 // arch: kiểu dáng 3D (quad/flyer/blob/serpent/biped). st: chỉ số tăng. ro: vai trò khi chiến đấu
 export const BEASTS = [

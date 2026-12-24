@@ -65,13 +65,13 @@ const FAO = `uniform vec3 uC, uC2; uniform float uTime, uDet, uBac, uSao, uK, uT
       else if (T < 7.5) { float f = abs(cos((gp + t * 0.02) * 6.28319 * 3.0)), f2 = abs(sin((gp + t * 0.02) * 6.28319 * 3.0)); a += vg(r, 0.72 + 0.25 * f, 0.035) * 0.8 + vg(r, 0.72 + 0.17 * f2, 0.03) * 0.5 + vg(r, 0.6, 0.02) * 0.6; }
       else { float s = gp * 8.0, f = 1.0 - abs(fract(s) - 0.5) * 2.0, id = floor(s); a = vg(r, 0.66, 0.03) + vg(r, 0.58, 0.018) * 0.7 + smoothstep(0.05, 0.02, (1.0 - f) * r * 0.39) * step(0.2, r) * step(r, 0.66) * 0.35;
         float ngon = 0.67 + (mod(id, 2.0) < 0.5 ? 0.31 : 0.2) * pow(f, 5.0), trong = ngon - r; a += (smoothstep(0.0, 0.015, trong) * smoothstep(0.07, 0.015, trong) + smoothstep(0.0, 0.05, trong) * 0.3) * step(0.66, r) + smoothstep(0.035, 0.015, length(vec2(f * r * 0.39, r - 0.78))) * 1.1; a += smoothstep(0.3, 0.62, r) * step(r, 0.66) * 0.1; c = mix(c, cau(gp * 2.0 + t * 0.1) * 1.4, 0.55 * smoothstep(0.66, 0.74, r)); }
-      if (uDet > 0.0) { float n = vkNoise(vec2(r * 7.0 - t * 1.4, gp * 24.0)); a *= 0.7 + 0.6 * n; } c = mix(c, L, vg(r, T > 7.5 ? 0.66 : 0.72, 0.03) * 0.6); a *= 0.72 * smoothstep(1.0, 0.94, r); }
+      if (uDet > 0.0) { float n = vkNoise(vec2(r * 7.0 - t * 1.4, gp * 24.0)); a *= 0.7 + 0.6 * n; } c = mix(c, L, vg(r, T > 7.5 ? 0.66 : 0.72, 0.03) * 0.6); a *= (T > 6.5 ? 0.4 : 0.52) * smoothstep(1.0, 0.94, r); }
     else if (K < 3.5) { float T = vA.w; vec2 p = abs(v); phu = 0.8;
       if (T < 0.5) { float q = p.x * 1.15 + p.y * 0.8, h = smoothstep(0.62, 0.55, q); a = h + max(0.0, 0.95 - r) * 0.45 * (1.0 - h); c = mix(d * (v.x > 0.0 ? 1.0 : 1.7), vec3(2.0), smoothstep(0.24, 0.12, q) + vg(q, 0.55, 0.05) * 0.5); }
       else { float w = 0.34 * smoothstep(1.0, 0.45, v.y) * smoothstep(-1.0, -0.35, v.y), h = smoothstep(w, w * 0.72, p.x) * step(p.y, 0.98); a = h + max(0.0, 1.0 - p.x * 1.8 - p.y * 0.75) * 0.4 * (1.0 - h); c = mix(mix(uC2, uC, v.y * 0.5 + 0.5) * (v.x > 0.0 ? 1.05 : 1.7), vec3(2.0), smoothstep(0.07, 0.02, p.x) * h); }
       a *= 0.82 + 0.18 * vN; }
     else if (K < 4.5) { float y = v.y, n = uDet > 0.0 ? vkNoise(vec2(cos(v.x * 6.28319) * 3.0 + 9.0, y * 2.0 - t * 1.8)) * 0.6 + vkNoise(vec2(sin(v.x * 6.28319) * 4.0 + 5.0, y * 3.0 - t * 2.6)) * 0.4 : 0.5; a = smoothstep(0.0, 0.3, n + (1.0 - y) * 0.6 - 0.62) * smoothstep(0.0, 0.1, y) * (0.3 + 0.7 * smoothstep(0.0, 0.5, vN)) * 0.3; c = mix(d * 1.3, uC2 * uC2 * 1.5, y); phu = 0.75; }
-    else if (K < 5.5) { float y = abs(v.y - 0.5) * 2.0, e = 1.0 - y; a = (smoothstep(0.0, 0.5, e) * 0.5 + smoothstep(0.75, 1.0, e) * 0.5) * smoothstep(0.0, 0.15, v.x) * smoothstep(1.0, 0.75, v.x) * (vN > 0.0 ? 0.62 : 0.95); c = mix(mix(uC, uC2, v.x) * 1.5, vec3(1.9), smoothstep(0.7, 1.0, e) * 0.55); c = mix(c, cau(v.x * 1.5 - t * 0.25) * 1.5, 0.45); phu = 0.8; }
+    else if (K < 5.5) { float y = abs(v.y - 0.5) * 2.0, e = 1.0 - y; a = (smoothstep(0.0, 0.5, e) * 0.5 + smoothstep(0.75, 1.0, e) * 0.5) * smoothstep(0.0, 0.15, v.x) * smoothstep(1.0, 0.75, v.x) * (vN > 0.0 ? 0.62 : 0.95); c = mix(mix(uC, uC2, v.x) * 1.5, vec3(1.9), smoothstep(0.7, 1.0, e) * 0.4); c = mix(c, cau(v.x * 1.5 - t * 0.25) * 1.5, 0.45); a *= 0.55; phu = 0.8; }
     else if (K < 7.5) { float x = v.x * 26.0, id = floor(x), h = vkHash(vec2(id, 3.0)), q = uTo > 0.5 ? fract(v.y * 0.8 - t * (0.9 + h) + h * 7.0) : fract(v.y * 0.8 + t * 0.5 + h * 7.0), s = smoothstep(0.5, 0.1, abs(fract(x) - 0.5)) * smoothstep(0.0, 0.75, q) * smoothstep(1.0, 0.85, q);
       a = (0.07 + s * step(0.45, h) * 0.5) * smoothstep(1.0, 0.15, v.y) * smoothstep(0.0, 0.18, uK) * smoothstep(1.0, 0.62, uK) * (0.35 + 0.65 * vN) * (uTo > 0.5 ? 1.0 : 0.45); c = mix(d * 1.5, L, s); phu = 0.4; }
     else if (K < 8.5) { if (r > 1.0) discard; float gp = g / 6.28319 + 0.5; a = (vg(r, 0.93, 0.06) + smoothstep(0.45, 0.93, r) * step(r, 0.93) * 0.22 * (0.5 + 0.5 * step(0.5, fract(gp * 18.0)))) * vO * (uTo > 0.5 ? 0.9 : 0.4); c = mix(c, L, vg(r, 0.93, 0.03)); }
@@ -92,10 +92,10 @@ class Gop { // gộp các mảnh thành một lưới
 // các mảnh của từng bậc. R: bậc hình Vừa và Cao
 const hinhAo = (k, R) => mot('ao' + k + R, () => {
   const G = new Gop();
-  if (k >= 5) G.o(2, 0, [1.35, 1.42, 1.5, 1.6][k - 5], 0);           // quầng sau lưng vẽ trước, mọi thứ khác đè lên
+  if (k >= 5) G.o(2, 0, [1.2, 1.24, 1.26, 1.3][k - 5], 0);           // quầng sau lưng vẽ trước, mọi thứ khác đè lên
   G.o(0, 0, 0, 0);
   if (R && k >= 4) G.dai(28, 3, 4, 0, [0.5, 0.55, 0.6, 0.65, 0.75][k - 4], 0);
-  if (k === 8) for (const o of [0, 0.5]) G.dai(R ? 40 : 18, R ? 2 : 1, 5, o, 1.35, 0.34);
+  if (k === 8) for (const o of [0, 0.5]) G.dai(R ? 40 : 18, R ? 2 : 1, 5, o, 1.35, 0.24);
   const hat = R ? [0, 0, 0, 7, 12, 12, 14, 16, 22][k] : [0, 0, 0, 3, 5, 4, 5, 6, 8][k];
   for (let i = 0; i < hat; i++) G.o(1, (i + 0.37) / hat, 0.28 + 0.2 * ((i * 7) % 5) / 5, (R ? 0.07 : 0.085) + 0.012 * (k - 3));
   if (k === 6) for (let i = 0; i < 3; i++) G.o(3, i / 3, 1.5, 0);
@@ -109,7 +109,7 @@ const hinhLe = t => mot('le' + t, () => {
   else { G.o(8, 0.38, 2.6, 0.32).o(8, 0.46, 3.8, 0.42).o(8, 0.56, 5, 0.44); G.dai(32, 1, 7, 0, 1.25, 7); G.dai(32, 1, 7, 0, 0.7, 5); for (let i = 0; i < 20; i++) G.o(9, (i + 0.5) / 20, 0, 0.12 + 0.07 * (i % 3)); }
   return G.xong(8);
 });
-const datCo = (N, pt) => { N.uR.value = kep(Math.max(pt.r, 0.3) * 1.4 + 0.24 + pt.k * 0.025, 0.6, 1.7); N.uH.value = Math.max(0.5, pt.h); N.uY.value = pt.h * (pt.model.flyer ? 0.66 : 0.52); };
+const datCo = (N, pt) => { N.uR.value = kep(Math.max(pt.r, 0.3) * 1.4 + 0.2 + pt.k * 0.02, 0.6, 1.35); N.uH.value = Math.max(0.5, pt.h); N.uY.value = pt.h * (pt.model.flyer ? 0.66 : 0.52); };
 
 // ---------- vệt chạy: dải lụa nối các chỗ vừa đi qua ----------
 const DIEM = 16;
