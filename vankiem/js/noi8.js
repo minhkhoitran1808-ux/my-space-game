@@ -6,10 +6,10 @@
   const TAM = 'TAM', NOI = {
     'data.js': [
       ['export const LEVEL_CAP = 60;', 'export const LEVEL_CAP = 80;'], // luồng map 7 nâng lên 70; map 8 nâng tiếp lên 80
-      ["  loilong: { n: 'Cửu Thiên Lôi Long'", `  sahat: { n: 'Sa Hạt', arch: 'yeu', at: 'melee', spd: 3.4, hp: 1.0, atk: 1.2, yeu: 1, look: { yeu: 'cap', body: 0xc8843c, acc: 0x7a3ac8, size: 1, eye: 0xd890ff, glow: 0xc07aff } },
-  satich: { n: 'Sa Tích', arch: 'yeu', at: 'melee', spd: 3.0, hp: 1.6, atk: 1.25, yeu: 1, look: { yeu: 'vay', body: 0xd8a860, acc: 0xe0603a, size: 1, eye: 0xffd23a, horns: 1 } },
+      ["  loilong: { n: 'Cửu Thiên Lôi Long'", `  sahat: { n: 'Sa Hạt', arch: 'yeu', at: 'melee', spd: 3.4, hp: 1.0, atk: 1.2, yeu: 1, look: { yeu: 'cap', body: 0xc8843c, acc: 0x7a3ac8, size: 1.15, eye: 0xd890ff, glow: 0xc07aff } },
+  satich: { n: 'Sa Tích', arch: 'yeu', at: 'melee', spd: 3.0, hp: 1.6, atk: 1.25, yeu: 1, look: { yeu: 'vay', body: 0xd8a860, acc: 0xe0603a, size: 1.22, eye: 0xffd23a, horns: 1 } },
   dungbinh: { n: 'Đất Nung Binh', arch: 'yeu', at: 'melee', spd: 2.5, hp: 1.5, atk: 1.3, yeu: 1, look: { yeu: 'nung', body: 0xb8704a, acc: 0x3a8a8a, size: 1, rocky: 1, eye: 0xffc040, glow: 0xffc040 } },
-  satrung: { n: 'Thôn Thiên Sa Trùng', arch: 'yeu', at: 'ranged', spd: 3.0, hp: 1.1, atk: 1.15, boss: 1, yeu: 1, look: { yeu: 'trung', body: 0xb87a4a, acc: 0xffb43a, size: 1.15, eye: 0xffd070, glow: 0xffc050 } },
+  satrung: { n: 'Thôn Thiên Sa Trùng', arch: 'yeu', at: 'ranged', spd: 3.0, hp: 1.1, atk: 1.15, boss: 1, yeu: 1, look: { yeu: 'trung', body: 0xb87a4a, acc: 0xffb43a, size: 1.3, eye: 0xffd070, glow: 0xffc050 } },
   loilong: { n: 'Cửu Thiên Lôi Long'`],
       ["    d: 'Những hòn đảo trôi trên mây, nơi lôi long canh giữ cửa trời.' },\n", `$&  { n: 'Map 7', res: null, weak: null, lv: [60, 70], mobs: ['phongdieu', 'loithu', 'khoiloi'], boss: 'loilong', flora: 'cloud', pal: { sky: 0x3f86e8, fog: 0xb9d6f8, ground: 0x8fc47a, ground2: 0xb5d88f, rock: 0xd8d2c0, leaf: 0xf2a6c8, trunk: 0x6a4a3a }, d: '' },
 `, TAM],

@@ -12,11 +12,11 @@ const wipe = r => { r.removeFromParent(); r.traverse(o => { o.geometry?.dispose(
 // ---------- bão cát ----------
 // k: bão mạnh tới đâu (0..1), hide: người chơi đang nấp kín tới đâu. Map đọc hai số này để đổi sương và màu trời
 export const STORM = { ph: 'calm', T: 45, k: 0, hide: 0, hold: 0 };
-const CALM = [55, 85], WARN = 8, BLOW = 22, FLOOR = 0.3; // giây lặng, giây báo trước, giây bão; bão không đánh máu xuống dưới 30%
+const CALM = [55, 85], WARN = 8, BLOW = 22, FLOOR = 0.3; // giây lặng, giây báo trước, giây bão; mỗi 1,5 giây mất 4% máu (nhân vật tự hồi khoảng một nửa số đó), không đánh xuống dưới 30%
 export function resetStorm() { Object.assign(STORM, { ph: 'calm', T: 45, k: 0, hide: 0, hold: 0 }); }
 // mỗi khung, chỉ khi người chơi ở map 8. safe(x, z): chỗ này có che gió không
 export function stormTick(g, u, dt, safe) {
-  const st = STORM, kit = g.q1.kit?.storm, hid = safe(u.pos.x, u.pos.z) || !!kit?.(u); st.hold = Math.max(0, st.hold - dt);
+  const st = STORM, K = g.q1.kit, kit = K?.storm, hid = safe(u.pos.x, u.pos.z) || !!kit && K.storm(u); st.hold = Math.max(0, st.hold - dt);
   const run = !!kit || st.hold > 0; // đang chạy vượt bão, hoặc yêu vương gọi bão
   if (!run && !g.boss && (st.T -= dt) <= 0) {
     if (st.ph === 'calm') { st.ph = 'warn'; st.T = WARN; emit('banner', { t: 'Bão cát sắp tới', s: 'Tìm ốc đảo, hang đá hoặc chân tường mà nấp' }); sfx('howl', 0.5); }
@@ -27,7 +27,7 @@ export function stormTick(g, u, dt, safe) {
   const want = run ? 0.85 : st.ph === 'blow' ? 1 : st.ph === 'warn' ? 0.28 : 0; st.k += (want - st.k) * Math.min(1, dt * 0.9); st.hide += ((hid ? 1 : 0) - st.hide) * Math.min(1, dt * 3);
   if (st.ph !== 'blow' || run || hid || u.dead) { u.sandT = 1; return; }
   u.slowT = Math.max(u.slowT, 0.05);
-  if ((u.sandT = (u.sandT ?? 1) - dt) <= 0) { u.sandT = 1.5; const q = Math.round(u.mhp * 0.02); if (u.hp - q > u.mhp * FLOOR) { u.hp -= q; g.text(u.root.position, `Cát quất −${q}`, 'miss', 2.4, '#ffd9a0'); } }
+  if ((u.sandT = (u.sandT ?? 1) - dt) <= 0) { u.sandT = 1.5; const q = Math.round(u.mhp * 0.04); if (u.hp - q > u.mhp * FLOOR) { u.hp -= q; g.text(u.root.position, `Cát quất −${q}`, 'miss', 2.4, '#ffd9a0'); } }
 }
 
 // ---------- hố cát lún: bị kéo vào giữa, lướt ra là thoát; tới đáy thì cát phun lên bờ ----------
