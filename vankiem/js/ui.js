@@ -2,6 +2,7 @@
 import { QI, VIEWS } from './void.js';
 import { breathe, breathR, medRate } from './med.js';
 import { initThapUi, thapCard, thapHud } from './thapui.js';
+import { thapReady } from './thap.js';
 import { initTribUi, openTribPrep, closeTribPrep, tribHud } from './tribui.js';
 import { DAN,
   ZONES, MOBS, SKILLS, SKILL_BY, ELEM, LINKS, LINK_WHEN, GUARDS, ULTS, REACTIONS, QI_MAX, BOOK_DROPS, PAGES_LEARN, TIER_MAX, tierCost, STORY, SLOTS, SLOT_BY, GRADES, STAT_NAMES, PCT_STATS, DIVINE, DIVINE_BY, BEASTS, BEAST_BY, CRAR,
@@ -23,6 +24,7 @@ import { DUEL_HP } from './game.js';
 import { pDan, danBusy } from './danui.js';
 import { initSys, enter, statusCard, wireStatus, realmCard, wireRealm } from './sysui.js';
 import { initLook, openLook } from './lookui.js';
+import { initFit, openFit, fitCount } from './trangphuc.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -126,7 +128,7 @@ export function initUI(game, net) {
   $('modal').addEventListener('pointerdown', e => { if (e.target.id === 'modal' && modalDismiss) closeModal(); });
   initThapUi({ G: game, modal, closeModal, openPanel, closePanel, toast, fmt, render: () => schedule() });
   initTribUi({ G: game, openPanel, closePanel, modal, closeModal, fmt });
-  initSys(); initLook({ G: game, closePanel, toast, enter });
+  initSys(); initLook({ G: game, closePanel, toast, enter }); initFit({ G: game, closePanel, toast, feed, enter });
   addEventListener('keydown', e => {
     if (e.target.closest && e.target.closest('input,textarea,select')) return;
     if (G.med?.trib || document.body.classList.contains('trb')) { if (e.key === 'Escape') closeTribPrep(); return; }
@@ -351,7 +353,7 @@ function talk(D) {
     if (first) S.quest.talk = true;
     const s = storyState();
     if (s) {
-      body = `<p class="say">${first ? 'Ngươi tới rồi. Ta là Lão Mộc, trông coi thôn này. Yêu khí đang lan ra sáu vùng đất, kiếm tu trẻ như ngươi nên bắt đầu từ việc nhỏ.' : s.ready ? 'Làm tốt lắm! Đây là chút lòng thành của thôn.' : s.q.d}</p>
+      body = `<p class="say">${first ? 'Ngươi tới rồi. Ta là Lão Mộc, trông coi thôn này. Yêu khí đang lan ra bảy vùng đất, kiếm tu trẻ như ngươi nên bắt đầu từ việc nhỏ.' : s.ready ? 'Làm tốt lắm! Đây là chút lòng thành của thôn.' : s.q.d}</p>
         <div class="card"><b>${s.q.n}</b><div class="muted">${s.q.t} · ${fmt(s.v)}/${fmt(s.goal)}</div><div class="muted">Thưởng: ${rewardText(s.q.r)}</div></div>`;
       main = s.ready ? '<button class="btn gold" data-n="claim">Nhận thưởng</button>' : s.q.go ? '<button class="btn gold" data-n="go">Đi ngay</button>' : '';
     }
@@ -426,6 +428,7 @@ function minimap() {
 function dots() {
   const n = readyCount();
   const d = document.querySelector('#nav [data-p=quest] .dot'); if (d) { d.hidden = !n; d.textContent = n; }
+  const tw = document.querySelector('#nav [data-p=map] .dot'); if (tw) { const k = S.lv >= TOWER_UNLOCK ? thapReady() : 0; tw.hidden = !k; tw.textContent = k; }
   const c = document.querySelector('#nav [data-p=char] .dot'); if (c) { const b = canBreak() || (S.lv >= DAN.lv && !S.dan.gift); c.hidden = !b; c.textContent = '!'; }
   const sd = document.querySelector('#nav [data-p=skill] .dot'); if (sd) { const k = S.skills; const n = SKILLS.some(x => canUpgrade(x.id)) || (k.slots.includes(null) && Object.keys(k.own).some(id => !k.slots.includes(id))); sd.hidden = !n; sd.textContent = '!'; }
   const bb = document.querySelector('#nav [data-p=beast] .dot'); if (bb) { const s = Object.keys(S.beasts).some(canStar); bb.hidden = !s; bb.textContent = '!'; }
@@ -515,11 +518,11 @@ function itemImg(it, cls = '') { const k = typeof it === 'string' ? it : lookKey
 let bagFilter = 'all';
 function pChar(pb, t) {
   if (t === 'eq') {
-    pb.innerHTML = splitCard() + `<div class="row" style="margin-top:10px"><button class="btn grow" id="lookBtn">Chỉnh dung mạo</button></div><h3>Trang bị</h3><div class="eqg">${SLOTS.map(s => slotBtn(S.eq[s.k], s.k, s.n)).join('')}</div>
+    pb.innerHTML = splitCard() + `<div class="row" style="margin-top:10px"><button class="btn grow" id="lookBtn">Chỉnh dung mạo</button><button class="btn grow" id="fitBtn">Phòng Thử Đồ (${fitCount().join('/')})</button></div><h3>Trang bị</h3><div class="eqg">${SLOTS.map(s => slotBtn(S.eq[s.k], s.k, s.n)).join('')}</div>
       <div class="row" style="margin-top:10px"><button class="btn sm" id="bestBtn">Mặc đồ tốt nhất</button><span class="muted grow">Túi: ${S.bag.length}/${BAG_CAP}${S.stash.length ? ` · Kho tạm: ${S.stash.length}` : ''}</span></div>
       ${setSummary()}<h3>Ảnh đại diện</h3><div class="row"><label class="btn sm" for="avaF">Chọn ảnh từ máy</label><input type="file" id="avaF" accept="image/*" hidden>${ava ? '<button class="btn sm" id="avaX">Bỏ ảnh</button>' : ''}</div>
       <p class="tip">Linh thú xuất chiến và bộ sưu tập linh thú cộng % chỉ số; thần binh từ Thần Binh Các có hiệu ứng riêng.</p>`;
-    wireStatus(pb, go); pb.querySelector('#lookBtn').onclick = openLook;
+    wireStatus(pb, go); pb.querySelector('#lookBtn').onclick = openLook; pb.querySelector('#fitBtn').onclick = openFit;
     pb.querySelector('#bestBtn').onclick = () => { const n = bestEquip(); toast(n ? `Đã thay ${n} món` : 'Đang mặc đồ tốt nhất rồi'); };
     pb.querySelector('#avaF').onchange = e => pickAva(e.target.files[0]);
     if (ava) pb.querySelector('#avaX').onclick = () => { setAva(null); render(); };
@@ -546,7 +549,7 @@ function pChar(pb, t) {
     pDan(pb, { toast });
   } else if (t === 'cult') {
     pb.innerHTML = `${realmCard()}${neCard()}${medCard()}
-      <h3>Đan dược</h3><div class="list">${PILLS.slice(0, 6).map((n, i) => `<div class="li"><div class="t"><b>${n}</b><span class="muted">Yêu vương ${esc(MOBS[ZONES[i].boss].n)}, tinh anh ${esc(ZONES[i].n)}</span></div><b>${S.pills[i]}</b></div>`).join('')}</div>
+      <h3>Đan dược</h3><div class="list">${PILLS.slice(0, ZONES.length).map((n, i) => `<div class="li"><div class="t"><b>${n}</b><span class="muted">Yêu vương ${esc(MOBS[ZONES[i].boss].n)}, tinh anh ${esc(ZONES[i].n)}</span></div><b>${S.pills[i]}</b></div>`).join('')}</div>
       <h3>Kiếm pháp</h3><div class="card"><p class="muted" style="margin:0 0 8px">Chiêu thức, chiêu nối và tổ hợp ngũ hành nằm trong bảng Tâm pháp.</p><button class="btn sm" id="toSk">Mở Tâm pháp</button></div>`;
     pb.querySelector('#medGo').onclick = () => { closePanel(); G.toggleMed(); };
     pb.querySelector('#toSk').onclick = () => openPanel('skill');

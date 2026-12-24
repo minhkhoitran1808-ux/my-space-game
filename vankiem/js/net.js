@@ -1,5 +1,6 @@
 // Vân Kiếm Lục — mạng: PvP 1v1 trực tiếp (room), lưu đám mây & bảng xếp hạng (db)
 // Mọi dữ liệu nhận được từ người khác đều là dữ liệu không tin cậy: được kiểm tra và giới hạn trước khi dùng.
+import { isFit } from './fits.js';
 import { S, emit, calcStats, power, saveLocal, setState } from './state.js';
 import { BEAST_BY } from './data.js';
 import { lookKey, okLook } from './weapon.js';
@@ -148,8 +149,9 @@ export class Net {
     if (f.look && typeof f.look === 'object') {
       for (const k of ['robe', 'robe2', 'hair', 'eye', 'skin', 'mark']) if (Number.isInteger(f.look[k])) look[k] = num(f.look[k], 0, 0xffffff);
       for (const [k, m] of [['sex', 1], ['hs', 4], ['wide', 1], ['stern', 2]]) if (Number.isInteger(f.look[k])) look[k] = num(f.look[k], 0, m);
+      if (isFit(f.look.fit)) look.fit = f.look.fit;
     }
-    if (look.robe === undefined) Object.assign(look, { robe: 0x3a4a78, robe2: 0xa8c4f0 }); // cùng vẻ mặc định thì đổi áo lam cho dễ phân biệt
+    if (look.robe === undefined && !look.fit) Object.assign(look, { robe: 0x3a4a78, robe2: 0xa8c4f0 }); // cùng vẻ mặc định thì đổi áo lam cho dễ phân biệt
     return { ...p, name: p.n, st, beasts, look, w: okLook(f.w) ? String(f.w) : '', glow: Number.isInteger(f.glow) ? num(f.glow, 0, 0xffffff) : 0x9fdcff };
   }
   sendState(g) { this.duelRoom?.presence({ g }).catch(() => {}); }

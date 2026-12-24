@@ -626,7 +626,7 @@ export class Game {
   // qua cửa trong tháp: nhận phúc duyên, hồi một phần máu rồi lên tầng kế
   takeDoor(i) {
     const T = this.tower, d = T?.choose?.doors?.[i], p = this.player; if (!d || !p) return;
-    const R = T.run; T.choose = null; R.bless.push(d.bless); R.door = d; R.hp = Math.min(1, p.hp / p.mhp + THAP.heal); emit('blessed', d.bless); this.startTower(T.f + 1, R);
+    const R = T.run; T.choose = null; R.bless.push(d.bless); if (R.bless.length > THAP.bless) R.bless.shift(); R.door = d; R.hp = Math.min(1, p.hp / p.mhp + THAP.heal); emit('blessed', d.bless); this.startTower(T.f + 1, R);
   }
   applyBless(p, b) {
     for (const k in b.mul || {}) p.st[k] *= b.mul[k];
@@ -1150,7 +1150,7 @@ export class Game {
       }
     }
     // lần đầu tới một nơi có tên: hiện biển, thưởng chút linh thạch
-    if (this.world.map && !p.dead && (this.seeT = (this.seeT || 0) - dt) <= 0) { this.seeT = 0.5; for (const L of this.world.map.places) if (Math.hypot(p.pos.x - L.x, p.pos.z - L.z) < L.r) { if (this.here !== L.id) { this.here = L.id; const f = !S.seen[L.id]; if (f) { S.seen[L.id] = 1; S.stones += 20; saveLocal(); } if (f) emit('banner', { t: L.n, s: 'Khám phá nơi mới · +20 Linh thạch' }); else emit('toast', `${L.n}: ${L.d}`); } } else if (this.here === L.id && Math.hypot(p.pos.x - L.x, p.pos.z - L.z) > L.r + 8) this.here = null; }
+    if (this.world.map && this.mode !== 'tower' && !p.dead && (this.seeT = (this.seeT || 0) - dt) <= 0) { this.seeT = 0.5; for (const L of this.world.map.places) if (Math.hypot(p.pos.x - L.x, p.pos.z - L.z) < L.r) { if (this.here !== L.id) { this.here = L.id; const f = !S.seen[L.id]; if (f) { S.seen[L.id] = 1; S.stones += 20; saveLocal(); } if (f) emit('banner', { t: L.n, s: 'Khám phá nơi mới · +20 Linh thạch' }); else emit('toast', `${L.n}: ${L.d}`); } } else if (this.here === L.id && Math.hypot(p.pos.x - L.x, p.pos.z - L.z) > L.r + 8) this.here = null; }
     // duy trì số yêu thú
     const alive = this.units.filter(u => u.kind === 'mob' && !u.dead && !u.boss && !u.web).length;
     this.spawnT -= dt;
