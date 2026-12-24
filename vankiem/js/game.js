@@ -1550,8 +1550,9 @@ export class Game {
     emit('shieldBreak', { u, byHit });
   }
   // ---------- chiêu đặc trưng của yêu vương ----------
+  // các tia bung cùng lúc (hình quạt) chồng lên nhau ở gốc: mỗi người chỉ chịu tia mạnh nhất, không cộng dồn
   lineAttack(u, ox, oz, yaw, len, w, delay, mul, col, after) {
-    delay /= u.fast || 1; const mesh = warnLine(col, this.gy, ox, oz, yaw, len, w), LU = mesh.material.uniforms;
+    delay /= u.fast || 1; const at = this.t + delay, V = u.volley?.at === at ? u.volley : u.volley = { at, hit: new Map() }, mesh = warnLine(col, this.gy, ox, oz, yaw, len, w), LU = mesh.material.uniforms;
     this.scene.add(mesh);
     const dir = new V3(Math.sin(yaw), 0, Math.cos(yaw));
     const danger = function (o) {
@@ -1567,7 +1568,7 @@ export class Game {
         f.fired = true;
         for (const o of this.foes(u)) {
           const dx = o.pos.x - ox, dz = o.pos.z - oz, along = dx * dir.x + dz * dir.z, side = Math.abs(dx * dir.z - dz * dir.x);
-          if (along > -0.5 && along < len + 0.5 && side < w / 2 + o.r * 0.6) { this.damage(u, o, mul); if (after && !o.dead && !(o.invul > 0)) after(o); }
+          if (along > -0.5 && along < len + 0.5 && side < w / 2 + o.r * 0.6) { const had = V.hit.get(o) || 0; if (mul <= had) continue; V.hit.set(o, mul); this.damage(u, o, mul - had); if (after && !had && !o.dead && !(o.invul > 0)) after(o); }
         }
         for (let i = 0; i < len; i += 1.5) this.parts.emit(ox + dir.x * i, this.ground(ox + dir.x * i, oz + dir.z * i) + 0.3, oz + dir.z * i, { n: 4, col, col2: 0xffffff, spd: 4, up: 3, life: 0.5, size: 0.4 });
         LU.uOp.value = 2.4;
