@@ -7,14 +7,16 @@ import { OBJ, MUT } from './thapchieu.js';
 export const THAP = {
   per: 10, save: 5,                  // mỗi khu 10 tầng, cứ 5 tầng có một trụ dịch chuyển
   heal: 0.3, doorT: 4,               // hồi máu khi qua cửa; Auto tự chọn cửa sau ngần này giây
-  hp: [2, 3, 4, 4.5, 5, 5], atk: [1, 1.4, 1.8, 2, 2.2, 2.2],         // nhân máu, công yêu thú thường theo khu
-  bhp: [5, 6, 8, 8, 8, 8], batk: [1.4, 2.5, 3, 3, 3.5, 3.5],         // nhân máu, công yêu vương theo khu
+  // nhân máu, công yêu thú thường (hp, atk) và yêu vương (bhp, batk) tại tầng 1, 10, 20, 30, 40, 50, 60, 70; giữa hai mốc thì nội suy
+  hp: [2, 4, 6.5, 10, 11, 12.5, 12.5, 12.5], atk: [1.2, 2, 4.2, 6, 7, 8.5, 9, 9],
+  bhp: [6, 12, 11.5, 18, 19, 21, 20, 18], batk: [1.4, 1.9, 4.8, 8, 9.5, 12.5, 13.5, 13.5],
+  bless: 5,                          // mang tối đa ngần này phúc duyên, thêm nữa thì cái cũ nhất tan đi
   endHp: 0.1, endAtk: 0.06,          // Vô Tận: mỗi tầng vượt đỉnh thêm ngần này
   risk: 2,                           // cửa hiểm nhân số Tháp Ấn
   // tầng thứ mấy trong khu thì chơi kiểu gì
   kinds: ['diet', 'giu', 'diet', 'tinhanh', 'boss', 'ho', 'diet', 'san', 'tinhanh', 'boss'],
-  time: { diet: 150, giu: 120, tinhanh: 150, ho: 120, san: 60, boss: 210 },
-  par: { diet: 70, giu: 75, tinhanh: 75, ho: 75, san: 45, boss: 90 },  // xong trong ngần này giây thì được sao thứ hai
+  time: { diet: 150, giu: 120, tinhanh: 150, ho: 120, san: 60, boss: 240 },
+  par: { diet: 70, giu: 75, tinhanh: 75, ho: 75, san: 45, boss: 110 },  // xong trong ngần này giây thì được sao thứ hai
   hpStar: 0.4,                       // máu chưa từng xuống dưới mức này thì được sao thứ ba
 };
 export const KIND_NAMES = { diet: 'Trảm yêu', giu: 'Giữ trận nhãn', tinhanh: 'Đấu tinh anh', ho: 'Hộ linh thạch', san: 'Vượt lôi trận', boss: 'Yêu vương' };
@@ -23,6 +25,8 @@ const hash = n => { n = Math.imul(n ^ n >>> 15, 0x2c1b3c6d); n = Math.imul(n ^ n
 export function weekKey(t = new Date()) { const d = new Date(t.getFullYear(), t.getMonth(), t.getDate()); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return dayKey(d); } // thứ Hai đầu tuần
 const weekN = () => Math.round(Date.parse(weekKey()) / 6048e5);
 
+// trị số tại tầng f trong bảng mốc
+const at = (a, f) => { const x = Math.min(a.length - 1, Math.max(0, f < 10 ? (f - 1) / 9 : f / 10)), i = Math.floor(x), b = a[Math.min(i + 1, a.length - 1)]; return a[i] + (b - a[i]) * (x - i); };
 // ---------- một tầng ----------
 /** door: cửa đã chọn để vào tầng này, có thể mang thêm dị biến */
 export function floorOf(f, door = null) {
@@ -36,8 +40,8 @@ export function floorOf(f, door = null) {
   return {
     thap: 1, f, zi, k: k + 1, over, lv, kind, muts, risk: !!door?.mut, mobs: Z.mobs, boss: boss ? Z.boss : null, big,
     waves: kind === 'diet' ? 3 : kind === 'boss' ? (big ? 1 : 2) : 1, n: 4 + Math.min(3, Math.floor(k / 3)), elite: 0.08 + zi * 0.02,
-    hp: THAP.hp[Math.min(zi, THAP.hp.length - 1)] * e, atk: THAP.atk[Math.min(zi, THAP.atk.length - 1)] * a,
-    bhp: THAP.bhp[Math.min(zi, THAP.bhp.length - 1)] * e * (big ? 1.4 : 1), batk: THAP.batk[Math.min(zi, THAP.batk.length - 1)] * a,
+    hp: at(THAP.hp, over ? top : f) * e, atk: at(THAP.atk, over ? top : f) * a,
+    bhp: at(THAP.bhp, over ? top : f) * e * (big ? 1.4 : 1), batk: at(THAP.batk, over ? top : f) * a,
     res: E[f % 5], weak: E[(f + 2) % 5], time: THAP.time[kind], par: THAP.par[kind],
   };
 }
@@ -88,7 +92,7 @@ export function thapReward(g) {
   const exp = Math.round((8 + 3 * F.lv) * (F.boss ? 24 : 12)), sv = Math.round((3 + 1.5 * F.lv) * 12); gainExp(exp); S.silver += sv; add(`${exp} tu vi`, '#bfe6a0'); add(`${sv} Bạc`, '#e8e8e8');
   let an = fresh * (F.boss ? 4 : 2) + (F.over ? 3 : 0); if (F.risk) an *= THAP.risk; if (an) { t.an += an; T.run.an += an; add(`${an} Tháp Ấn`, '#e6c3ff'); }
   if (first) {
-    S.tower.best = F.f; const ls = F.over ? 0 : 20 + F.f * 2 * (F.boss ? 3 : 1), ir = 5 + Math.min(60, F.f); if (ls) { S.stones += ls; add(`${ls} Linh thạch`, '#9fe8ff'); } S.iron += ir; add(`${ir} Tinh thiết`, '#c9d4dc');
+    S.tower.best = F.f; const ls = F.over ? 0 : 20 + F.f * 4 * (F.boss ? 2.5 : 1), ir = 5 + Math.min(60, F.f); if (ls) { S.stones += ls; add(`${ls} Linh thạch`, '#9fe8ff'); } S.iron += ir; add(`${ir} Tinh thiết`, '#c9d4dc');
     const id = pick(BOOK_DROPS[F.zi] || BOOK_DROPS[0]), n = F.boss ? ri(4, 6) : ri(1, 2); addPages(id, n); add(`Tàn trang ${SKILL_BY[id].n} ×${n}`, '#e6c068');
     if (F.boss) { const it = rollDrop(Math.min(F.lv, S.lv + 2), 'boss'), r = addItem(it); loot.push({ it, salv: r.salvaged, stash: r.stash }); }
   }
@@ -97,8 +101,8 @@ export function thapReward(g) {
 }
 
 // ---------- mốc sao, cống phẩm ngày, đổi Tháp Ấn ----------
-export const MILE = Array.from({ length: 12 }, (_, i) => ({ n: (i + 1) * 15, stones: 60 + i * 15, pages: 2 + (i >> 2) }));
-export function claimMile() { const t = thapState(), m = MILE[t.mc]; if (!m || allStars() < m.n) return null; t.mc++; S.stones += m.stones; addPages(pick(BOOK_DROPS[Math.min(5, t.mc >> 1)]), m.pages); emit('equip'); saveLocal(); return m; }
+export const MILE = Array.from({ length: Math.floor(ZONES.length * THAP.per * 3 / 15) }, (_, i) => ({ n: (i + 1) * 15, stones: 60 + i * 15, pages: 2 + (i >> 2) }));
+export function claimMile() { const t = thapState(), m = MILE[t.mc]; if (!m || allStars() < m.n) return null; t.mc++; S.stones += m.stones; addPages(pick(BOOK_DROPS[Math.min(ZONES.length - 1, t.mc >> 1)]), m.pages); emit('equip'); saveLocal(); return m; }
 /** cống phẩm mỗi ngày theo tầng cao nhất, cho người ít thời gian */
 export const tribute = () => { const b = Math.min(bestFloor(), topFloor()); return { silver: Math.round(b * (20 + b * 2)), iron: Math.ceil(b * 0.6), an: Math.ceil(b / 10) }; };
 export function claimTribute() { const t = thapState(), d = dayKey(); if (t.day === d || !bestFloor()) return null; const r = tribute(); t.day = d; S.silver += r.silver; S.iron += r.iron; t.an += r.an; emit('equip'); saveLocal(); return r; }

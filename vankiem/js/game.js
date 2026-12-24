@@ -626,7 +626,7 @@ export class Game {
   // qua cửa trong tháp: nhận phúc duyên, hồi một phần máu rồi lên tầng kế
   takeDoor(i) {
     const T = this.tower, d = T?.choose?.doors?.[i], p = this.player; if (!d || !p) return;
-    const R = T.run; T.choose = null; R.bless.push(d.bless); R.door = d; R.hp = Math.min(1, p.hp / p.mhp + THAP.heal); emit('blessed', d.bless); this.startTower(T.f + 1, R);
+    const R = T.run; T.choose = null; R.bless.push(d.bless); if (R.bless.length > THAP.bless) R.bless.shift(); R.door = d; R.hp = Math.min(1, p.hp / p.mhp + THAP.heal); emit('blessed', d.bless); this.startTower(T.f + 1, R);
   }
   applyBless(p, b) {
     for (const k in b.mul || {}) p.st[k] *= b.mul[k];
