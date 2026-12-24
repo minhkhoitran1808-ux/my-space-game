@@ -3,9 +3,10 @@ import * as THREE from 'three';
 import { emit } from './state.js';
 import { sfx, vib } from './audio.js';
 import { gradMap } from './models.js';
+import { patch } from './look.js';
 import { holdTide, freeTide } from './trieu.js';
 
-const toon = (c, o = {}) => new THREE.MeshToonMaterial({ color: c, gradientMap: gradMap(), ...o });
+const toon = (c, o = {}, be) => patch(new THREE.MeshToonMaterial({ color: c, gradientMap: gradMap(), ...o }), be ? { be } : {}); // be: vân bề mặt trong look.js, chỉ hiện ở bậc Vừa và Cao
 const hot = (c, k = 1.3) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k) }), glass = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide });
 const wipe = r => { r.removeFromParent(); r.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); }); };
 const shoo = (g, c, r) => { for (const u of g.units) if (u.kind === 'mob' && !u.boss && !u.dead && Math.hypot(u.pos.x - c[0], u.pos.z - c[1]) < r) { u.dead = true; u.deadT = 1; u.silent = true; } };
@@ -22,7 +23,7 @@ const SAFE = 4.6, SEG = 72, RIN = [0, 0.55, 3.2, 12];
 export class Ebb {
   constructor(Q, s) {
     this.Q = Q; this.s = s; this.st = 'off'; this.T = 0; this.bag = 0; this.lost = 0; this.R = s.r || 18; this.W = SAFE; this.k = 1; this.L = []; this.os = []; const g = Q.g, [x, z] = s.at, y = g.ground(x, z), G = this.root = new THREE.Group(); g.scene.add(G);
-    const m = this.rock = new THREE.Group(), st = toon(0xb8a890), wd = toon(0x8a5a3a), rd = toon(0xd8453a); m.position.set(x, y, z); G.add(m); const add = (geo, mt, X, Y, Z, sc) => { const o = new THREE.Mesh(geo, mt); o.position.set(X, Y, Z); if (sc) o.scale.set(...sc); o.castShadow = true; m.add(o); return o; };
+    const m = this.rock = new THREE.Group(), st = toon(0xb8a890, {}, 'vua'), wd = toon(0x8a5a3a, {}, 'go'), rd = toon(0xd8453a); m.position.set(x, y, z); G.add(m); const add = (geo, mt, X, Y, Z, sc) => { const o = new THREE.Mesh(geo, mt); o.position.set(X, Y, Z); if (sc) o.scale.set(...sc); o.castShadow = true; m.add(o); return o; };
     for (let i = 0; i < 11; i++) { const a = i / 11 * 6.283; add(new THREE.IcosahedronGeometry(0.5, 0), st, Math.cos(a) * SAFE, 0.1, Math.sin(a) * SAFE, [1 + (i % 3) * 0.25, 0.6, 0.9]).rotation.y = i * 1.7; }
     add(new THREE.CylinderGeometry(0.62, 0.45, 0.6, 12, 1, true), toon(0xc89a5a, { side: THREE.DoubleSide }), 0, 0.3, 0); add(new THREE.CylinderGeometry(0.5, 0.5, 0.05, 12), wd, 0, 0.16, 0); add(new THREE.CylinderGeometry(0.06, 0.08, 3.4, 6), wd, 0.95, 1.7, 0); this.flag = add(new THREE.PlaneGeometry(1.1, 0.65, 4, 1).translate(0.55, 0, 0), new THREE.MeshToonMaterial({ color: 0xd8453a, gradientMap: gradMap(), side: THREE.DoubleSide }), 0.98, 3, 0);
     this.heap = Array.from({ length: 9 }, (_, i) => { const o = add(new THREE.SphereGeometry(0.13, 10, 7), hot(s.gold ? 0xffd76a : 0xfff4ea, 1.1), Math.cos(i * 2.4) * 0.28 * (i ? 1 : 0), 0.3 + (i % 3) * 0.09, Math.sin(i * 2.4) * 0.28 * (i ? 1 : 0)); o.visible = false; return o; });
@@ -91,12 +92,12 @@ export class Kenh {
   }
   bad(o) { return o.want >= 0 && (o.k === 'I' ? (o.r - o.want) % 2 !== 0 : (o.r - o.want) % 4 !== 0); }
   mesh(o, x, y, z) {
-    const m = o.m = new THREE.Group(), slab = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.62, 0.22, 8).rotateY(Math.PI / 8), toon((o.i + o.j) % 2 ? 0xb9c4c0 : 0xa6b4b4)); slab.position.y = 0.02; slab.receiveShadow = true; const t = o.t = new THREE.Group(); t.position.y = 0.14; o.w = new THREE.MeshBasicMaterial({ color: 0x33505c }); const rim = toon(0x6a7a80);
+    const m = o.m = new THREE.Group(), slab = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.62, 0.22, 8).rotateY(Math.PI / 8), toon((o.i + o.j) % 2 ? 0xb9c4c0 : 0xa6b4b4, {}, 'vua')); slab.position.y = 0.02; slab.receiveShadow = true; const t = o.t = new THREE.Group(); t.position.y = 0.14; o.w = new THREE.MeshBasicMaterial({ color: 0x33505c }); const rim = toon(0x6a7a80);
     for (const a of OPEN[o.k]) { const c = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.05, 1.5), o.w), g = new THREE.Group(); c.position.set(0, 0.02, -0.72); g.add(c); for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 1.05), rim); e.position.set(s * 0.45, 0.05, -0.93); g.add(e); } g.rotation.y = -a * Math.PI / 2; t.add(g); } const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.06, 14), o.w); hub.position.y = 0.025; t.add(hub);
     o.ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 1.68, 32).rotateX(-Math.PI / 2), glass(0xffe08a, 0.9)); o.ring.position.y = 0.17; o.ring.visible = false; m.add(slab, t, o.ring); m.position.set(x, y, z); t.rotation.y = o.vr = -o.r * Math.PI / 2; this.root.add(m); o.o = { i: o.j * this.w + o.i, m, used: false, pos: m.position, D: { use: 1, n: 'Phiến kênh', btn: 'Xoay' }, on: () => this.turn(o) };
   }
   gates() { // đầu biển và cửa nhận nước
-    const g = this.Q.g, E = this.ends = new THREE.Group(); this.root.add(E); const put = (i, j, f) => { const [x, z] = this.spot(i, j), m = new THREE.Group(); m.position.set(x, g.ground(x, z), z); E.add(m); f((geo, mt, X, Y, Z) => { const o = new THREE.Mesh(geo, mt); o.position.set(X, Y, Z); o.castShadow = true; m.add(o); return o; }); }, st = toon(0x8a98a0), blue = hot(0x3ac0f0, 1.2);
+    const g = this.Q.g, E = this.ends = new THREE.Group(); this.root.add(E); const put = (i, j, f) => { const [x, z] = this.spot(i, j), m = new THREE.Group(); m.position.set(x, g.ground(x, z), z); E.add(m); f((geo, mt, X, Y, Z) => { const o = new THREE.Mesh(geo, mt); o.position.set(X, Y, Z); o.castShadow = true; m.add(o); return o; }); }, st = toon(0x8a98a0, {}, 'da'), blue = hot(0x3ac0f0, 1.2);
     put(this.a, -0.95, add => { add(new THREE.CylinderGeometry(1.05, 1.2, 0.3, 14), st, 0, 0.08, 0); add(new THREE.CylinderGeometry(0.85, 0.85, 0.08, 14), blue, 0, 0.24, 0); add(new THREE.BoxGeometry(0.74, 0.08, 1.3), blue, 0, 0.17, -1.05); });
     put(this.b, this.h - 0.02, add => { this.lamp = new THREE.MeshBasicMaterial({ color: 0x4a5a64 }); for (const s of [-1, 1]) { add(new THREE.BoxGeometry(0.5, 2.6, 0.5), st, s * 1.15, 1.2, 0); add(new THREE.ConeGeometry(0.42, 0.5, 4), toon(0xd8a84a), s * 1.15, 2.75, 0); } add(new THREE.BoxGeometry(2.9, 0.4, 0.5), st, 0, 2.3, 0); add(new THREE.OctahedronGeometry(0.4, 0), this.lamp, 0, 3, 0); add(new THREE.BoxGeometry(0.74, 0.06, 1.1), this.lamp, 0, 0.12, 0.5); });
   }
