@@ -151,6 +151,7 @@ export class Game {
     this.world.setShadowQuality(q); this.void?.setQuality(q);
     this.post.enabled = !lo; this.parts.k = q === 'ultra' ? 0.45 : 1; this.post.setHQ(q === 'high');
     this.resize();
+    SK.warmFx(this); // đổi bậc hình thì dịch lại shader hiệu ứng ngay, đừng để tới lúc ra chiêu
   }
   // gọi mỗi khung hình với thời gian thực (giây)
   perfTick(real) {

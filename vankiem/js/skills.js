@@ -48,7 +48,7 @@ export function ultOf(slots) {
 // ======================================================================
 // slot: 0..3 | 'guard' | 'ult'
 // bấm sớm một chút (đang ra chiêu khác, đang lướt, sắp hồi xong) thì chiêu được nhớ lại và tự ra ngay khi có thể
-const BUF_T = 0.35;
+const BUF_T = 0.45;
 function waitCd(u, slot, cd) { if (u.isPlayer && cd > 0 && cd < BUF_T) u.buf = { slot, t: BUF_T }; return false; }
 function tickBuf(g, u, dt) {
   const b = u.buf; if (!b) return;

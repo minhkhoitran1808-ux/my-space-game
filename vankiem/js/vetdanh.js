@@ -245,8 +245,8 @@ export function kiemRoi(g, f, dt) {
 export function khoiChieu(g, u, id, el) {
   const c = ELEM[el]?.c || 0xffd76a;
   if (rich()) { // tụ sáng vào tay kiếm rồi bung theo hoa văn của hệ
-    const to = id.startsWith('ult:') ? 2.6 : id.includes(':') ? 1.7 : 1.35, m = net('tam', 'loe', c, HE[el] ?? 0), xoay = el === 'kiem' ? 0 : rieng() * 6.28; m.scale.setScalar(to); m.renderOrder = 4;
-    chay(g, m, id.startsWith('ult:') ? 0.42 : 0.3, (k, N) => { m.position.set(u.pos.x + Math.sin(u.yaw) * 0.55, u.pos.y + 1.25, u.pos.z + Math.cos(u.yaw) * 0.55); m.quaternion.copy(g.camera.quaternion); m.rotateZ(xoay); N.uK.value = k; N.uOp.value = 0.85 * diu(); });
+    const ult = id.startsWith('ult:'), to = ult ? 1.8 : id.includes(':') ? 1.7 : 1.35, m = net('tam', 'loe', c, HE[el] ?? 0), xoay = el === 'kiem' ? 0 : rieng() * 6.28; m.scale.setScalar(to); m.renderOrder = 4;
+    chay(g, m, ult ? 0.36 : 0.3, (k, N) => { m.position.set(u.pos.x + Math.sin(u.yaw) * 0.55, u.pos.y + 1.25, u.pos.z + Math.cos(u.yaw) * 0.55); m.quaternion.copy(g.camera.quaternion); m.rotateZ(xoay); N.uK.value = k; N.uOp.value = (ult ? 0.55 : 0.85) * diu(); });
   }
   g.parts.emit(u.pos.x, u.pos.y + 1.1, u.pos.z, { n: 10, col: c, col2: 0xffffff, spd: 3, life: 0.3, size: 0.26, grav: 0, up: 0.4 });
 }
