@@ -389,7 +389,7 @@ export function initAudio() {
   on('perfect', () => { sfx('perfect'); vib('perfect'); });
   on('levelup', () => { sfx('level'); vib('level'); });
   on('breakthrough', () => sfx('thunder'));
-  on('pet', e => { if (e.t === 'sao') sfx('petSao', e.s); else if (e.t === 'bac') { sfx(e.ok ? 'petBac' : 'petHut', e.k); if (e.ok) vib('level'); } });
+  on('pet', e => { if (e.t === 'sao') sfx('petSao', e.s); }); // tiếng đột phá do petui.js phát đúng lúc hiện kết quả
   on('learn', () => sfx('learn'));
   on('loot', () => sfx('loot'));
   on('kill', u => { if (u?.boss) { sfx('bossKill'); vib('bossKill'); } else sfx('kill'); });

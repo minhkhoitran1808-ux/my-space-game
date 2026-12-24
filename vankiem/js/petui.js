@@ -6,7 +6,7 @@ import { BAC, SAO, BAC_MAX, TRA, TANG, NGUON, HON_DUP, suc, toOf, dauOf, dauKe, 
 import { SHOP, shopLeft, tribute, thapState, bestFloor, topFloor, floorOf } from './thap.js';
 import { openMap } from './thapui.js';
 import { buildCreature } from './models.js';
-import { sfx } from './audio.js';
+import { sfx, vib } from './audio.js';
 
 let X; // { G, modal, closeModal, openPanel, toast, fmt, beastImg(b, k), render }
 const $ = id => document.getElementById(id);
@@ -200,7 +200,7 @@ function dotPha(id) {
   le.innerHTML = `<div class="in"><div class="pt-tr"><i class="v"></i><i class="v"></i>${Array.from({ length: 14 }, (_, i) => `<i class="pt-hat" style="--a:${i * 360 / 14 + (i % 3) * 7}deg;--d:${(i * 5 % 14) / 14}"></i>`).join('')}<img src="${anh(b, k)}" alt="" style="--w:${w(k)}"></div>
     <div class="pt-kq" aria-live="polite"><h2>${b.n} đang đột phá</h2><p>Bậc ${bacTag(k)} lên ${bacTag(k + 1)} · tỉ lệ ${p}%</p><p class="muted">Chạm để bỏ qua</p></div></div>`;
   le.focus({ preventScroll: true }); const moi = anh(b, v.k); let hien = 0, daKeu = 0;
-  const keu = () => { clearTimeout(keuT); if (!daKeu) { daKeu = 1; sfx(v.ok ? 'petBac' : 'petHut', v.k); } };
+  const keu = () => { clearTimeout(keuT); if (!daKeu) { daKeu = 1; sfx(v.ok ? 'petBac' : 'petHut', v.k); if (v.ok) vib('level'); } };
   const lo = () => {
     if (hien) return; hien = performance.now(); clearTimeout(leT); const n = petNext(id), du = !n.thieu.length;
     le.classList.replace('tu', v.ok ? 'ok' : 'hut'); if (v.ok) { const i = le.querySelector('img'); i.src = moi; i.style.setProperty('--w', w(v.k)); }

@@ -135,10 +135,8 @@ export class Game {
     this.bindInput();
     on('equip', () => this.refreshPlayer());
     on('team', () => this.player && this.attachPets(this.player, teamList()));
-    on('pet', e => { // vừa thăng sao, đột phá hoặc hoàn nguyên
-      const p = this.player, i = S.team.indexOf(e.id); if (!p || i < 0) return; this.refreshPlayer(); this.attachPets(p, teamList());
-      const pt = p.pets.find(q => q.b.id === e.id); if (pt) PFX.mung(this, pt, e);
-    });
+    // thăng sao, đột phá, hoàn nguyên: gom lại, dựng linh thú một lần ở khung kế khi trận đang chạy, để người chơi thấy lễ mừng sau khi đóng bảng
+    this.petEv = new Map(); on('pet', e => { if (S.team.includes(e.id) && !(e.t === 'bac' && !e.ok)) this.petEv.set(e.id, e); });
     on('levelup', () => this.onLevel());
   }
 
@@ -410,6 +408,10 @@ export class Game {
       this.scene.add(pt.root); pt.root.position.copy(pt.pos); PFX.gan(this, pt);
       owner.pets.push(pt); this.pets.push(pt);
     });
+  }
+  petUp(p) {
+    const ev = [...this.petEv.values()]; this.petEv.clear(); this.refreshPlayer(); this.attachPets(p, teamList());
+    for (const e of ev) { const pt = p.pets.find(q => q.b.id === e.id); if (pt) PFX.mung(this, pt, e); }
   }
   dropPet(pt) { PFX.go(this, pt); this.scene.remove(pt.root); pt.model.M.dispose(); }
   addMob(key, lv, x, z, o = {}) {
@@ -967,6 +969,7 @@ export class Game {
     if (this.paused) sdt = 0;
     const p = this.player;
     if (sdt > 0) {
+      if (this.petEv.size && p) this.petUp(p);
       if (this.duel) this.updateDuel(sdt);
       for (const u of this.units.slice()) {
         if (u.kind === 'hero') this.updateHero(u, sdt); else this.updateMob(u, sdt);
