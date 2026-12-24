@@ -167,4 +167,3 @@ function pearl(g, u, w) {
 // tên chiêu cho mũi tên đón hướng (trải vào MOVE trong nedon.js) và vùng đỏ báo sớm (trải vào ZONE trong yeuchieu.js)
 export const MOVE7 = { cuada: { kep: 'Thạch Kìm', ngang: 'Hoành Hành', nen: 'Chấn Hải Kìm', mai: 'Thạch Mai' }, suadien: { chich: 'Điện Tiên', cau: 'Lôi Châu', luoi: 'Điện Võng', phong: 'Triều Lôi' }, nguyen: { dam: 'Tam Thích', quet: 'Hồi Kích', nem: 'Quăng Lưới', lan: 'Tiềm Thủy' }, haigiao: { can: 'Giao Nha', quet: 'Cuồng Vĩ', phun: 'Thủy Tiễn', song: 'Thương Hải Triều', xoay: 'Hải Nhãn', bong: 'Thủy Lôi Châu' } };
 export const ZONE7 = { cuada: { nen: [2.6, 2.1] }, suadien: { phong: [3.4, 0] }, nguyen: { nem: [2], lan: [1.9] }, haigiao: { xoay: [1.7] } };
-export const SIG7 = { haigiao: 'Thương Hải Triều' }; // trải vào BOSS_SIG trong data.js

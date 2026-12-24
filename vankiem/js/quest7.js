@@ -1,6 +1,5 @@
 // Vân Kiếm Lục — dữ liệu nhiệm vụ map 7 (Thương Hải Long Cung): triều loạn vì có kẻ lục đáy biển tìm viên ngọc đã mất trăm năm
 // Tọa độ ghi theo nơi: [id nơi, lệch x, lệch z]. place7(PLACES) đổi ra tọa độ thật, map7.js gọi một lần ngay sau khi có PLACES.
-import { S } from './state.js';
 export const NPC7 = [
   { id: 'laolieu', n: 'Lão Liễu', job: 'Trưởng bến', r: ['bencang', 4, 3], yaw: -0.5, prop: 'elder', q1: 1, look: { robe: 0x3a6a8a, robe2: 0xd8c8a0, hair: 0xe8e4da, hs: 3 }, say: ['Bến này từng đậu ba mươi con thuyền. Giờ đậu trên cát hết.', 'Nước rút thì lo, nước lên lại càng lo.'] },
   { id: 'ngocchau', n: 'Ngọc Châu', job: 'Người mò ngọc', r: ['langchai', 3, 4], yaw: 0.6, prop: 'gourd', q1: 1, look: { robe: 0x5ac0b8, robe2: 0xfff0dc, sex: 1, hs: 4, eye: 0x3a9aa8 }, say: ['Thấy bọt trắng thì chạy. Đừng đứng lại tiếc một con trai.', 'Ta nín thở được bằng thời gian nấu một nồi cơm.'] },
@@ -11,7 +10,6 @@ export const NPC7 = [
   { id: 'ngaoly', n: 'Ngao Ly', job: 'Long nữ', r: ['thuytrieu', 5, -3], yaw: -0.4, prop: '', q1: 1, look: { robe: 0xe8f4ff, robe2: 0x3a8ad8, sex: 1, hs: 4, eye: 0x5ad0ff, mark: 0x5ad0ff }, say: ['Ở Long Cung không có ngày đêm, chỉ có triều lên và triều xuống.', 'Hải Giao từng cõng ta đi xem trăng. Lưng y rộng lắm.'] },
 ];
 export const GATE_Q7 = [4, 10, 12]; // việc nào mở chặng nào (tính từ 0): đường cát ra Tàu Ma, cửa Thủy Triều Động, cửa Long Cung
-export const openN7 = () => { const q = S?.q7; return q ? Math.max(q.g || 0, GATE_Q7.filter(k => q.i > k).length) : 3; };
 const C = 'cuada', D = 'suadien', N = 'nguyen';
 export const Q7 = [
   { n: 'Bến không có nước', by: 'laolieu', to: 'ngocchau', lv: 60, pct: 28, s: [], d: 'Sáng nay ta ra bến thì biển đi đâu mất, cá giãy trên cát. Chiều nó lại ập về, cuốn luôn ba gian chợ. Ngươi sang Làng Chài hỏi Ngọc Châu, con bé hiểu nước hơn ai hết.', e: 'Không phải triều đâu. Triều thì có giờ. Cái này giống có ai xách biển lên để tìm đồ đánh rơi.', r: { silver: 54000, potions: 8 } },
@@ -40,4 +38,3 @@ export function place7(places) {
 // mục thứ bảy của QSET trong quest2.js; phần at do place7 điền
 export const QS7 = { k: 'q7', z: 6, Q: Q7, N: NPC7, name: 'Thương Hải Long Cung', cap: 70, brd: 'cổng trấn', at: {},
   it: { cuada: ['càng đá', 0xd88a5a], suadien: ['túi điện', 0x8ae8ff], nguyen: ['mảnh giáp cũ', 0x7ac8ff] } };
-export const SET7 = () => QS7; // thu-map7.html còn gọi tên này

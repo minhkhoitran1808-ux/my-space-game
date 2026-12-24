@@ -61,12 +61,12 @@ h1{font:900 24px/1.05 'Noto Serif','DejaVu Serif',serif;color:var(--gold);margin
 <script type="module">
 const $ = i => document.getElementById(i), nap = () => new Promise(r => setTimeout(r, 30)), say = (t, k) => { $('ldT').textContent = t; $('ldB').style.width = k + '%'; }, fail = m => { $('ldT').textContent = m; $('ldB').parentElement.hidden = true; };
 const start = async st => {
-  let G, ST, A, B, Q7;
-  try { say('Đang tải bãi biển…', 10); [G, ST, A, B, Q7] = await Promise.all(['game', 'state', 'audio', 'baithu7', 'quest7'].map(f => import(`./js/${f}.js`))); } catch (e) { console.error(e); return fail('Không tải được trò chơi. Hãy kiểm tra mạng rồi mở lại trang.'); }
+  let G, ST, A, Q7;
+  try { say('Đang tải bãi biển…', 10); [G, ST, A, Q7] = await Promise.all(['game', 'state', 'audio', 'quest7'].map(f => import(`./js/${f}.js`))); } catch (e) { console.error(e); return fail('Không tải được trò chơi. Hãy kiểm tra mạng rồi mở lại trang.'); }
   const S = ST.S, L7 = Q7.Q7; S.name = 'Lữ khách'; S.lv = 65; S.unlocked = 7; S.zone = 6; S.set.autoPotion = false; S.seen = new Proxy({}, { get: () => 1 }); for (const k of ['q1', 'q2', 'q3', 'q4', 'q5', 'q6']) S[k] = { ...S[k], i: 99, cur: null, g: 3 };
   say('Đang chờ triều rút…', 45); await nap();
   let g; try { g = new G.Game($('cv'), $('ov')); } catch (e) { console.error(e); return fail('Máy này chưa bật WebGL nên không vẽ được 3D. Hãy thử Chrome, Edge hoặc Safari bản mới.'); }
-  A.initAudio(); g.setQuality('auto'); B.sanThu(g); g.toggleMed = () => {}; const spawn = g.spawnMob.bind(g);
+  A.initAudio(); g.setQuality('auto'); g.toggleMed = () => {}; const spawn = g.spawnMob.bind(g);
   let mode = ['ngoc', 'kenh', 'chuoi'].includes(st.m) ? st.m : 'ngoc', lvl = 1, life = 3, over = false, tip = 0, npc = null, no = null; const best = { ngoc: 0, kenh: 0, ...st.best }; for (const k of ['ngoc', 'kenh']) try { best[k] ||= +localStorage.getItem('bien7_' + k) || 0; } catch { /* trình duyệt chặn lưu */ }
   const keep = () => window.claude?.hot?.snapshot(() => ({ m: mode, best })), msg = (b, t, d = 2.6) => { $('sB').textContent = b; $('sT').textContent = t || ''; $('say').classList.add('on'); tip = d; };
   ST.on('toast', t => mode && msg('', typeof t === 'string' ? t : t?.t || '')); ST.on('banner', b => msg(b.t, b.s)); ST.on('npc', D => { npc = D; no = null; });
@@ -74,7 +74,7 @@ const start = async st => {
   const solo = () => { // một luật chơi, không yêu thú, khó dần, ba mạng
     const Q = g.q1, k = IDX[mode], p = g.player; Q.reset(); S.q7 = { i: k, cur: { k, st: 0, v: 0 }, n: 0, g: 3 }; const s = L7[k].s[0], [x, z] = s.at; s.n = 1e6; p.pos.set(x, 0, z + (mode === 'kenh' ? 7.5 : 1.5)); g.update(0.01); const K = Q.kit; K.s = { ...s, g: undefined, sz: [[3, 3]] }; K.lost0 = K.miss0 = K.wins0 = 0;
   };
-  const reset = () => { over = false; lvl = 1; life = 3; g.auto = false; $('end').hidden = true; $('talk').hidden = true; npc = no = null; g.spawnMob = mode === 'chuoi' ? spawn : () => {}; S.q7 = { i: 0, cur: null, n: 0, g: 0 }; S.lv = 61; L7.forEach((q, i) => { if (q.s[0]) q.s[0].n = N0[i]; }); g.startZone(6); if (mode !== 'chuoi') { clean(); solo(); } const p = g.player; if (p.st?.atk) p.st.atk *= 6; p.yaw = g.cam.yaw = Math.PI; g.cam.pitch = mode === 'kenh' ? innerWidth < innerHeight ? 1.05 : 0.85 : 0.6; g.cam.dist = (mode === 'kenh' ? 14 : 12) + (innerWidth < innerHeight ? mode === 'kenh' ? 8 : 3 : 0); g.cam.init = false; paint(); keep(); };
+  const reset = () => { over = false; lvl = 1; life = 3; g.auto = false; $('end').hidden = true; $('talk').hidden = true; npc = no = null; g.spawnMob = mode === 'chuoi' ? spawn : () => {}; S.q7 = { i: 0, cur: null, n: 0, g: 0 }; S.lv = 61; L7.forEach((q, i) => { if (q.s[0]) q.s[0].n = N0[i]; }); g.startZone(6); if (mode !== 'chuoi') { clean(); solo(); } const p = g.player; if (p.st?.atk) { p.st.atk *= 9; p.mhp *= 8; p.hp = p.mhp; } p.yaw = g.cam.yaw = Math.PI; g.cam.pitch = mode === 'kenh' ? innerWidth < innerHeight ? 1.05 : 0.85 : 0.6; g.cam.dist = (mode === 'kenh' ? 14 : 12) + (innerWidth < innerHeight ? mode === 'kenh' ? 8 : 3 : 0); g.cam.init = false; paint(); keep(); };
   const paint = () => { for (const b of $('seg').children) b.classList.toggle('on', b.dataset.m === mode); const c = mode === 'chuoi'; document.body.classList.toggle('kenh', mode === 'kenh'); $('skip').hidden = !c; $('atk').hidden = !c; $('auto').classList.toggle('on', !!g.auto); };
   const lose = (t, d) => { over = true; $('eT').textContent = t; $('eD').textContent = d; $('end').hidden = false; }, record = n => { if (n > best[mode]) { best[mode] = n; try { localStorage.setItem('bien7_' + mode, n); } catch { /* bỏ qua */ } keep(); } return best[mode]; };
   const rules = K => {
@@ -88,7 +88,7 @@ const start = async st => {
     const u = g.npcNear?.D, I = mode === 'chuoi' && u?.q1 && !u.use ? Q.info(u) : null; $('use').hidden = !u?.use || over; if (u?.use) $('use').textContent = u.btn;
     const T = I && no !== u.id && (I.st === 'offer' || I.st === 'done') && !g.auto; $('talk').hidden = !T; $('acts').hidden = !!T; if (T) { $('tN').textContent = u.n; $('tJ').textContent = u.job; $('tD').textContent = I.st === 'offer' ? I.q.d : I.q.e; $('tY').textContent = I.st === 'offer' ? 'Nhận việc' : 'Trả việc'; }
   };
-  // nhân vật trang thử không có trang bị nên được tăng công lúc vào bãi
+  // nhân vật trang thử không có trang bị nên được tăng công và sinh lực lúc vào bãi
   const step = dt => { const p = g.player; if ((tip -= dt) <= 0) $('say').classList.remove('on'); if (over) return; p.hp = Math.max(p.hp, p.mhp * 0.6); if (mode === 'chuoi') S.lv = Math.max(61, L7[Math.min(13, S.q7.i)].lv + 1); g.update(dt); if (mode !== 'chuoi' && g.q1.kit) rules(g.q1.kit); hud(); };
   $('seg').onclick = e => { const b = e.target.closest('[data-m]'); if (b) { mode = b.dataset.m; reset(); } }; $('eB').onclick = $('bNew').onclick = reset;
   $('use').onclick = () => { const n = g.npcNear; if (n?.D.use) n.D.chest >= 0 || g.q1.use(n); }; $('dash').onpointerdown = () => g.press('dodge', true); $('atk').onpointerdown = () => g.press('atk', true); for (const e of ['pointerup', 'pointercancel', 'pointerleave']) $('atk').addEventListener(e, () => g.press('atk', false));

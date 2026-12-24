@@ -47,12 +47,12 @@ h1{font:900 24px/1.05 'Noto Serif','DejaVu Serif',serif;color:var(--gold);margin
 <script type="module">
 const $ = i => document.getElementById(i), nap = () => new Promise(r => setTimeout(r, 30)), say = (t, k) => { $('ldT').textContent = t; $('ldB').style.width = k + '%'; }, fail = m => { $('ldT').textContent = m; $('ldB').parentElement.hidden = true; };
 const start = async st => {
-  let G, ST, A, M7, TR, DT, Q2, Q7;
-  try { say('Đang tải vùng biển…', 10); [G, ST, A, M7, TR, DT, Q2, Q7] = await Promise.all(['game', 'state', 'audio', 'map7', 'trieu', 'data', 'quest2', 'quest7'].map(f => import(`./js/${f}.js`))); } catch (e) { console.error(e); return fail('Không tải được bản đồ. Hãy kiểm tra mạng rồi mở lại trang.'); }
+  let G, ST, A, M7, TR;
+  try { say('Đang tải vùng biển…', 10); [G, ST, A, M7, TR] = await Promise.all(['game', 'state', 'audio', 'map7', 'trieu'].map(f => import(`./js/${f}.js`))); } catch (e) { console.error(e); return fail('Không tải được bản đồ. Hãy kiểm tra mạng rồi mở lại trang.'); }
   const S = ST.S; S.name = 'Lữ khách'; S.lv = 60; S.unlocked = 7; S.zone = 6; S.q7 = { i: 14, cur: null, n: 0, g: 3 }; S.q2 = { i: 14, cur: null, n: 0, map: 1, fog: [] }; S.q3 = { i: 14, cur: null, n: 0 }; S.q4 = { i: 14, cur: null, n: 0 }; S.q5 = { i: 14, cur: null, n: 0, g: 3 }; S.q6 = { i: 14, cur: null, n: 0, g: 3 }; S.seen = Object.fromEntries((st.seen || []).map(k => [k, 1])); if (st.chest) S.chest = st.chest;
   say('Đang đổ nước vào biển…', 45); await nap();
   let g; try { g = new G.Game($('cv'), $('ov')); } catch (e) { console.error(e); return fail('Máy này chưa bật WebGL nên không vẽ được 3D. Hãy thử Chrome, Edge hoặc Safari bản mới.'); }
-  A.initAudio(); g.setQuality('auto'); const spawn = g.spawnMob.bind(g); let mobs = false; g.spawnMob = (...a) => mobs && spawn(...a); g.summonBoss = () => false; g.gorge.respawn = () => {}; g.q1.update = () => {}; g.q1.marks = () => {}; g.q1.near = () => null; nhap(g, M7, DT, Q2, Q7); g.startZone(6);
+  A.initAudio(); g.setQuality('auto'); const spawn = g.spawnMob.bind(g); let mobs = false; g.spawnMob = (...a) => mobs && spawn(...a); g.summonBoss = () => false; g.gorge.respawn = () => {}; g.q1.update = () => {}; g.q1.marks = () => {}; g.q1.near = () => null; g.startZone(6);
   const M = g.world.map, P = M.places, [BX, BZ, BW, BH] = M.nav, mm = g.world.mini, SPOT = [...P, { id: 'thon', n: 'Vọng Hải Trấn', x: 0, z: -10, d: 'Nơi bắt đầu, có đình và cư dân' }];
   let nav = null, T = 0;
   // chỉ dạo chơi: không đánh, không tọa thiền, không tự động
@@ -80,19 +80,6 @@ const start = async st => {
   if (st.at) { g.player.pos.set(st.at[0], 0, st.at[1]); g.player.yaw = st.at[2]; } else { g.player.pos.set(0, 0, -20); g.player.yaw = Math.PI; } g.cam.yaw = g.player.yaw; g.cam.init = false;
   window.__m2 = { g, TR, M7, S, step, get nav() { return nav; } }; say('Xong', 100); paint(); hud(); $('ui').hidden = false; requestAnimationFrame(frame); await nap(); $('load').hidden = true;
 };
-// map 7 chưa nối vào game chính: trang này tự khai báo vùng đất và tự dựng, phần nối thật nằm ở world.js, data.js, quest2.js về sau
-function nhap(g, M7, DT, Q2, Q7) {
-  DT.ZONES[6] ||= { n: 'Thương Hải Long Cung', res: 'bang', weak: 'loi', lv: [60, 70], mobs: ['phongdieu', 'loithu', 'khoiloi'], boss: 'loilong', flora: 'sea', pal: { sky: 0x3f9fe6, fog: 0xbfe6f0, ground: 0xd8c898, ground2: 0x8fc47a, rock: 0x7f8a90, leaf: 0x5fc08a, trunk: 0x8a6a4a }, d: '' };
-  Q2.QSET[6] ||= Q7.SET7(M7.PLACES); const W = g.world, build = W.build.bind(W), ground = g.ground.bind(g), here = () => W.map === M7.M7;
-  g.ground = (x, z) => here() && g.mode === 'zone' ? M7.field(x, z) + 0.6 * Math.min(1, Math.max(0, (4.9 - Math.hypot(x, z - 10)) / 0.7)) : ground(x, z);
-  W.build = zi => {
-    if (zi !== 6) return build(zi); const pal = DT.ZONES[6].pal; W.clear(); W.mode = 'zone'; W.scene.userData.ray = 0.25; W.scene.userData.split = 0.25; W.palette(pal); W.sun.color.set(0xfff2da); const sk = W.skyMat.uniforms; sk.sunC.value.set(0xffe8c0); sk.sunK.value = 1.1; sk.cloudK.value = 1;
-    const G = W.group = new M7.Group(); W.scene.add(G); W.map = M7.M7; W.pathB = null; W.lava = []; W.scene.fog.near = 55; W.scene.fog.far = 340; W.lit();
-    const f = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (s, ...a) { return f.call(this, s === undefined ? 'Vọng Hải Trấn' : s, ...a); };
-    M7.buildMap7(W, G, pal, { decor: () => W.embers(G, 0xfff6d8, 3, 1.2, 80) }); CanvasRenderingContext2D.prototype.fillText = f;
-    W.pavilion(G, pal); G.children.at(-1).position.y = M7.field(0, 10); W.portal = W.circle(G, 0, 6, 0x9fe8ff); W.portal.position.y = M7.field(0, 6) + 0.06; return G;
-  };
-}
 window.claude?.hot?.ready ? window.claude.hot.ready(d => start(d || {})) : start(window.claude?.hot?.data ?? {});
 </script>
 </body>

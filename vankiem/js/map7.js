@@ -8,7 +8,8 @@ import { buildVillage } from './village.js';
 import { V, mix, sm, vn, fbm, tm, grass, noiseTex } from './map1.js';
 import { kit } from './map5.js';
 import { TIDE, tickTide } from './trieu.js';
-import { openN7 as openN, place7, CLEAR7 } from './quest7.js';
+import { GATE_Q7, place7, CLEAR7 } from './quest7.js';
+import { S } from './state.js';
 
 const TAU = Math.PI * 2, HI = 0, LO = -2.1; // mặt biển lúc triều đầy và lúc rút cạn
 export const Group = THREE.Group; // trang dạo riêng cần tạo nhóm cảnh mà không nạp thêm bản three
@@ -87,6 +88,7 @@ function DW(x, z) {
   if (r < 20) { d = Math.max(d, wallD(x, z) + 0.6); if (n < 2) d = Math.max(d, RO + 0.6 - r); }
   return d;
 }
+const openN = () => { const q = S?.q7; return q ? Math.max(q.g || 0, GATE_Q7.filter(k => q.i > k).length) : 3; }; // số cửa đã mở, để ở đây chứ không ở quest7.js vì state.js nạp quest7.js
 const FL = { k: 0, to: 0, v: 0 }; // nước riêng trong sân Long Cung
 const flooded = (x, z) => z < -176 && dryD(x, z) < 0;
 // ngoài chỗ đi được thì trả về mặt biển, để máy quay không chìm xuống nước

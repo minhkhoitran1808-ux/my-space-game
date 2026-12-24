@@ -262,11 +262,3 @@ const giao = {
 };
 
 export const YEU7 = { cua, sua, ngu, giao7: giao }; // "giao" đã là Băng Giao Vương của map 3
-
-// bảng yêu thú map 7, lúc ghép thì trải vào MOBS trong data.js
-export const MOBS7 = {
-  cuada: { n: 'Cua Đá', arch: 'yeu', at: 'melee', spd: 2.3, hp: 1.8, atk: 1.25, yeu: 1, look: { yeu: 'cua', body: 0x5d6f78, acc: 0xc4502c, size: 1.05, rocky: 1, eye: 0x6affe0, glow: 0x6affe0 } },
-  suadien: { n: 'Sứa Điện', arch: 'yeu', at: 'ranged', spd: 2.6, hp: 0.85, atk: 1.2, yeu: 1, look: { yeu: 'sua', body: 0xa65ad8, acc: 0xff9ad0, size: 1.0, ghost: 1, glow: 0x8af4ff, eye: 0x8af4ff } },
-  nguyen: { n: 'Ngư Nhân', arch: 'yeu', at: 'melee', spd: 3.4, hp: 1.2, atk: 1.25, yeu: 1, look: { yeu: 'ngu', body: 0x2f9288, acc: 0xe8743a, size: 1.0, eye: 0xffe27a, glow: 0xffe27a } },
-  haigiao: { n: 'Hải Giao Vương', arch: 'yeu', at: 'ranged', spd: 2.8, hp: 1.1, atk: 1.15, boss: 1, yeu: 1, look: { yeu: 'giao7', body: 0x178a8e, acc: 0xe0453a, size: 1.15, horns: 1, whisker: 1, glow: 0x7afff0, eye: 0x7afff0 } },
-};

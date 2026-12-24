@@ -9,6 +9,7 @@ import { buildMap3, field as field3, M3 } from './map3.js';
 import { buildMap4, field as field4, M4 } from './map4.js';
 import { buildMap5, field as field5, M5 } from './map5.js';
 import { buildMap6, field as field6, M6 } from './map6.js';
+import { buildMap7, field as field7, M7 } from './map7.js';
 import { buildMap1, field as field1, M1 } from './map1.js';
 import { buildVillage, villageDist, inVillage } from './village.js';
 export { inVillage };
@@ -191,6 +192,12 @@ export class World {
     buildMap6(this, G, pal, { decor: () => { fallers(this, G, ZCFG.cloud || ZCFG.maple); this.embers(G, 0xfff0c0, 3, 1.4, 90); } });
     this.pavilion(G, pal); this.portal = this.circle(G, 0, 6, 0x9fe8ff); return G;
   }
+  buildSeventh(pal, rand) {
+    const G = this.group; field = field7; this.map = M7; this.pathB = null; this.lava = []; pools = [];
+    this.scene.fog.near = 55; this.scene.fog.far = 340; this.sun.color.set(0xfff2da); this.skyMat.uniforms.sunC.value.set(0xffe8c0); this.skyMat.uniforms.sunK.value = 1.1; this.skyMat.uniforms.cloudK.value = 1; this.lit();
+    buildMap7(this, G, pal, { decor: () => this.embers(G, 0xfff6d8, 3, 1.2, 80) });
+    this.pavilion(G, pal); this.portal = this.circle(G, 0, 6, 0x9fe8ff); return G;
+  }
   buildFirst(pal, rand) {
     const G = this.group; field = field1; this.map = M1; this.pathB = null; this.lava = []; pools = [];
     this.scene.fog.near = 24; this.scene.fog.far = 215; this.lit();
@@ -198,7 +205,7 @@ export class World {
     this.pavilion(G, pal); this.portal = this.circle(G, 0, 6, 0x9fe8ff); return G;
   }
   build(zi) {
-    this.clear(); this.scene.userData.ray = [1, 0.35, 0, 0.4, 0, 0.18][zi]; this.scene.userData.split = zi ? 0.25 : 1; // đất trống nhiều trời thì nắng nhẹ tay
+    this.clear(); this.scene.userData.ray = [1, 0.35, 0, 0.4, 0, 0.18, 0.25][zi]; this.scene.userData.split = zi ? 0.25 : 1; // đất trống nhiều trời thì nắng nhẹ tay
     this.mode = 'zone';
     const Z = ZONES[zi], pal = Z.pal;
     zoneSeed = zi * 17.3 + 3.1;
@@ -230,6 +237,7 @@ export class World {
     if (zi === 3) { this.farHills(G, pal, rand, 0, -110, 1.25); return this.buildFourth(pal, rand); }
     if (zi === 4) { this.farHills(G, pal, rand, 0, -110, 1.2); return this.buildFifth(pal, rand); }
     if (zi === 5) return this.buildSixth(pal, rand);
+    if (zi === 6) return this.buildSeventh(pal, rand);
     this.makePaths(Z, rand);
     const PATHC = { bamboo: 0xc2a878, maple: 0x9a7650, pine: 0xaebcc6, dead: 0x251a16, grave: 0x4a4438, cloud: 0xe4d8bc };
     const cp = new THREE.Color(PATHC[Z.flora] || 0xc2a878);
