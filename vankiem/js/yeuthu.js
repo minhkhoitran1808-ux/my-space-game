@@ -192,9 +192,16 @@ export const hardMix = H => Object.assign(Object.getPrototypeOf(H), HX);
 
 // ---------- bộ xương & chuyển động ----------
 const CACHE = {}, _m = new THREE.Matrix4(), _a = new THREE.Matrix4(), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _k = new THREE.Vector3(), _e = new THREE.Vector3(), _o = new THREE.Vector3(), _qi = new THREE.Quaternion(), lerp = (a, b, t) => a + (b - a) * t;
-// CACHE[k] = [hình kỹ, hình gọn]; mỗi hình chỉ nặn khi có chỗ cần
+// CACHE[k] = [hình kỹ, hình gọn, hình ở xa]; mỗi hình chỉ nặn khi có chỗ cần
 const def = k => { const D = YEU[k], h0 = D.hard; return { ...D, hard(H, R, n) { hardMix(H); h0(H, R, n); } }; }, slot = k => CACHE[k] ||= [null, null], jobs = [];
 export function yeuGeo(k) { const C = slot(k); C[0] ||= forge(def(k), true); C[1] ||= forge(def(k), false); return C; }
+// hình cho con ở xa: mượn bảng đỉnh của hình gọn, gộp các đỉnh sát nhau trên cùng một xương nên chỉ tốn thêm bảng chỉ mục
+function yeuFar(k) {
+  const C = slot(k); if (C[2]) return C[2]; const a = C[1], I = a.index.array, P = a.attributes.position.array, B = a.attributes.skinIndex.array, W = a.attributes.skinWeight.array, n = P.length / 3, h = YEU[k].h * 3.4, to = new Int32Array(n), M = new Map(), K = [];
+  for (let i = 0; i < n; i++) { let b = 0; for (let j = 1; j < 4; j++) if (W[i * 4 + j] > W[i * 4 + b]) b = j; const q = B[i * 4 + b] + '/' + Math.floor(P[i * 3] / h) + '/' + Math.floor(P[i * 3 + 1] / h) + '/' + Math.floor(P[i * 3 + 2] / h); if (!M.has(q)) M.set(q, i); to[i] = M.get(q); }
+  const seen = new Set(); for (let i = 0; i < I.length; i += 3) { const x = to[I[i]], y = to[I[i + 1]], z = to[I[i + 2]]; if (x === y || y === z || x === z) continue; const q = [x, y, z].sort((u, v) => u - v).join(); if (seen.has(q)) continue; seen.add(q); K.push(x, y, z); }
+  const g = new THREE.BufferGeometry(); for (const q in a.attributes) g.setAttribute(q, a.attributes[q]); g.setIndex(K); g.boundingSphere = a.boundingSphere; g.boundingBox = a.boundingBox; return C[2] = g;
+}
 // xếp hàng nặn dần: i = 0 hình kỹ, 1 hình gọn
 export function yeuWarm(k, i) { if (YEU[k] && !slot(k)[i] && !jobs.some(j => j.k === k && j.i === i)) jobs.push({ k, i, it: null }); }
 // gọi mỗi khung hình, nặn tối đa ms mili giây; trả về true khi hết việc
@@ -215,7 +222,7 @@ export function buildYeu(key, M, lazy) { // lazy: dùng hình gọn trước, h�
   const c = {}, T = {}; for (const k of CH) c[k] = 0; let ph = Math.random(), far = G[0] ? 0 : 1, blinkT = 0, lag = 0, lastYaw = 0, still = D.still ? 1 : 0; const gt = D.gait, u = mat.userData.u, off = gt.hop ? [0.5, 0.58, 0.02, 0] : gt.biped ? [0, 0.5] : null;
   const S0 = { swing: 0 };
   function anim(st, t, dt, sp) {
-    const lod = st.lod || !G[0] ? 1 : 0; if (lod !== far) { far = lod; mesh.geometry = G[lod]; } if (!G[0] && !st.lod) yeuWarm(key, 0);
+    const lod = st.lod === 2 ? 2 : st.lod || !G[0] ? 1 : 0; if (lod !== far) { far = lod; mesh.geometry = lod === 2 ? yeuFar(key) : G[lod]; } if (!G[0] && !st.lod) yeuWarm(key, 0);
     const A = st.mode === 'atk' || st.mode === 'cast' ? D.act[st.k] : null; for (const k of CH) T[k] = 0;
     // thở, ngó nghiêng, vẫy đuôi
     const br = Math.sin(t * (D.heavy ? 1.5 : 2.3)); T.spine = br * 0.02; T.neck = br * 0.03; T.y = br * 0.008 * D.height; T.neckY = Math.sin(t * 0.7 + 1) * Math.sin(t * 0.31) * 0.35 * (st.alert || A ? 0.15 : 1); T.tailY = Math.sin(t * (2 + sp)) * 0.25; T.ears = Math.max(0, Math.sin(t * 0.9 + 2) * 4 - 3.2);

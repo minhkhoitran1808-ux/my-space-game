@@ -1363,7 +1363,7 @@ export class Game {
     const st = u.state;
     u.flash = Math.max(0, u.flash - dt * 6);
     u.model.M.flash(u.flash * (u.model.rig ? 0.5 : 0.8)); st.hurt = u.flash; if (u.flash > 0.95) st.hs = Math.random() < 0.5 ? 1 : -1;
-    if (u.model.rig) st.lod = this.player && d2(u.pos, this.player.pos) > (u.boss && this.qNow !== 'ultra' ? 34 : { ultra: 0, low: 4.5, med: 9 }[this.qNow] ?? 15) ? 1 : 0;
+    if (u.model.rig) { const d = this.player ? d2(u.pos, this.player.pos) : 0, q = this.qNow; st.lod = !u.boss && d > ({ ultra: 13, low: 17, med: 28 }[q] ?? 1e9) ? 2 : d > (u.boss && q !== 'ultra' ? 34 : { ultra: 0, low: 4.5, med: 9 }[q] ?? 15) ? 1 : 0; }
     u.ghp += (u.hp - u.ghp) * Math.min(1, dt * (u.ghp > u.hp ? 2.5 : 20));
     u.invul -= dt;
     if (u.dead) {
