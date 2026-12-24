@@ -1624,7 +1624,7 @@ export class Game {
       }
     } else {
       // theo chủ, đứng chếch hai bên chứ không đứng ngay sau lưng: linh thú bậc cao to, đứng đó sẽ che màn hình
-      const a = o.yaw + [1.95, -1.95, 1.3][pt.slot], far = 1.5 + pt.r * 0.6 + (pt.slot > 1 ? 1 : 0);
+      const a = o.yaw + [1.95, -1.95, 1.3][pt.slot], far = 1.5 + pt.r * 0.6 + (pt.model.flyer ? (pt.to - 1) * 1.1 : 0) + (pt.slot > 1 ? 1 : 0);
       goal = _v.set(o.pos.x + Math.sin(a) * far, 0, o.pos.z + Math.cos(a) * far).clone();
       if (d2(goal, pt.pos) < 0.6) goal = null;
       pt.yaw += angDiff(pt.yaw, o.yaw) * Math.min(1, dt * 4);
