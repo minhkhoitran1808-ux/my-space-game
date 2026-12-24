@@ -8,11 +8,11 @@ export const BAC = [
   { n: 'D', c: '#6fcf7b', to: 1.1, eq: 1.35, lv: 10, hon: 30, da: 3, bac: 800, p: 100, sure: 1 },
   { n: 'C', c: '#4fd0c0', to: 1.2, eq: 2, lv: 20, hon: 70, da: 8, bac: 5000, p: 85, sure: 2 },
   { n: 'B', c: '#5aa9f0', to: 1.32, eq: 3, lv: 30, hon: 150, da: 18, bac: 25000, p: 70, sure: 3 },
-  { n: 'A', c: '#b07cff', to: 1.45, eq: 4, lv: 40, hon: 280, da: 32, bac: 80000, p: 55, sure: 4 },
-  { n: 'S', c: '#f0a23c', to: 1.6, eq: 5, lv: 50, hon: 460, da: 50, bac: 200000, p: 40, sure: 5 },
-  { n: 'SR', c: '#ff7a4a', to: 1.75, eq: 6, lv: 60, hon: 720, da: 70, bac: 450000, p: 30, sure: 6 },
-  { n: 'SSR', c: '#ff5a8a', to: 1.92, eq: 6.6, lv: 70, hon: 1100, da: 95, bac: 900000, p: 20, sure: 8 },
-  { n: 'UR', c: '#ffe27a', to: 2.1, eq: 7.2, lv: 80, hon: 1600, da: 125, bac: 1800000, p: 12, sure: 10 },
+  { n: 'A', c: '#b07cff', to: 1.45, eq: 4, lv: 40, hon: 380, da: 32, bac: 80000, p: 55, sure: 4 },
+  { n: 'S', c: '#f0a23c', to: 1.6, eq: 5, lv: 50, hon: 700, da: 50, bac: 200000, p: 40, sure: 5 },
+  { n: 'SR', c: '#ff7a4a', to: 1.75, eq: 6, lv: 60, hon: 1200, da: 70, bac: 450000, p: 30, sure: 6 },
+  { n: 'SSR', c: '#ff5a8a', to: 1.92, eq: 6.6, lv: 70, hon: 2200, da: 95, bac: 900000, p: 20, sure: 8 },
+  { n: 'UR', c: '#ffe27a', to: 2.1, eq: 7.2, lv: 80, hon: 3500, da: 125, bac: 1800000, p: 12, sure: 10 },
 ];
 export const SAO = 5, BAC_MAX = BAC.length - 1;
 const EQ_END = 7.5;            // sức quy đổi mà UR hướng tới
