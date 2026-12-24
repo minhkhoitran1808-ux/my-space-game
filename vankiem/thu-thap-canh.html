@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Dạo Trấn Yêu Tháp</title>
+<meta name="claude:search" content="Dạo xem cảnh trong Trấn Yêu Tháp (leo tháp) của game tiên hiệp Vân Kiếm Lục: sáu khu, tầng yêu vương, đỉnh khu và Vô Tận. Chọn khu và tầng để xem, đi lại tự do trên sàn đấu.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Noto+Serif:wght@700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1a1530;--pan:rgba(26,21,48,.88);--ink:#f3f0ff;--dim:#c4bce4;--gold:#ffd873;--line:rgba(190,170,240,.26);--t:max(10px,env(safe-area-inset-top,0px));--b:max(14px,env(safe-area-inset-bottom,0px));--l:max(14px,env(safe-area-inset-left,0px));--r:max(14px,env(safe-area-inset-right,0px))}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.45 'Be Vietnam Pro','DejaVu Sans',sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px}button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#cv,#ov{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0}#ov{pointer-events:none;overflow:hidden}
+#ui{position:fixed;inset:0;pointer-events:none}#ui button{pointer-events:auto}
+#top{position:absolute;top:var(--t);left:var(--l);right:var(--r);display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;pointer-events:auto;touch-action:pan-x}
+#top button{flex:none;background:var(--pan);border-radius:12px;padding:0 14px;font-weight:600;font-size:15px;white-space:nowrap}#top .on,#kind .on{background:var(--gold);color:#241a08}
+#where{position:absolute;left:var(--l);bottom:calc(var(--b) + 54px);background:var(--pan);border-radius:12px;padding:8px 14px;max-width:calc(100% - var(--l) - var(--r))}#where b{display:block;font:700 19px/1.2 'Noto Serif','DejaVu Serif',serif;color:var(--gold)}#where span{font-size:14px;color:var(--dim)}
+#kind{position:absolute;left:var(--l);bottom:var(--b);display:flex;background:var(--pan);border-radius:12px;padding:2px}#kind button{padding:0 13px;border-radius:10px;font-weight:600;font-size:15px}
+.joy{position:absolute;display:none;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:2px solid #f3efe255;background:#1a153055}.joy i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:#f3efe277}
+#load{position:fixed;inset:0;background:var(--bg);display:grid;place-content:center;gap:12px;text-align:center;padding:24px;z-index:9}#load h1{font:900 36px/1.1 'Noto Serif','DejaVu Serif',serif;color:var(--gold);margin:0}#load p{margin:0;color:var(--dim)}
+</style>
+<script>
+/* trang dạo chơi không được đụng vào dữ liệu chơi thật */
+{ const f = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (!/vankiem/.test(k)) f.call(this, k, v); }; }
+</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="cv" tabindex="0" aria-label="Cảnh Trấn Yêu Tháp 3D"></canvas><div id="ov"></div>
+<div id="ui" hidden><div id="top"></div><div id="where" aria-live="polite"><b id="wN"></b><span id="wD"></span></div><div id="kind"></div></div>
+<div id="load"><h1>Dạo Trấn Yêu Tháp</h1><p id="ldT">Đang tải…</p></div>
+<script type="module">
+const $ = i => document.getElementById(i), nap = () => new Promise(r => setTimeout(r, 30)), fail = m => { $('ldT').textContent = m; };
+const start = async st => {
+  let G, D, ST, TH; window.__mapSau = 1; // chỉ xem tháp nên không cần tải các vùng đất
+  try { [G, D, ST, TH] = await Promise.all(['game', 'data', 'state', 'thap'].map(f => import(`./js/${f}.js`))); } catch (e) { console.error(e); return fail('Không tải được cảnh tháp. Hãy kiểm tra mạng rồi mở lại trang.'); }
+  const S = ST.S, NZ = D.ZONES.length, per = TH.THAP.per; S.name = 'Lữ khách'; S.lv = 55; let zi = st.zi ?? 0, kd = st.kd ?? 0;
+  let g; try { g = new G.Game($('cv'), $('ov')); } catch (e) { console.error(e); return fail('Máy này chưa bật WebGL nên không vẽ được 3D. Hãy thử Chrome, Edge hoặc Safari bản mới.'); }
+  g.setQuality(new URLSearchParams(location.search).get('q') || 'auto');
+  // chỉ dạo chơi: không có yêu thú, không tính giờ
+  g.towerWave = () => {}; g.updateTower = () => {}; g.toggleMed = () => {}; g.toggleAuto = () => {}; g.potion = () => {};
+  const KIND = [['Tầng thường', 3], ['Yêu vương', 5], ['Đỉnh khu', 10]];
+  // Vô Tận: khu của mỗi tầng đổi theo tuần, nên dò tầng đầu tiên hợp với kiểu đang chọn
+  const floorNo = () => zi < NZ ? zi * per + KIND[kd][1] : TH.topFloor() + KIND[kd][1];
+  const paint = () => { const F = g.tower.F; $('top').innerHTML = [...D.ZONES.map(z => z.n), 'Vô Tận'].map((n, i) => `<button data-z="${i}" class="${i === zi ? 'on' : ''}">${n}</button>`).join(''); $('kind').innerHTML = KIND.map(([n], i) => `<button data-k="${i}" class="${i === kd ? 'on' : ''}">${n}</button>`).join(''); $('wN').textContent = `Tầng ${F.f}`; $('wD').textContent = 'Đẩy cần lái để đi, kéo màn hình để xoay.'; window.claude?.hot?.snapshot?.(() => ({ zi, kd })); };
+  const go = f => { g.startTower(f ?? floorNo()); g.tower.start = 0; paint(); };
+  $('top').onclick = e => { const b = e.target.closest('button'); if (b) { zi = +b.dataset.z; go(); } }; $('kind').onclick = e => { const b = e.target.closest('button'); if (b) { kd = +b.dataset.k; go(); } };
+  const step = dt => { const p = g.player; p.hp = p.mhp; p.mp = p.mmp; g.update(dt); };
+  let last = performance.now(); const frame = now => { const r = (now - last) / 1000; last = now; if (!window.__stop) { if (r < 1) g.perfTick(r); try { step(Math.min(0.05, r)); } catch (e) { console.error(e); } } requestAnimationFrame(frame); };
+  window.__tc = { g, S, step, go }; go(); $('ui').hidden = false; requestAnimationFrame(frame); await nap(); $('load').hidden = true;
+};
+window.claude?.hot?.ready ? window.claude.hot.ready(d => start(d || {})) : start(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>
