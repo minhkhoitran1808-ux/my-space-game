@@ -35,7 +35,7 @@ button,select{font:inherit;color:inherit;background:var(--pan);border:1px solid 
   <div id="hud"><span id="hT"></span><div class="bar"><i id="hB"></i></div><div class="bar" id="me"><i id="mB"></i></div></div>
   <div class="row"><button id="mo0">Chọn tầng</button><button id="au">Auto</button><button id="lai">Chơi lại</button></div>
   <div id="bang"><div class="row" id="kinds"></div><p id="mo"></p><div class="row" id="muts"></div>
-    <div class="row"><label>Cấp <select id="lv"></select></label><label><input type="checkbox" id="god"> Bất tử</label></div></div>
+    <div class="row"><label>Cấp <select id="lv"></select></label><label><input type="checkbox" id="gc"> Có triệu hồi</label><label><input type="checkbox" id="god"> Bất tử</label></div></div>
   <div id="act"><button class="k" data-p="s1">Chiêu</button><button class="d" data-p="dodge">Lướt</button><button class="a" data-p="atk">Chém</button></div>
 </div>
 <div id="load"><p id="ldT">Đang tải…</p></div>
@@ -45,22 +45,28 @@ const MO = { diet: 'Hạ hết yêu thú trong ba đợt.', giu: 'Đứng trong 
 let M;
 try { M = await Promise.all(['game', 'data', 'state', 'thap', 'thapchieu', 'audio', 'world', 'yeuthu'].map(f => import(`./js/${f}.js`))); } catch (e) { console.error(e); fail('Không tải được trò chơi. Hãy kiểm tra mạng rồi mở lại trang.'); throw e; }
 const [G, D, ST, T, C, A, , Y] = M, S = ST.S;
-S.name = 'Bạn'; S.tutorial = 1; S.unlocked = 6; S.potions = 0; S.set.autoPotion = false; S.seen = new Proxy({}, { get: () => 1 });
+S.name = 'Bạn'; S.tutorial = 1; S.unlocked = 7; S.potions = 0; S.set.autoPotion = false; S.seen = new Proxy({}, { get: () => 1 });
 let g; try { g = new G.Game($('cv'), $('ov')); } catch (e) { console.error(e); fail('Máy này chưa bật WebGL nên không vẽ được 3D. Hãy thử Chrome, Edge hoặc Safari bản mới.'); throw e; }
 A.initAudio();
-/** nhân vật mẫu: đồ rơi đúng cấp, cường hóa vừa phải, không có gì từ triệu hồi */
-const mau = lv => {
+/** nhân vật mẫu: đồ rơi đúng cấp, cường hóa vừa phải; gacha thì thêm linh thú và thần binh cho tới lực chiến Auto thường có ở cấp đó */
+const mau = (lv, gacha = O.gacha) => {
   S.lv = lv; S.exp = 0; S.eq = {}; S.bag = []; S.ne = { n: Math.min(30, Math.floor(lv / 2)), x: 0, tip: 1 };
   for (let i = 0; i < 60; i++) S.bag.push(ST.rollDrop(lv, i % 3 ? 'elite' : 'boss')); ST.bestEquip(); S.bag = [];
-  for (const k in S.eq) for (let i = 0; i < 40 && (S.eq[k].e || 0) < Math.min(12, Math.floor(lv / 5) + 2); i++) { S.silver = S.iron = 1e9; ST.enhance(S.eq[k]); }
-  const L = D.SKILLS.filter(s => s.lv <= lv).slice(-4); S.skills.own = Object.fromEntries(L.map(s => [s.id, Math.min(4, 1 + Math.floor(lv / 20))])); S.skills.slots = [0, 1, 2, 3].map(i => L[i]?.id || null);
+  for (const k in S.eq) for (let i = 0; i < 40 && (S.eq[k].e || 0) < Math.min(13, Math.floor(lv / 4) + 2); i++) { S.silver = S.iron = 1e9; ST.enhance(S.eq[k]); }
+  const L = D.SKILLS.filter(s => s.lv <= lv).slice(-4); S.skills.own = Object.fromEntries(L.map(s => [s.id, Math.min(4, 1 + Math.floor(lv / 20))])); S.skills.slots = [0, 1, 2, 3].map(i => L[i]?.id || null); S.beasts = {}; S.team = [];
+  if (!gacha) return; const want = 9.2 * lv ** 2.2;
+  for (let i = 0; i < 40 && ST.power(ST.calcStats()) < want; i++) {
+    S.stones = 1e9; S.stash = []; ST.pullBeast(10); if (i % 2) { ST.pullWeapon(10); ST.bestEquip(); S.bag = []; }
+    for (const id in S.beasts) while (ST.starUp(id)); S.team = Object.keys(S.beasts).sort((a, b) => D.BEAST_BY[b].r - D.BEAST_BY[a].r || S.beasts[b].s - S.beasts[a].s).slice(0, ST.teamSlots());
+  }
+  S.stones = 0;
 };
-const O = { kind: 'giu', lv: 25, muts: new Set() }; let end = null;
+const O = { kind: 'giu', lv: 25, muts: new Set(), gacha: false, bless: 0 }; let end = null;
 /** vào một tầng ngang cấp với mục tiêu và dị biến đã chọn */
 const vao = (o = {}) => {
   end = null; const F = T.floorOf(o.f || Math.max(1, O.lv - 1)); F.kind = O.kind; F.muts = [...O.muts]; F.time = T.THAP.time[O.kind]; F.par = T.THAP.par[O.kind];
   F.boss = O.kind === 'boss' ? D.ZONES[F.zi].boss : null; F.big = false; F.waves = O.kind === 'diet' ? 3 : O.kind === 'boss' ? 2 : 1;
-  S.thap = {}; S.tower = { best: 0 }; g.enterTrial(F, 'tower', T.newRun(F.f));
+  S.thap = {}; S.tower = { best: 0 }; const R = T.newRun(F.f), P = D.BLESS.filter(b => !b.once); for (let i = 0; i < O.bless; i++) R.bless.push(P[Math.floor(Math.random() * P.length)]); g.enterTrial(F, 'tower', R);
 };
 ST.on('towerEnd', e => { end = { win: e.win, dur: g.tower.dur, hp: g.player.hp / g.player.mhp, low: g.tower.low }; });
 ST.on('thapCua', () => { g.tower.choose = null; }); // trang thử không đi tiếp qua cửa
@@ -68,10 +74,11 @@ const paint = () => {
   $('kinds').innerHTML = Object.keys(C.OBJ).map(k => `<button data-k="${k}" class="${k === O.kind ? 'on' : ''}">${T.KIND_NAMES[k]}</button>`).join(''); $('mo').textContent = MO[O.kind];
   $('muts').innerHTML = Object.entries(C.MUT).map(([k, m]) => `<button data-m="${k}" title="${m.d}" class="${O.muts.has(k) ? 'on' : ''}">${m.n}</button>`).join(''); $('au').className = g.auto ? 'on' : '';
 };
-$('lv').innerHTML = [5, 15, 25, 35, 45, 55].map(n => `<option ${n === O.lv ? 'selected' : ''}>${n}</option>`).join('');
+$('lv').innerHTML = [5, 15, 25, 35, 45, 55, 65].map(n => `<option ${n === O.lv ? 'selected' : ''}>${n}</option>`).join('');
 $('kinds').onclick = e => { const k = e.target.dataset.k; if (k) { O.kind = k; paint(); vao(); } };
 $('muts').onclick = e => { const k = e.target.dataset.m; if (k) { O.muts.has(k) ? O.muts.delete(k) : O.muts.add(k); $('mo').textContent = C.MUT[k].d; const t = $('mo').textContent; paint(); $('mo').textContent = t; vao(); } };
 $('lv').onchange = () => { O.lv = +$('lv').value; mau(O.lv); vao(); };
+$('gc').onchange = () => { O.gacha = $('gc').checked; mau(O.lv); vao(); };
 $('lai').onclick = () => vao(); $('au').onclick = () => { g.toggleAuto(); paint(); }; $('mo0').onclick = () => { $('bang').hidden = !$('bang').hidden; };
 ST.on('auto', paint);
 for (const b of $('act').children) { const k = b.dataset.p; b.onpointerdown = e => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); g.press(k, true); }; b.onpointerup = b.onpointercancel = () => g.press(k, false); }

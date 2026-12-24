@@ -15,10 +15,10 @@ const flat = (x, z) => { const l = Math.hypot(x, z) || 1; return new V3(x / l, 0
 
 export const BAY = {
   hit: 0.1,                                             // một cú trúng bẫy mất ngần này máu tối đa
-  giu: { r: 4.4, need: 36, tranh: 0.75, moi: 6.5 },      // bán kính trận nhãn, số giây phải giữ, tốc độ khi có yêu thú tranh, nhịp gọi thêm
-  ho: { dot: 4, gian: 15, can: 2.2, canTA: 4.5, nhip: 1.4, r: 1.3 }, // số đợt, giây giữa hai đợt, linh thạch mất mỗi nhát (trên 100), nhịp chém
+  giu: { r: 4.8, need: 42, tranh: 0.75, moi: 6.5 },      // bán kính trận nhãn, số giây phải giữ, tốc độ khi có yêu thú tranh, nhịp gọi thêm
+  ho: { dot: 5, gian: 14, can: 1.1, canTA: 2.2, nhip: 1.4, r: 1.3 }, // số đợt, giây giữa hai đợt, linh thạch mất mỗi nhát (trên 100), nhịp chém
   san: { tru: 5, r: 8.5, gan: 2.3, nap: 1.5, set: 2.5, tia: 6.5 }, // số lôi trụ, khoảng cách tới tâm, tầm dẫn lôi, giây nạp, nhịp sét đuổi, nhịp tia quét
-  tinhanh: { hp: 4, nua: 0.5, cho: 25, nhip: 6 },              // nhân máu so với tinh anh thường; con thứ hai ra khi con đầu còn nửa máu hoặc sau ngần này giây; nhịp dùng ấn
+  tinhanh: { hp: 4.5, hp0: 8, nua: 0.5, cho: 25, nhip: 7 },              // nhân máu so với tinh anh thường (hp0 cho khu đầu); con thứ hai ra khi con đầu còn nửa máu hoặc sau ngần này giây; nhịp dùng ấn
   chuong: 10, chuongMat: 0.03,                          // Chướng Khí: bán kính còn sạch, máu mất mỗi giây khi đứng ngoài
 };
 
@@ -57,7 +57,7 @@ const sweep = (g, T) => { for (const o of (T.data.vat || []).slice()) drop(g, T,
 // hình và vật liệu dùng chung cả ván, chỉ dựng một lần
 const kho = {}, once = (k, f) => kho[k] ||= f();
 const chung = (k, f) => once(k, () => { const m = f(); m.__chung = true; return m; });
-const beam = (g, T, col) => { const m = put(g, T, new THREE.Mesh(once('beam', () => { const q = new THREE.CylinderGeometry(0.22, 0.5, 14, 10, 1, true); q.translate(0, 7, 0); return q; }), glowMat(col, 1.4, 0.4))); return m; };
+const beam = (g, T, col) => { const m = put(g, T, new THREE.Mesh(once('beam', () => { const q = new THREE.CylinderGeometry(0.22, 0.5, 14, 10, 1, true); q.translate(0, 7, 0); return q; }), glowMat(col, 1.2, 0.24))); return m; };
 const say = (g, u, t, col = '#ffe08a') => g.text((u.root || u).position || u, t, 'react', (u.h || 1.5) + 0.8, col);
 
 // ---------- Auto ----------
@@ -66,12 +66,22 @@ const say = (g, u, t, col = '#ffe08a') => g.text((u.root || u).position || u, t,
 const auto = (f, voi) => (g, T, u, dt) => {
   const D = T.data; if (D.re) return undefined;
   let v; const a0 = u.atkT; D.re = true; try { v = g.heroAI(u, 0); } finally { D.re = false; }
+  if (u.dodgeT >= 0.299 && T.data.c) lui(g, T, u);
   if (u.dodgeT > 0 || u.castT > 0) return null;
   if (voi?.(g, T, u) && a0 < 0 && u.atkT === 0) u.atkT = -1;
   if (!mobs(g).length) v = null; // hết yêu thú thì Auto thường đi lang thang, bỏ
   if (f) v = f(g, T, u, v, dt);
   return lanh(g, T, u, v);
 };
+/** đang giữ trận nhãn mà phải lướt: chọn hướng lướt xong vẫn ở trong vòng và không rơi vào vòng đỏ nào */
+function lui(g, T, u) {
+  let best = null, bd = 1e9;
+  for (let i = 0; i < 12; i++) {
+    const a = i / 12 * TAU, q = { x: u.pos.x + Math.sin(a) * 6.4, z: u.pos.z + Math.cos(a) * 6.4 }, d = d2(q, T.data.c) + (g.teles.some(t => d2(q, t) < t.r + 0.4) ? 6 : 0);
+    if (d < bd) { bd = d; best = a; }
+  }
+  u.dodgeDir.set(Math.sin(best), 0, Math.cos(best)); u.yaw = best;
+}
 /** bước ra khỏi vòng bẫy đang chờ, không tự đi vào vòng đỏ hay chướng khí */
 function lanh(g, T, u, v) {
   let x = 0, z = 0, n = 0;
@@ -191,7 +201,7 @@ const san = {
   own: true,
   start(g, T) {
     const D = T.data, B = BAY.san; D.n = 0; D.nap = 0; D.set = 1.6; D.tia = 5; D.song = 11;
-    D.nhanh = 1 + 0.15 * T.F.muts.filter(m => MUT[m].yeu).length; // tầng này không có yêu thú: dị biến của yêu thú dồn vào nhịp sét
+    D.nhanh = 1 + 0.1 * T.F.muts.filter(m => MUT[m].yeu).length; // tầng này không có yêu thú: dị biến của yêu thú dồn vào nhịp sét
     if (T.F.muts.includes('cuong')) D.bayK = 1.2;
     D.tru = Array.from({ length: B.tru }, (_, i) => { const a = (i + 0.5) / B.tru * TAU; return { x: Math.sin(a) * B.r, z: Math.cos(a) * B.r, ok: false }; });
     D.im = put(g, T, new THREE.InstancedMesh(once('tru', () => { const q = new THREE.CylinderGeometry(0.22, 0.45, 2.6, 6); q.translate(0, 1.3, 0); return q; }), chung('tru', () => new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true })), B.tru));
@@ -240,7 +250,7 @@ const tinhanh = {
   own: true,
   start(g, T) { const D = T.data, k = Object.keys(AN), a = k.splice(Math.floor(Math.random() * k.length), 1)[0]; D.an = [a, pick(k)]; D.L = []; D.a = rnd(0, TAU); },
   call(g, T) {
-    const D = T.data, i = D.L.length, k = D.an[i], A = AN[k], u = g.towerSpawn({ elite: true, a: D.a + i * Math.PI, r: 10 }); g.toughen(u, BAY.tinhanh.hp, 1); D.L.push(u); u.an = [k]; u.anT = 3.5; u.name = `${A.n} ${u.name}`;
+    const D = T.data, i = D.L.length, k = D.an[i], A = AN[k], u = g.towerSpawn({ elite: true, a: D.a + i * Math.PI, r: 10 }); g.toughen(u, T.F.zi ? BAY.tinhanh.hp : BAY.tinhanh.hp0, 1); D.L.push(u); u.an = [k]; u.anT = 3.5; u.name = `${A.n} ${u.name}`;
     u.anS = put(g, T, sigilMesh(A.c, u.r + 1)); u.anS.material.opacity = 0.75; say(g, u, `${A.n}: ${A.d}`, '#' + new THREE.Color(A.c).getHexString()); g.pillar(u.pos, A.c, 1, 1.4);
   },
   update(g, T, dt) {
@@ -254,7 +264,7 @@ const tinhanh = {
       }
       u.anS.position.set(u.pos.x, 0.06, u.pos.z); u.anS.rotation.z += dt * 0.8;
       if (u.stunT > 0 || u.frozenT > 0 || u.airT > 0 || (u.anT -= dt) > 0) return;
-      u.anT = B.nhip / (u.an.length > 1 ? 1.35 : 1) * rnd(0.9, 1.1); u.anI = (u.anI ?? -1) + 1; AN[u.an[u.anI % u.an.length]].cast(g, T, u);
+      u.anT = B.nhip / (u.an.length > 1 ? 1.2 : 1) * rnd(0.9, 1.1); u.anI = (u.anI ?? -1) + 1; AN[u.an[u.anI % u.an.length]].cast(g, T, u);
     });
     if (D.loi && (D.loi.t -= dt) <= 0) { const a = lead(g.player, 0.3); strike(g, T, a.x, a.z, { r: 1.9, delay: 0.95, k: 0.08 }); D.loi.t = 0.75; if (--D.loi.n <= 0) D.loi = null; }
     if (D.L.length === 2 && D.L[0].dead && D.L[1].dead) return true;
@@ -264,7 +274,7 @@ const tinhanh = {
   auto: auto(),
 };
 
-export const OBJ = { diet: { auto: auto() }, giu, ho, san, tinhanh, boss: { auto: auto() } };
+export const OBJ = { diet: { end: sweep, auto: auto() }, giu, ho, san, tinhanh, boss: { end: sweep, auto: auto() } };
 
 // ======================================================================
 // DỊ BIẾN
