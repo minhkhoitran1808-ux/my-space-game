@@ -90,10 +90,14 @@ export class Hard {
 }
 
 // dựng hình cho một loài. D: { bones, sculpt(S), paint(p,n,c,w) -> {c, fx}, flow(p,n), fur: {n, f(p,n)->{l,w,c?,lift}}, hard(H, rnd) }
-export function forge(D, near) {
+export function forge(D, near) { const it = forgeSteps(D, near); for (;;) { const r = it.next(); if (r.done) return r.value; } }
+// bản chia nhỏ: mỗi lần next() chỉ nặn một ít, để nặn dần giữa các khung hình mà không khựng
+export function* forgeSteps(D, near) {
   const S = new Sculpt(D.bones); D.sculpt(S, near); if (D.bump) S.bump = D.bump; const O = new Out(S), R = rnd32(D.seed || 7), tau = D.tau || 0.03; let body = 0;
-  S.parts.forEach((_, part) => { S.use(part); const h = D.h * (near ? 1 : 1.75) * (part ? 0.72 : 1), M = S.mesh(h), nv = M.pos.length / 3, v0 = O.p.length / 3;
+  for (let part = 0; part < S.parts.length; part++) { S.use(part); const h = D.h * (near ? 1 : 1.75) * (part ? 0.72 : 1), M = S.mesh(h), nv = M.pos.length / 3, v0 = O.p.length / 3;
+  yield;
   for (let i = 0; i < nv; i++) {
+    if (i % 24 === 23) yield;
     let x = M.pos[i * 3], y = M.pos[i * 3 + 1], z = M.pos[i * 3 + 2], n; const L = M.loc[i], e = 0.004, F = (a, b, c) => S.f(a, b, c, L), G = q => nrm([F(x + q, y, z) - F(x - q, y, z), F(x, y + q, z) - F(x, y - q, z), F(x, y, z + q) - F(x, y, z - q)]);
     for (let s = 0; s < 2; s++) { n = G(e); const d = Math.max(-h * 0.5, Math.min(h * 0.5, F(x, y, z))) * 0.9; x -= n[0] * d; y -= n[1] * d; z -= n[2] * d; } n = G(near ? h * 0.35 : h * 0.6);
     // trọng số xương & màu theo khối gần nhất
@@ -103,7 +107,8 @@ export function forge(D, near) {
     let ao = 1; for (const [q, k] of [[0.05, 0.45], [0.14, 0.4], [0.3, 0.3]]) { const r = q * (D.ao || 1); ao *= 1 - k * (1 - Math.min(1, Math.max(0, S.f(x + n[0] * r, y + n[1] * r, z + n[2] * r, S.P, 0) / r))); }
     const pt = D.paint([x, y, z], n, col, part ? 'jaw' : D.bones[T[0][0]][0], ao), c = pt.c.map(v => v * (0.42 + 0.58 * ao)); O.v([x, y, z], n, c, w, pt.fx, D.flow([x, y, z], n));
   }
-  for (const t of M.tri) O.t.push(t + v0); if (!part) body = O.t.length; });
+  for (const t of M.tri) O.t.push(t + v0); if (!part) body = O.t.length; }
+  yield;
   S.use(0);
   // lông: rải theo diện tích, gốc sậm ngọn sáng, pháp tuyến theo da nên mảng sáng tối liền lạc
   if (D.fur) { const T = O.t.slice(0, body), A = []; let sum = 0; for (let i = 0; i < T.length; i += 3) { const a = T[i] * 3, b = T[i + 1] * 3, c = T[i + 2] * 3, P = O.p, u = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2]], v = [P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]], q = cross(u, v); sum += len(...q) * (D.fur.d ? D.fur.d([P[a], P[a + 1], P[a + 2]]) : 1); A.push(sum); }
@@ -111,6 +116,7 @@ export function forge(D, near) {
       const c = f.c ? C(f.c) : [g(O.c, 0), g(O.c, 1), g(O.c, 2)], fl = D.flow(p, n), dn = fl[0] * n[0] + fl[1] * n[1] + fl[2] * n[2], tg = nrm([fl[0] - n[0] * dn, fl[1] - n[1] * dn, fl[2] - n[2] * dn]), jx = (R() - 0.5) * 0.5, B = cross(n, tg), t2 = nrm([tg[0] + B[0] * jx, tg[1] + B[1] * jx, tg[2] + B[2] * jx]), b2 = cross(n, t2), l = f.l * (0.75 + R() * 0.5) * (big > 1 ? 1.15 : 1), wd = f.w * big * (0.8 + R() * 0.4), li = f.lift ?? 0.45;
       const k = I[w.indexOf(Math.max(...w))] * 4, sk = [O.si[k], O.sw[k], O.si[k + 1], O.sw[k + 1], O.si[k + 2], O.sw[k + 2], O.si[k + 3], O.sw[k + 3]], at = (a, s, o) => [0, 1, 2].map(j => p[j] + t2[j] * a * l + b2[j] * s * wd + n[j] * o), fx = [f.g || 0, f.s ?? 0.7, 0], tn = q => nrm([0, 1, 2].map(j => n[j] * 1.2 + b2[j] * q * 0.55 + t2[j] * 0.15)), tone = 0.9 + R() * 0.2;
       const a = O.v(at(0, 1, -0.012), tn(0.6), c.map(q => q * 0.78 * tone), sk, fx, t2), b = O.v(at(0, -1, -0.012), tn(-0.6), c.map(q => q * 0.78 * tone), sk, fx, t2), m = O.v(at(0.45, 0, l * li * 0.55 + 0.004), tn(0), c.map(q => q * tone), sk, fx, t2), e = O.v(at(1, 0, l * li * 0.55), nrm([0, 1, 2].map(j => n[j] + t2[j] * 0.5)), c.map(q => Math.min(1, q * 1.32 * tone + 0.015)), sk, fx, t2); O.t.push(a, m, b, a, e, m, m, e, b); } }
+  yield;
   if (D.hard) D.hard(new Hard(S, O, near), rnd32(99), near);
   return O.geo();
 }

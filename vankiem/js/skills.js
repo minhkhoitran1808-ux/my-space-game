@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { ELEM, SKILLS, SKILL_BY, LINKS, GUARDS, ULTS, REACTIONS, QI_MAX, BREAK, SHIELD, ZONES } from './data.js';
 import { S, emit, rnd, track, discover } from './state.js';
 import { sfx, vib } from './audio.js';
-import { crescentGeo, crescentMat, sigilMesh, flyingSword, setOpacity, FXK, warnDisc, warnLine } from './fxlib.js';
+import { crescentGeo, crescentMat, sigilMesh, flyingSword, setOpacity, FXK, pooled, glowMat, warnDisc, warnLine } from './fxlib.js';
 
 const V3 = THREE.Vector3;
 const LINK_T = 2.5;
@@ -11,7 +11,7 @@ const d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const fwd = y => new V3(Math.sin(y), 0, Math.cos(y));
 const cache = {};
 const once = (k, f) => cache[k] || (cache[k] = f());
-const addMat = (c, o = 0.9) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.7), transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+const addMat = (c, o = 0.9) => glowMat(c, 1.7, o);
 
 // ======================================================================
 // BỘ CHIÊU CỦA MỘT NHÂN VẬT
@@ -136,7 +136,7 @@ export function duelMark(g, u, id, c, yaw, T, W) {
   const Z = Object.prototype.hasOwnProperty.call(ZONES_D, id) && ZONES_D[id]; if (!Z) return; const [kind, a, b, ex = 0, off = 0.24] = Z, mine = u.isPlayer, col = mine ? 0x2fb4e0 : 0xf01818, gy = g.gy, all = T + ex, sideOf = o => o.team === u.team;
   const L = kind === 'line' || kind === 'fan', yaws = kind === 'fan' ? [yaw - off, yaw, yaw + off] : [yaw], from = () => kind === 'at' ? c : u.pos;
   yaws.forEach((y, i) => {
-    const m = L ? warnLine(col, gy, u.pos.x, u.pos.z, y, a, b) : warnDisc(col, gy, from().x, from().z, a), U = m.material.uniforms, sn = Math.sin(y), cs = Math.cos(y), o0 = u.pos.clone(); m.material.fragmentShader = m.material.fragmentShader.replace('vec4(c * a * 1.5, min(a * 0.9, 1.0))', 'vec4(mix(c, uC, 0.8) * min(a, 1.0) * 0.95, min(a, 1.0))'); g.scene.add(m); // sàn đấu sáng màu: vẽ đè hẳn lên chứ không cộng sáng
+    const m = L ? warnLine(col, gy, u.pos.x, u.pos.z, y, a, b, true) : warnDisc(col, gy, from().x, from().z, a, true), U = m.material.uniforms, sn = Math.sin(y), cs = Math.cos(y), o0 = u.pos.clone(); g.scene.add(m); // sàn đấu sáng màu: vẽ đè hẳn lên chứ không cộng sáng
    
     const inside = o => { if (!L) return d2(o.pos, from()) < a + o.r * 0.6; const dx = o.pos.x - o0.x, dz = o.pos.z - o0.z, q = dx * sn + dz * cs; return q > -0.5 && q < a && Math.abs(dx * cs - dz * sn) < b / 2 + o.r * 0.6; };
     g.fx.push({ kind: 'x', mesh: m, t: 0,
@@ -191,11 +191,11 @@ function arc(g, a, b, col, dur = 0.22) {
     const k = i / n, j = i === 0 || i === n ? 0 : 0.45;
     pts.push(new V3(a.x + (b.x - a.x) * k + rnd(-j, j), a.y + (b.y - a.y) * k + rnd(-j, j), a.z + (b.z - a.z) * k + rnd(-j, j)));
   }
-  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: new THREE.Color(col).multiplyScalar(FXK), transparent: true, blending: THREE.AdditiveBlending }));
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), pooled('line', () => new THREE.LineBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending }), m => { m.color.set(col).multiplyScalar(FXK); m.opacity = 1; }));
   fx(g, line, (f, dt) => { f.mesh.material.opacity = 1 - f.t / dur; return f.t >= dur; }, true);
 }
 const spikeGeo = () => once('spike', () => { const c = new THREE.ConeGeometry(0.3, 1.7, 5); c.translate(0, 0.85, 0); return c; });
-const iceMat = () => new THREE.MeshToonMaterial({ color: 0xd8f6ff, emissive: 0x2f7fa8, transparent: true, opacity: 0.92 });
+const iceMat = () => pooled('ice', () => new THREE.MeshToonMaterial({ color: 0xd8f6ff, emissive: 0x2f7fa8, transparent: true }), m => { m.opacity = 0.92; });
 // một vòng gai băng mọc lên rồi lún xuống
 function iceSpikes(g, c, n, r0, r1, big = 1) {
   const grp = new THREE.Group(), m = iceMat();
@@ -223,7 +223,7 @@ function iceSpikes(g, c, n, r0, r1, big = 1) {
 // lốc xoáy: hai lớp trụ xoắn quay ngược chiều
 function whirlMat(col) {
   return new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true,
     uniforms: { uC: { value: new THREE.Color(col) }, uT: { value: 0 }, uOp: { value: 1 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `uniform vec3 uC; uniform float uT, uOp; varying vec2 vUv;
@@ -338,7 +338,7 @@ const CAST = {
     u.castT = 0.35;
     const c = ctx.c.clone(); c.y = g.ground(c.x, c.z);
     const p0 = u.pos.clone(); p0.y += 1.3;
-    const card = new THREE.Mesh(once('talG', () => new THREE.PlaneGeometry(0.42, 0.84)), new THREE.MeshBasicMaterial({ map: talismanTex(), side: THREE.DoubleSide, transparent: true }));
+    const card = new THREE.Mesh(once('talG', () => new THREE.PlaneGeometry(0.42, 0.84)), pooled('tal', () => new THREE.MeshBasicMaterial({ map: talismanTex(), side: THREE.DoubleSide, transparent: true }), m => { m.opacity = 1; }));
     const glow = new THREE.Mesh(once('talGl', () => new THREE.PlaneGeometry(0.9, 1.4)), addMat(ELEM.hoa.c, 0.5));
     card.add(glow); glow.position.z = -0.01;
     card.position.copy(p0);
@@ -650,7 +650,7 @@ function freeze(g, u, T) {
   u.frozenT = T; u.atkT = -1;
   if (!u.iceMesh) {
     const s = Math.max(u.r * 1.25, u.h * 0.55);
-    const m = new THREE.Mesh(once('iceB', () => new THREE.IcosahedronGeometry(1, 1)), new THREE.MeshToonMaterial({ color: 0xcff2ff, emissive: 0x3a8ab8, transparent: true, opacity: 0.55, depthWrite: false }));
+    const m = new THREE.Mesh(once('iceB', () => new THREE.IcosahedronGeometry(1, 1)), pooled('iceB', () => new THREE.MeshToonMaterial({ color: 0xcff2ff, emissive: 0x3a8ab8, transparent: true, depthWrite: false }), m => { m.opacity = 0.55; }));
     m.scale.set(s, u.h * 0.62, s); m.position.y = u.h * 0.48;
     u.root.add(m); u.iceMesh = m;
   }

@@ -1,6 +1,7 @@
 // Vân Kiếm Lục — chiêu của yêu thú Hỏa Diệm Sơn. Đồ nghề chung truyền vào qua H (xem yeuchieu.js).
 import * as THREE from 'three';
 import { rnd } from './state.js';
+import { pooled } from './fxlib.js';
 
 const V3 = THREE.Vector3, TAU = 6.2832, d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), cl = (v, a, b) => Math.min(b, Math.max(a, v)), sst = (a, b, x) => { x = cl((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 const angD = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
@@ -10,9 +11,9 @@ const NOI = 'float h(vec2 q){ return fract(sin(dot(q, vec2(127.1, 311.7))) * 437
 // ---------- lửa ----------
 // cột lửa: ống hở hai đầu, vân lửa cuộn lên, mép ăn mòn dần
 const tubeG = () => once('tube', () => new THREE.CylinderGeometry(0.62, 1, 1, 20, 1, true).translate(0, 0.5, 0));
-const fireM = (rep = 5) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uT: { value: rnd(0, 9) }, uA: { value: 1 }, uR: { value: rep } }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+const fireM = (rep = 5) => pooled('fire', () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uT: { value: rnd(0, 9) }, uA: { value: 1 }, uR: { value: rep } }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
   fragmentShader: `varying vec2 u; uniform float uT, uA, uR; ${NOI} void main(){ float a = abs(u.x - .5) * 2.; vec2 q = vec2(a * uR, u.y * 2. - uT * 2.6); float f = n(q) * .6 + n(q * 2.3 + 4.) * .4, k = f + .55 - u.y * 1.15 - (1. - uA) * .9; if (k < .02) discard; vec3 c = mix(vec3(.75, .08, .01), vec3(1., .42, .05), smoothstep(.02, .3, k)); c = mix(c, vec3(1., .74, .24), smoothstep(.35, .95, k)); gl_FragColor = vec4(c * .86, smoothstep(.02, .16, k) * .92); #include <colorspace_fragment>
-  }`.replace('.92); #include', '.92);\n#include') });
+  }`.replace('.92); #include', '.92);\n#include') }), m => { const U = m.uniforms; U.uT.value = rnd(0, 9); U.uA.value = 1; U.uR.value = rep; });
 export function pillar(g, x, z, r, h = 2.6, life = 0.7) {
   const m = new THREE.Mesh(tubeG(), fireM(Math.max(3, Math.round(r * 3)))), U = m.material.uniforms; m.position.set(x, g.ground(x, z) - 0.1, z); m.rotation.y = rnd(0, TAU); g.scene.add(m);
   g.fx.push({ kind: 'x', mesh: m, t: 0, upd: (f, dt) => { const k = f.t / life; U.uT.value += dt; U.uA.value = 1 - sst(0.45, 1, k); m.scale.set(r * (0.75 + k * 0.35), Math.max(0.05, h * sst(0, 0.22, k)), r * (0.75 + k * 0.35)); if (k >= 1) m.material.dispose(); return k >= 1; } });
@@ -20,9 +21,9 @@ export function pillar(g, x, z, r, h = 2.6, life = 0.7) {
 }
 // vũng nham thạch còn cháy: nhiều vũng chồng nhau cũng chỉ bỏng một lần mỗi nửa giây
 const poolG = () => once('pool', () => new THREE.PlaneGeometry(2.3, 2.3, 6, 6).rotateX(-Math.PI / 2));
-const poolM = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, uniforms: { uT: { value: 0 }, uA: { value: 0 }, uS: { value: rnd(0, 50) } }, vertexShader: 'varying vec2 p; void main(){ p = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+const poolM = () => pooled('lavaPool', () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, uniforms: { uT: { value: 0 }, uA: { value: 0 }, uS: { value: rnd(0, 50) } }, vertexShader: 'varying vec2 p; void main(){ p = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
   fragmentShader: `varying vec2 p; uniform float uT, uA, uS; ${NOI} void main(){ float r = length(p) + (n(p * 3.2 + uS) - .5) * .42, e = uA * 1.02; if (r > e) discard; float a = n(p * 3. + uS + uT * .22), b = n(p * 6. - uT * .3 + uS), c = 1. - smoothstep(.0, .13, abs(a - .5) ), rim = smoothstep(e - .3, e, r); vec3 col = mix(vec3(.2, .05, .03), vec3(.95, .22, .01), max(c, b * .6)); col = mix(col, vec3(1., .6, .1), c * b * 1. + rim * .35); gl_FragColor = vec4(col * .88, .94 * smoothstep(e, e - .1, r)); #include <colorspace_fragment>
-  }`.replace('r)); #include', 'r));\n#include') });
+  }`.replace('r)); #include', 'r));\n#include') }), m => { const U = m.uniforms; U.uT.value = 0; U.uA.value = 0; U.uS.value = rnd(0, 50); });
 export function burn(g, u, x, z, r = 1.3, life = 3, mul = 0.2) {
   const q = poolG().clone(), P = q.attributes.position, y = g.ground(x, z), m = new THREE.Mesh(q, poolM()), U = m.material.uniforms; for (let i = 0; i < P.count; i++) P.setY(i, g.ground(x + P.getX(i) * r, z + P.getZ(i) * r) - y + 0.06); m.position.set(x, y, z); m.scale.set(r, 1, r); m.renderOrder = 1; g.scene.add(m);
   const danger = o => { if (o.team === u.team) return null; const dx = o.pos.x - x, dz = o.pos.z - z, d = Math.hypot(dx, dz); return d > r + o.r * 0.4 ? null : d < 0.1 ? new V3(1, 0, 0) : new V3(dx / d, 0, dz / d); };

@@ -1,12 +1,13 @@
 // Vân Kiếm Lục — bốn yêu thú Thanh Vân Cốc nặn liền khối: Thỏ Yêu, Mộc Linh, Lang Yêu, Hắc Hùng Vương.
 // Mỗi loài: xương, hình khối, màu, lông, phần cứng (sừng vuốt răng mắt) và tư thế cho từng chiêu.
 import * as THREE from 'three';
-import { forge, hideMat, noise3, mix3, sst } from './nan.js';
+import { forge, forgeSteps, hideMat, noise3, mix3, sst } from './nan.js';
 import { YEU2 } from './yeuthu2.js';
 import { YEU3, tuyetLang } from './yeuthu3.js';
 import { YEU4 } from './yeuthu4.js';
 import { YEU5 } from './yeuthu5.js';
 import { YEU6 } from './yeuthu6.js';
+import { YEU7 } from './yeuthu7.js';
 
 const N = noise3, rgb = c => { const k = new THREE.Color(c); return [k.r, k.g, k.b]; }, SD = [1, -1];
 // chân: [hông/vai, khuỷu/gối, cổ chân, đầu mút] cho bên phải; tự lật sang bên trái
@@ -179,7 +180,7 @@ const moc = {
     quat: { t: [0, 0.38, 0.55, 0.66, 1], chestY: [0, -0.95, 0.75, 0.85, 0], spine: [0, 0.05, -0.2, -0.15, 0], r0x: [0, -0.7, -1.25, -1.1, 0], r0z: [0, 1.0, 0.7, 0.2, 0], r1x: [0, -0.3, 0, 0, 0], yaw: [0, -0.2, 0.2, 0.2, 0], jaw: [0, 0.3, 0.6, 0.3, 0] },
   },
 };
-export const YEU = { lang, tho, hung, moc, ...YEU2, ...YEU3, ...YEU4, ...YEU5, ...YEU6, tuyet: tuyetLang(lang) };
+export const YEU = { lang, tho, hung, moc, ...YEU2, ...YEU3, ...YEU4, ...YEU5, ...YEU6, ...YEU7, tuyet: tuyetLang(lang) };
 
 // ---------- vân sáng ôm sát da, hạt bám cổ ----------
 const HX = { onto(p, off = 0) { const S = this.S; let [x, y, z] = p; for (let i = 0; i < 24; i++) { const d = S.f(x, y, z, S.P, 0); if (Math.abs(d) < 0.002) break; const e = 0.01, g = [S.f(x + e, y, z, S.P, 0) - d, S.f(x, y + e, z, S.P, 0) - d, S.f(x, y, z + e, S.P, 0) - d], l = Math.hypot(...g) || 1; x -= g[0] / l * d * 0.8; y -= g[1] / l * d * 0.8; z -= g[2] / l * d * 0.8; } if (off) { const e = 0.01, d = S.f(x, y, z, S.P, 0), g = [S.f(x + e, y, z, S.P, 0) - d, S.f(x, y + e, z, S.P, 0) - d, S.f(x, y, z + e, S.P, 0) - d], l = Math.hypot(...g) || 1; x += g[0] / l * off; y += g[1] / l * off; z += g[2] / l * off; } return [x, y, z]; },
@@ -190,17 +191,30 @@ export const hardMix = H => Object.assign(Object.getPrototypeOf(H), HX);
 
 // ---------- bộ xương & chuyển động ----------
 const CACHE = {}, _m = new THREE.Matrix4(), _a = new THREE.Matrix4(), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _k = new THREE.Vector3(), _e = new THREE.Vector3(), _o = new THREE.Vector3(), _qi = new THREE.Quaternion(), lerp = (a, b, t) => a + (b - a) * t;
-export function yeuGeo(k) { if (!CACHE[k]) { const D = YEU[k], h0 = D.hard; const d2 = { ...D, hard(H, R, n) { hardMix(H); h0(H, R, n); } }; CACHE[k] = [forge(d2, true), forge(d2, false)]; } return CACHE[k]; }
+// CACHE[k] = [hình kỹ, hình gọn]; mỗi hình chỉ nặn khi có chỗ cần
+const def = k => { const D = YEU[k], h0 = D.hard; return { ...D, hard(H, R, n) { hardMix(H); h0(H, R, n); } }; }, slot = k => CACHE[k] ||= [null, null], jobs = [];
+export function yeuGeo(k) { const C = slot(k); C[0] ||= forge(def(k), true); C[1] ||= forge(def(k), false); return C; }
+// xếp hàng nặn dần: i = 0 hình kỹ, 1 hình gọn
+export function yeuWarm(k, i) { if (YEU[k] && !slot(k)[i] && !jobs.some(j => j.k === k && j.i === i)) jobs.push({ k, i, it: null }); }
+// gọi mỗi khung hình, nặn tối đa ms mili giây; trả về true khi hết việc
+export function yeuTick(ms) {
+  const end = performance.now() + ms;
+  while (jobs.length) { const j = jobs[0], C = slot(j.k); if (C[j.i]) { jobs.shift(); continue; } j.it ||= forgeSteps(def(j.k), j.i === 0); const r = j.it.next(); if (r.done) { C[j.i] = r.value; jobs.shift(); } if (performance.now() >= end) break; }
+  return !jobs.length;
+}
+// sang map khác: bỏ hình của những loài không còn gặp ở đây cho nhẹ bộ nhớ
+export function yeuKeep(L) { for (const k in CACHE) if (!L.includes(k)) { for (const g of CACHE[k]) g?.dispose(); delete CACHE[k]; } for (let i = jobs.length - 1; i >= 0; i--) if (!L.includes(jobs[i].k)) jobs.splice(i, 1); }
 const CH = ['y', 'z', 'pitch', 'yaw', 'roll', 'spine', 'chestY', 'neck', 'neckY', 'head', 'headR', 'jaw', 'tail', 'tailY', 'ears', 'ff', 'fx', 'fy', 'fz', 'f0x', 'f0y', 'f0z', 'f1x', 'f1y', 'f1z', 'hy', 'hz', 'air', 'toe', 'dig', 'scrape', 'run', 'shiver', 'core', 'r0x', 'r0z', 'r1x', 'q0x', 'q0z', 'q1x', 'fan', 'beat'];
-export function buildYeu(key, M) {
-  const D = YEU[key], G = yeuGeo(key), g = new THREE.Group(), B = {}, rest = {};
+export function buildYeu(key, M, lazy) { // lazy: dùng hình gọn trước, hình kỹ nặn xong mới thay vào
+  if (lazy) slot(key)[1] ||= forge(def(key), false);
+  const D = YEU[key], G = lazy ? slot(key) : yeuGeo(key), g = new THREE.Group(), B = {}, rest = {};
   for (const [n, p, q] of D.bones) { const b = new THREE.Bone(), o = p ? rest[p] : [0, 0, 0]; rest[n] = q; b.position.set(q[0] - o[0], q[1] - o[1], q[2] - o[2]); b.userData.p = b.position.clone(); (p ? B[p] : g).add(b); B[n] = b; }
-  g.updateMatrixWorld(true); const mat = hideMat(M, D), mesh = new THREE.SkinnedMesh(G[0], mat), sk = new THREE.Skeleton(D.bones.map(b => B[b[0]])); mesh.bind(sk, new THREE.Matrix4()); g.add(mesh); mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, D.height * 0.5, 0), D.height * 1.5); mesh.castShadow = true;
+  g.updateMatrixWorld(true); const mat = hideMat(M, D), mesh = new THREE.SkinnedMesh(G[0] || G[1], mat), sk = new THREE.Skeleton(D.bones.map(b => B[b[0]])); mesh.bind(sk, new THREE.Matrix4()); g.add(mesh); mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, D.height * 0.5, 0), D.height * 1.5); mesh.castShadow = true;
   const legs = D.legs.flatMap(([id, par, sg]) => [0, 1].map(i => { const u = rest[`${id}u${i}`], l = rest[`${id}l${i}`], f = rest[`${id}f${i}`]; return { u: B[`${id}u${i}`], l: B[`${id}l${i}`], f: B[`${id}f${i}`], par: B[par], chest: par === 'chest', front: id === 'a', i, sg, rest: f, L1: Math.hypot(l[1] - u[1], l[2] - u[2]), L2: Math.hypot(f[1] - l[1], f[2] - l[2]), a1: Math.atan2(l[2] - u[2], u[1] - l[1]), a2: Math.atan2(f[2] - l[2], l[1] - f[1]), x: f[0] - u[0] }; }));
-  const c = {}, T = {}; for (const k of CH) c[k] = 0; let ph = Math.random(), far = 0, blinkT = 0, lag = 0, lastYaw = 0, still = D.still ? 1 : 0; const gt = D.gait, u = mat.userData.u, off = gt.hop ? [0.5, 0.58, 0.02, 0] : gt.biped ? [0, 0.5] : null;
+  const c = {}, T = {}; for (const k of CH) c[k] = 0; let ph = Math.random(), far = G[0] ? 0 : 1, blinkT = 0, lag = 0, lastYaw = 0, still = D.still ? 1 : 0; const gt = D.gait, u = mat.userData.u, off = gt.hop ? [0.5, 0.58, 0.02, 0] : gt.biped ? [0, 0.5] : null;
   const S0 = { swing: 0 };
   function anim(st, t, dt, sp) {
-    if (st.lod !== undefined && st.lod !== far) { far = st.lod; mesh.geometry = G[far ? 1 : 0]; }
+    const lod = st.lod || !G[0] ? 1 : 0; if (lod !== far) { far = lod; mesh.geometry = G[lod]; } if (!G[0] && !st.lod) yeuWarm(key, 0);
     const A = st.mode === 'atk' || st.mode === 'cast' ? D.act[st.k] : null; for (const k of CH) T[k] = 0;
     // thở, ngó nghiêng, vẫy đuôi
     const br = Math.sin(t * (D.heavy ? 1.5 : 2.3)); T.spine = br * 0.02; T.neck = br * 0.03; T.y = br * 0.008 * D.height; T.neckY = Math.sin(t * 0.7 + 1) * Math.sin(t * 0.31) * 0.35 * (st.alert || A ? 0.15 : 1); T.tailY = Math.sin(t * (2 + sp)) * 0.25; T.ears = Math.max(0, Math.sin(t * 0.9 + 2) * 4 - 3.2);

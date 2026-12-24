@@ -170,7 +170,7 @@ export function buildNpcs(world, G, heightAt) {
       const dx = c.x - D.x, dz = c.z - D.z, d = Math.hypot(dx, dz);
       const want = d < 6 ? Math.atan2(dx, dz) : D.yaw, df = Math.atan2(Math.sin(want - o.rotation.y), Math.cos(want - o.rotation.y));
       o.rotation.y += df * Math.min(1, dt * 4);
-      const near = d < 13 && !world.lowNpc && (d < 7 || world.npcs?.filter(n => n.d < d).length < 3); N.d = d; live(near, t, dt, d < 9 ? Math.atan2(Math.sin(want - o.rotation.y), Math.cos(want - o.rotation.y)) : null);
+      const near = d < 13 && world.q !== 'ultra' && (d < 7 || world.npcs?.filter(n => n.d < d).length < 3); N.d = d; live(near, t, dt, d < 9 ? Math.atan2(Math.sin(want - o.rotation.y), Math.cos(want - o.rotation.y)) : null);
       mesh.scale.y = 1 + Math.sin(t * 2 + i) * 0.008; mesh.rotation.z = Math.sin(t * 0.9 + i * 2) * 0.012;
       lb.visible = d < 16;
       if (N.m1) { N.m1.position.y = N.m2.position.y = 3.05 + Math.sin(t * 3) * 0.1; }

@@ -1,11 +1,13 @@
 // Vân Kiếm Lục — khởi động
-import { yeuGeo } from './yeuthu.js';
+import { yeuTick } from './yeuthu.js';
+import { loadMap } from './world.js';
 import { Game } from './game.js';
 import { Net } from './net.js';
 import { initUI, hudTick, toast, modal, closeModal, fmt } from './ui.js';
 import { S, on, loadLocal, setState, saveLocal, gainExp, ensureDaily, gainMed } from './state.js';
 import { ZONES, MED } from './data.js';
 import { initAudio, tick as audioTick } from './audio.js';
+import { initGuide, guideTick } from './guide.js';
 
 const $ = id => document.getElementById(id);
 
@@ -35,54 +37,36 @@ function offline(game) {
   $('mb').onclick = e => { if (e.target.dataset.a) { $('mb').onclick = null; S.away = null; gainExp(exp); S.silver += silver; S.iron += iron; const up = gainMed(qi); saveLocal(); closeModal(); game.refreshPlayer(); if (up) toast(`Sinh Lực tăng ${up} tầng, đạt tầng ${S.med.t}`); } };
 }
 
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-function tutorial() {
-  if (S.tutorial) return;
-  S.tutorial = 1; saveLocal();
-  modal(`<h2>Nhập môn</h2>
-    <p>Chào ${S.name ? esc(S.name) : 'đạo hữu'}. Thanh Vân Cốc đầy yêu thú, hãy luyện kiếm tại đây.</p>
-    <div class="card" style="font-size:14px">
-      <div><b>Di chuyển:</b> WASD, hoặc chạm nửa trái màn hình trên điện thoại.</div>
-      <div><b>Chém:</b> chuột trái hoặc nút đỏ lớn, mỗi lần bấm một nhát: quét trái sang phải, quét phải sang trái, rồi đâm tới lao người đánh bật địch.</div>
-      <div><b>Xoay camera:</b> kéo chuột hoặc vuốt nửa phải màn hình.</div>
-      <div><b>Lướt né:</b> Space. Lúc lướt bạn không bị trúng đòn: né trúng thì tăng bậc <b>Né Đòn</b>. Bậc càng cao, vòng đỏ báo chiêu hiện càng sớm. Yếu hơn con quái thì không hiện gì, phải nhìn tư thế của nó.</div>
-      <div><b>Chiêu thức:</b> 1–4, tốn linh lực (thanh xanh). Mỗi chiêu mang một hệ và để lại dấu trên quái. Chiêu khác hệ đánh vào dấu sẽ <b>kích nổ phản ứng</b>, tích Khí tổ hợp (thanh vàng) cho <b>Tuyệt kỹ</b> (R).</div>
-      <div><b>Chiêu nối:</b> khi một nút chiêu sáng viền vàng, bấm ngay để ra chiêu nối, không tốn hồi chiêu. Xem bảng <b>Tâm pháp</b>.</div>
-      <div><b>Tự động:</b> phím T hoặc nút Tự động để treo máy cày cấp.</div>
-    </div>
-    <p>Bạn có sẵn 1.600 Linh thạch và 10 vé Thần Binh: mở <b>Triệu hồi</b> để rước linh thú và thần binh đầu tiên.</p>
-    <div class="acts"><button class="btn gold" data-a="ok">Bắt đầu</button></div>`, false);
-  $('mb').onclick = e => { if (e.target.dataset.a) closeModal(); };
-}
-
-function boot(data) {
+async function boot(data) {
   const local = loadLocal();
   const hot = data && data.S && typeof data.S.lv === 'number' ? data.S : null;
   if (hot && (!local || (hot.savedAt || 0) >= (local.savedAt || 0))) setState(hot);
   else if (local) setState(local);
   ensureDaily();
 
+  try { await loadMap(Math.max(0, Math.min(S.zone, S.unlocked - 1))); } catch (e) { fail('Chưa tải được vùng đất đang chơi. Hãy kiểm tra mạng rồi mở lại game.'); return; }
   let game;
   try { game = new Game($('cv'), $('ov')); }
   catch (e) { fail('Trình duyệt này chưa bật WebGL nên không vẽ được thế giới 3D. Hãy thử Chrome, Edge, Firefox hoặc Safari bản mới.'); return; }
   const net = new Net(game);
   window.__vk = { game, net, S: () => S };
-  initUI(game, net); initAudio();
+  initUI(game, net); initAudio(); initGuide(game);
   game.setQuality(S.set.quality); game.post.setStyle(S.set.style || 'vivid');
   game.startZone(Math.max(0, Math.min(S.zone, S.unlocked - 1)));
 
-  let last = performance.now();
+  let last = performance.now(), next = 0;
   const loop = now => {
+    if (S.set.fps === 30) { if (now < next - 2) { requestAnimationFrame(loop); return; } next = Math.max(next + 1000 / 30, now); } // hẹn giờ cộng dồn để màn 60, 90, 120 Hz đều ra đúng 30
     const real = (now - last) / 1000, dt = Math.min(0.05, real); last = now;
     if (real < 1) game.perfTick(real);
-    try { game.update(dt); hudTick(dt); audioTick(game, dt); } catch (e) { console.error(e); }
+    try { game.update(dt); hudTick(dt); guideTick(dt); audioTick(game, dt); } catch (e) { console.error(e); }
+    yeuTick(S.set.fps === 30 ? 6 : 3); // nặn dần yêu thú, mỗi khung một ít
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
   $('load').style.display = 'none';
-  { const L = S.zone === 1 ? ['homau', 'hung'] : S.unlocked > 1 ? ['hung', 'ho', 'chu', 'gia', 'homau'] : ['hung'], next = () => (window.requestIdleCallback || setTimeout)(() => { yeuGeo(L.shift()); if (L.length) setTimeout(next, 900); }); setTimeout(next, 2500); } // nặn sẵn yêu vương và yêu thú khu sau, từng con một lúc máy rảnh, để khi gặp không khựng
+  setTimeout(async () => { for (let i = 1; i < S.unlocked; i++) await loadMap(i).catch(() => {}); }, 8000); // các map đã mở: tải mã sẵn lúc rảnh để dịch chuyển không phải chờ
 
-  const begin = () => { offline(game); if (!$('modal').classList.contains('open')) tutorial(); };
   if (!S.name) {
     $('start').hidden = false;
     const go = () => {
@@ -91,12 +75,11 @@ function boot(data) {
       S.name = v; saveLocal();
       $('start').hidden = true;
       game.canvas.focus();
-      tutorial();
       net.pushRank();
     };
     $('startBtn').onclick = go;
     $('nameIn').onkeydown = e => { if (e.key === 'Enter') go(); };
-  } else begin();
+  } else offline(game);
 
   // tải tiến trình từ tài khoản: dựng lại nhân vật & khu, bỏ màn đặt tên nếu tài khoản đã có tên
   on('cloudLoaded', () => { if (S.name && !$('start').hidden) { $('start').hidden = true; } game.startZone(Math.max(0, Math.min(S.zone, S.unlocked - 1))); });

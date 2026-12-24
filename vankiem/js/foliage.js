@@ -114,13 +114,13 @@ export class Scatter {
       l.forEach((a, i) => { near.setMatrixAt(i, m.compose(V(a[0], a[1], a[2]), q.setFromAxisAngle(up, a[4]), V(a[3], a[3] * (a[6] || 1), a[3]))); near.setColorAt(i, c.set(a[5])); X += a[0]; Z += a[2]; });
       const far = new THREE.InstancedMesh(treeGeo(kind, false), leafMat(), l.length); far.instanceMatrix = near.instanceMatrix; far.instanceColor = near.instanceColor;
       near.castShadow = true; near.onBeforeShadow = (R, o, c, s, g) => { if (this.w.q !== 'high') g.drawRange.count = g.userData.solid; }; near.onAfterShadow = (R, o, c, s, g) => { g.drawRange.count = Infinity; }; // máy vừa: chỉ thân và lõi tán đổ bóng
-      far.visible = false; for (const o of [near, far]) { o.userData.keep = true; this.G.add(o); }
+      far.visible = false; for (const o of [near, far]) { o.userData.keep = true; if (l.length) o.userData.tree = { kind, near: o === near }; this.G.add(o); }
       this.L.push({ near, far, x: X / l.length, z: Z / l.length, k: kind === 'bush' || kind === 'snowbush' || kind === 'tea' ? 0.62 : 1 });
     }
     this.C.clear(); this.w.anim.push({ o: this, f: (s, t, dt, c) => s.lod(c, dt) }); return this;
   }
   lod(c, dt) {
-    if ((this.t = (this.t || 0) - dt) > 0) return; this.t = 0.25; const R = { high: 60, med: 38, low: 22 }[this.w.q || 'high'];
+    if ((this.t = (this.t || 0) - dt) > 0) return; this.t = 0.25; const R = { high: 60, med: 38, low: 22, ultra: 0 }[this.w.q || 'high'];
     for (const o of this.L) { const d = Math.hypot(o.x - c.x, o.z - c.z), n = d < (R + (o.near.visible ? 4 : 0)) * o.k; o.near.visible = n; o.far.visible = !n && !(o.k < 1 && d > 95); }
   }
 }

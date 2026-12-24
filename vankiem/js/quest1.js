@@ -6,6 +6,7 @@ import { FIRE_Q } from './quest3.js';
 import { prop4, Forge, Lava } from './hoason.js';
 import { prop5, Souls, Seal } from './minhmo.js';
 import { prop6, Glide, Rods } from './thienkhong.js';
+import { prop7, KIT7 } from './thuytrieu.js';
 import { S, emit, on, rnd, ri, pick, gainExp, saveLocal, maxedRealm } from './state.js';
 import { mergeByMat, rig, skinJoin } from './npc.js';
 import { gradMap } from './models.js';
@@ -68,10 +69,10 @@ function prop(kind) {
   else if (kind === 'hom') { const w = tm(0x6a4a38), i = tm(0x8a98a8), c = new THREE.MeshStandardMaterial({ color: 0x9fdcff, emissive: 0x2a6aa8, emissiveIntensity: 0.4, roughness: 0.2, flatShading: true, transparent: true, opacity: 0.75 }); add(new THREE.BoxGeometry(1.4, 0.75, 0.95), w, 0, 0.42, 0).rotation.z = 0.1; add(new THREE.BoxGeometry(1.46, 0.16, 1), w, 0, 0.88, 0).rotation.z = 0.1; for (const s of [-0.45, 0.45]) add(new THREE.BoxGeometry(0.12, 0.95, 1.03), i, s, 0.46, 0).rotation.z = 0.1; for (const [x, z, k] of [[-0.7, 0.4, 0.6], [0.75, -0.3, 0.75], [0.5, 0.5, 0.45], [-0.6, -0.45, 0.5]]) add(new THREE.OctahedronGeometry(0.5, 0), c, x, 0.25, z, [k, k * 1.5, k]); }
   else if (kind === 'tru') { const s = tm(0x5a7a9c), c = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x5ad0ff).multiplyScalar(1.5) }); add(new THREE.CylinderGeometry(0.9, 1.1, 0.5, 6), s, 0, 0.2, 0); add(new THREE.CylinderGeometry(0.42, 0.6, 2.4, 6), s, 0, 1.5, 0); for (let i = 0; i < 3; i++) add(new THREE.TorusGeometry(0.62 - i * 0.07, 0.05, 5, 18).rotateX(Math.PI / 2 + 0.15 * (i - 1)), c, 0, 0.9 + i * 0.65, 0); add(new THREE.OctahedronGeometry(0.5, 0), c, 0, 3.3, 0, [0.8, 1.5, 0.8]); }
   else if (kind === 'lua') { const s = tm(0x6a6a72), w = tm(0x5a3a28); for (let i = 0; i < 8; i++) add(new THREE.IcosahedronGeometry(0.22, 0), s, Math.cos(i * 0.785) * 0.7, 0.12, Math.sin(i * 0.785) * 0.7); for (let i = 0; i < 4; i++) { const o = add(new THREE.CylinderGeometry(0.08, 0.1, 1, 6), w, 0, 0.32, 0); o.rotation.set(0.9, i * 1.57, 0, 'YXZ'); } }
-  else prop4(kind, add, tm) || prop5(kind, add, tm) || prop6(kind, add, tm);
+  else prop4(kind, add, tm) || prop5(kind, add, tm) || prop6(kind, add, tm) || prop7(kind, add, tm);
   mergeByMat(g); return g;
 }
-const HIDE = ['mam', 'track', 'dau', 'sam', 'la', 'nhua', 'ken', 'cui', 'khach'];
+const HIDE = ['mam', 'track', 'dau', 'sam', 'la', 'nhua', 'ken', 'cui', 'khach', 'luoi'];
 const leafAt = (i, t) => { const a = i * 2.4 + t * (0.05 + (i % 3) * 0.02), r = 3 + (i % 4) * 0.7; return [55.5 + Math.cos(a) * r * 1.15, -59.5 + Math.sin(a) * r * 0.8]; };
 const KH = [{ robe: 0xc8b088, robe2: 0x5a4632, hs: 3 }, { robe: 0x9ab0c8, robe2: 0x3a4a6a, sex: 1, hs: 4 }, { robe: 0xd8c0a0, robe2: 0x8a4a3a, hs: 2 }, { robe: 0xa8b890, robe2: 0x4a5a3a, hs: 1 }, { robe: 0xd8a8b0, robe2: 0x7a3a4a, sex: 1, hs: 0 }];
 function khach(i) { const { h } = rig({ look: KH[i % 5], prop: ['hat', 'gourd', 'hat', '', 'gourd'][i % 5] }), g = new THREE.Group(); skinJoin(h.root); g.add(h.root); g.userData.h = h; return g; }
@@ -109,7 +110,7 @@ export class MapQuests {
   }
   prop(k) { return prop(k); }
   // lò rèn và cuộc chạy đua với dung nham: dựng khi tới bước, dọn khi rời bước
-  gear(s, dt) { const k = s?.t === 'forge' ? Forge : s?.t === 'run' ? Lava : s?.t === 'soul' ? Souls : s?.t === 'seal' ? Seal : s?.t === 'glide' ? Glide : s?.t === 'rod' ? Rods : null; if (this.kit && this.kitS !== s) { if (this.kit.on || !this.kit.won || !this.kit.mesh?.visible) { this.kit.end(); this.kit = null; this.objs = []; } else this.objs = []; } if (k && this.kitS !== s) { this.kit?.end(); this.kit = new k(this, s); this.kitS = s; this.objs = this.kit.os || [this.kit.o]; } this.kit?.update(dt); }
+  gear(s, dt) { const k = s?.t === 'forge' ? Forge : s?.t === 'run' ? Lava : s?.t === 'soul' ? Souls : s?.t === 'seal' ? Seal : s?.t === 'glide' ? Glide : s?.t === 'rod' ? Rods : KIT7[s?.t] || null; if (this.kit && this.kitS !== s) { if (this.kit.on || !this.kit.won || !this.kit.mesh?.visible) { this.kit.end(); this.kit = null; this.objs = []; } else this.objs = []; } if (k && this.kitS !== s) { this.kit?.end(); this.kit = new k(this, s); this.kitS = s; this.objs = this.kit.os || [this.kit.o]; } this.kit?.update(dt); }
   ungear() { this.kit?.end(); this.kit = this.kitS = null; }
   reset() { this.ungear(); this.torch?.m.removeFromParent(); this.torch = null; for (const o of this.objs) o.m.removeFromParent(); for (const f of this.fly) f.m.removeFromParent(); this.objs = []; this.fly = []; this.live = null; this.goal = null; this.path = null; this.nav = null; if (this.g.world) this.g.world.night = 0; for (const u of this.g.units) if (u.q) { u.silent = true; u.dead = true; u.deadT = 1; } }
   moveNpc(id, x, z, yaw) { const n = this.npc(id); if (!n) return; n.D.x = x; n.D.z = z; if (yaw !== undefined) n.D.yaw = yaw; n.root.position.set(x, this.g.ground(x, z) + 0.03, z); }
@@ -166,7 +167,7 @@ export class MapQuests {
     if (!o || o.used || this.live || !this.step()) return; const s = this.step(), c = this.cur; if (o.forge) return o.forge.strike(); if (o.on) return o.on(); o.used = true; if (s.t === 'run') { this.goal = null; this.path = null; this.T = 0; return this.kit.pull(); }
     if (s.t === 'fire') { const p = this.g.player; this.torch = { t: s.legs[c.v][2], hp: p.hp, m: this.blaze(0, 0, 0, 0.6) }; this.g.scene.add(this.torch.m); this.goal = null; this.path = null; this.T = 0; emit('toast', `Có lửa rồi! Chạy tới đài trong ${s.legs[c.v][2]} giây`); return; }
     (c.u ||= []).push(o.i);
-    this.g.ring?.(o.pos, 0xffd76a, 2, 0.6); if (s.o === 'dinh') { const f = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.7, 7).translate(0, 1.55, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff9a3a).multiplyScalar(1.6) })); o.m.add(f); o.f = f; } else o.m.visible = !['track', 'la', 'nhua', 'ken', 'dau', 'sam', 'tru', 'xich'].includes(s.o);
+    this.g.ring?.(o.pos, 0xffd76a, 2, 0.6); if (s.o === 'dinh') { const f = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.7, 7).translate(0, 1.55, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff9a3a).multiplyScalar(1.6) })); o.m.add(f); o.f = f; } else o.m.visible = !['track', 'la', 'nhua', 'ken', 'dau', 'sam', 'tru', 'xich', 'luoi'].includes(s.o);
     if (s.o === 'khach' && !c.f.includes(o.i)) { this.real(o); return; }
     if (s.o === 'mam') { o.m.visible = true; o.m.scale.setScalar(1.6); } if (s.o === 'bua') { const f = this.blaze(0, 2.9, 0, 0.42); o.m.add(f); } if (s.o === 'khach' || s.o === 'cui') o.m.visible = false; if (s.o === 'den') this.light(o); if (s.o === 'bia' && this.set.z === 1) { S.q2.map = 1; emit('toast', 'Bản đồ nhỏ đã hiện hết mọi lối trong khe'); }
     const k = s.m?.[c.v]; if (k) { this.live = { m: this.spawn(o.pos, Array.isArray(k) ? k : this.mix(k), { elite: s.elite }), use: 1 }; emit('toast', s.w || 'Yêu thú kéo tới!'); } else this.add();
@@ -249,14 +250,14 @@ export class MapQuests {
     const g = this.g, p = g.player.pos, c = this.cur, q = this.def(), s = this.step(), at = (x, z, l, o) => ({ x, z, l, ...o }), who = id => { const n = this.npc(id); return n && at(n.D.x, n.D.z, n.D.n, { npc: id }); };
     if (!c) { const n = this.next(); return n ? { ...who(n.by), offer: 1 } : at(BOARD.x, BOARD.z, 'Bảng cáo thị', { board: 1, offer: 1 }); }
     if (!s) return who(q.to);
-    const mob = k => { let b = null, bd = 1e9; for (const u of g.units) if (u.kind === 'mob' && !u.dead && (!u.web || k === u.key) && (!k || (k === 'q' ? u.q : u.key === k))) { let d = hyp(u.pos, p); if (g.world.map.walls && !g.los(p, u.pos)) d = d * 2 + 12; if (u === this.mk) d = Math.min(d * 0.5, d - 14); if (d < bd) { bd = d; b = u; } } this.mk = b; return b; }; // giữ con đã chọn, khỏi lưỡng lự giữa hai con cách nhau một bức vách
-    if (s.t === 'kill' || s.t === 'drop') { if (s.at) { const [x, z] = s.at; if (Math.hypot(p.x - x, p.z - z) > 45) return at(x, z, s.x); } const u = mob(s.k); return u ? at(u.pos.x, u.pos.z, MOBS[u.key].n, { mob: 1, k: s.k || '*', late: this.idle > 20 }) : at(p.x, p.z, '', { mob: 1, k: s.k || '*', none: 1 }); }
+    const mob = k => { let b = null, bd = 1e9; for (const u of g.units) if (u.kind === 'mob' && !u.dead && (!u.web || k === u.key) && (!k || (k === 'q' ? u.q : u.key === k))) { let d = hyp(u.pos, p); if (g.world.map.walls && !g.los(p, u.pos)) d = d * 2 + 12; if (u === this.mk) d = Math.min(d * 0.5, d - 14); if (d < bd) { bd = d; b = u; } } this.mk = b; return b; }; // giữ con đã chọn, khỏi lưỡng lự giữa hai con cách nhau một bức vách. atS: đã tới bãi săn rồi thì đuổi được tới 85 trượng, khỏi quay đi quay lại ở mép 45
+    if (s.t === 'kill' || s.t === 'drop') { if (s.at) { const [x, z] = s.at, d = Math.hypot(p.x - x, p.z - z); if (d < 44) this.atS = s; if (d > (this.atS === s ? 85 : 45)) { this.atS = null; return at(x, z, s.x); } } const u = mob(s.k); return u ? at(u.pos.x, u.pos.z, MOBS[u.key].n, { mob: 1, k: s.k || '*', late: this.idle > 20 }) : at(p.x, p.z, '', { mob: 1, k: s.k || '*', none: 1 }); }
     if (this.live && this.alive()) { const u = mob('q'); if (u) return at(u.pos.x, u.pos.z, 'Yêu thú', { mob: 1, k: 'q', late: 1 }); }
     if (s.t === 'use') { let b = null, bd = 1e9; for (const o of this.objs) if (!o.used) { const d = hyp(o.pos, p); if (d < bd) { bd = d; b = o; } } return b && at(b.pos.x, b.pos.z, s.on, { use: b }); }
     if (s.t === 'fire') { const o = this.objs[0], b = s.legs[c.v]?.[1]; return this.torch ? at(b[0], b[1], 'Phong Hỏa Đài', { hold: 4.6 }) : o && at(o.pos.x, o.pos.z, 'Ngọn lửa mồi', { use: o }); }
     if (s.t === 'forge') return at(s.at[0], s.at[1], s.on, { use: this.kit?.o });
     if (s.t === 'run') { const K = this.kit; return !K ? null : K.on ? at(...K.at(K.L + 4), 'Hỏa Thần Miếu', { hold: 1.5 }) : at(K.o.pos.x, K.o.pos.z, 'Đá trấn', { use: K.o }); }
-    if (['soul', 'seal', 'glide', 'rod'].includes(s.t)) return this.kit ? this.kit.goalOf(at, p) : null;
+    if (['soul', 'seal', 'glide', 'rod', 'ebb', 'kenh'].includes(s.t)) return this.kit ? this.kit.goalOf(at, p) : null;
     if (s.t === 'wave') return at(s.at[0], s.at[1], s.x);
     if (s.t === 'escort') { const n = this.npc(s.who || 'ngu'); return at(n.D.x, n.D.z, n.D.n, { hold: 4 }); }
     if (s.t === 'boss') return g.boss ? at(g.boss.pos.x, g.boss.pos.z, MOBS[ZONES[this.set.z].boss].n, { mob: 1, k: 'boss', late: 1 }) : at(...g.world.map.boss, g.world.map.places[g.world.map.places.length - 1].n);

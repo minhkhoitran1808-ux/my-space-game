@@ -2,7 +2,7 @@
 import { CYCLE, SHAPES, openMask, maskOf, cellsOf, sizeOf, evalDan, autoDan, scoreOf } from './dan.js';
 import {
   SLOTS, SLOT_BY, GRADES, SUBS, ITEM_NAMES, GRADE_PREFIX, DIVINE, DIVINE_BY, STORY, Q1, SETS, DUNGEONS, DUN_FREE, MED, medHp, medDef, BEASTS, BEAST_BY, CRAR,
-  TRIB, DAN, GACHA, LEVEL_CAP, PILLS, expNeed, ACH, DAILY, SKILLS, SKILL_BY, GUARDS, PAGES_LEARN, tierCost, TIER_MAX,
+  TRIB, DAN, GACHA, ZONES, LEVEL_CAP, PILLS, expNeed, ACH, DAILY, SKILLS, SKILL_BY, GUARDS, PAGES_LEARN, tierCost, TIER_MAX,
 } from './data.js';
 import { FITS, fitMet, fixFits } from './fits.js';
 import { Q2 } from './quest2.js';
@@ -10,6 +10,7 @@ import { Q3 } from './quest3.js';
 import { Q4 } from './quest4.js';
 import { Q5 } from './quest5.js';
 import { Q6 } from './quest6.js';
+import { Q7 } from './quest7.js';
 
 const KEY = 'vankiem_save_v1';
 export const rnd = (a, b) => a + Math.random() * (b - a);
@@ -39,10 +40,10 @@ export function newSave() {
     ach: {},
     daily: { date: '', prog: {}, claimed: {}, login: false },
     pvp: { rating: 1000, w: 0, l: 0, honor: 0 },
-    set: { autoSalvage: 0, autoPotion: true, quality: 'auto', qv: 1, camShake: true, autoQ: true, style: 'vivid', sfx: 0.8, mus: 0.5, vib: true },
-    tutorial: 0,
+    set: { autoSalvage: 0, autoPotion: true, quality: 'auto', qv: 1, fps: 0, camShake: true, autoQ: true, style: 'vivid', sfx: 0.8, mus: 0.5, vib: true },
+    tutorial: 0, guide: {}, // hướng dẫn: 1 là xong hết, guide giữ các mẹo đã xem
     dun: { date: '', n: 0, clear: {} }, // Bí Cảnh: lượt nhận thưởng trong ngày & số lần thông quan
-    q1: { i: 0, cur: null, n: 0 }, q2: { i: 0, cur: null, n: 0, map: 0, fog: [] }, q3: { i: 0, cur: null, n: 0 }, q4: { i: 0, cur: null, n: 0 }, q5: { i: 0, cur: null, n: 0, g: 0 }, q6: { i: 0, cur: null, n: 0, g: 0 }, // nhiệm vụ map 1: đã xong tới đâu, việc đang làm, số cáo thị đã xong
+    q1: { i: 0, cur: null, n: 0 }, q2: { i: 0, cur: null, n: 0, map: 0, fog: [] }, q3: { i: 0, cur: null, n: 0 }, q4: { i: 0, cur: null, n: 0 }, q5: { i: 0, cur: null, n: 0, g: 0 }, q6: { i: 0, cur: null, n: 0, g: 0 }, q7: { i: 0, cur: null, n: 0, g: 0 }, // nhiệm vụ map 1: đã xong tới đâu, việc đang làm, số cáo thị đã xong
     seen: {}, // nơi đã khám phá trên map
     ne: { n: 0, x: 0 }, // Né Đòn: bậc & điểm luyện
     kiep: 0, // số lần vượt kiếp hụt liên tiếp, bồi thêm Căn Cơ
@@ -90,6 +91,10 @@ function migrate(o) {
   if (!o.q4 || !(o.q4.i >= 0)) o.q4 = d.q4; if (o.q4.cur && !(o.q4.cur.b?.s || Q4[o.q4.cur.k])) o.q4.cur = null;
   if (!o.q5 || !(o.q5.i >= 0)) o.q5 = d.q5; if (o.q5.cur && !(o.q5.cur.b?.s || Q5[o.q5.cur.k])) o.q5.cur = null;
   if (!o.q6 || !(o.q6.i >= 0)) o.q6 = d.q6; if (o.q6.cur && !(o.q6.cur.b?.s || Q6[o.q6.cur.k])) o.q6.cur = null;
+  if (!o.q7 || !(o.q7.i >= 0)) o.q7 = d.q7; if (o.q7.cur && !(o.q7.cur.b?.s || Q7[o.q7.cur.k])) o.q7.cur = null;
+  // hạ yêu vương vùng cuối của bản cũ thì vùng mới mở luôn
+  if (!Array.isArray(o.bossKilled)) o.bossKilled = [];
+  ZONES.forEach((_, i) => { if (o.bossKilled[i] && i + 1 < ZONES.length) o.unlocked = Math.max(o.unlocked, i + 2); });
   // bản 0.4: chất lượng đồ họa tự động cho mọi save cũ
   if (!o.set.qv) { o.set.quality = 'auto'; o.set.qv = 1; }
   o.dan = fixDan(o.dan); fixFits(o);
@@ -177,10 +182,10 @@ export function calcStats(o = {}) {
   if (!o.noMed) { const t = Math.min(MED.max, Math.max(0, S.med?.t | 0)); st.hpP += medHp(t); st.defP += medDef(t); }
   if (!o.noDan) { const a = danEval(lv).add; for (const k in a) st[k] += a[k]; }
   if (!o.noGacha) {
-    // bộ sưu tập: mỗi sao +0,6% Công và Sinh lực
+    // bộ sưu tập: mỗi sao cộng GACHA.star % Công và Sinh lực
     let stars = 0;
     for (const id in S.beasts) stars += S.beasts[id].s;
-    st.atkP += stars * 0.6; st.hpP += stars * 0.6;
+    st.atkP += stars * GACHA.star; st.hpP += stars * GACHA.star;
     for (const id of S.team) {
       const b = BEAST_BY[id]; if (!b) continue;
       const m = beastMult(id), v = CRAR[b.r].b * 100 * m;
@@ -208,8 +213,12 @@ export function power(st) {
   const dps = st.atk * (1 + st.crit / 100 * (st.cdmg / 100 - 1)) * (1 + st.aspd / 100) * (1 + st.skill / 200) * (1 + st.ls / 100);
   return Math.round(dps * 3 + st.atk * st.team * 2.2 + st.hp * 0.25 + st.def * 4);
 }
+// tỉ trọng gacha: so với chính mình nếu không triệu hồi. Ô đang mang đồ gacha thì thay bằng đồ cày được
+// (Địa phẩm, tụt sau cấp nhân vật khoảng 12%, cùng bậc cường hóa: khớp với lượt Auto không gacha) chứ không để trống, vì người không gacha vẫn nhặt được đồ mặc.
+const farmSwap = it => ({ ...it, g: Math.min(it.g, 3), il: Math.max(1, Math.round(S.lv * 0.88)), dv: undefined, src: 'farm', subs: it.subs.slice(0, GRADES[3].subs) });
 export function powerSplit() {
-  const full = power(calcStats()), farm = power(calcStats({ noGacha: true }));
+  const eq = {}; for (const k in S.eq) eq[k] = S.eq[k].src === 'gacha' ? farmSwap(S.eq[k]) : S.eq[k];
+  const full = power(calcStats()), farm = power(calcStats({ noGacha: true, eq }));
   return { full, farm, gacha: Math.max(0, full - farm), share: full ? Math.max(0, 1 - farm / full) : 0 };
 }
 export function powerWith(it) {
@@ -385,10 +394,10 @@ export function enhance(it) {
   return { ok: true, success: false };
 }
 
-// Tế luyện: nâng cấp độ của đồ gacha lên bằng cấp nhân vật (đồ cày thì thay bằng đồ rơi mới)
+// Tế luyện: nâng cấp độ món đồ lên bằng cấp nhân vật. Đồ gacha phẩm nào cũng được, đồ cày thì từ Địa phẩm
 export function refineCost(it) {
   const d = S.lv - it.il;
-  if (it.src !== 'gacha' || d <= 0) return null;
+  if ((it.src !== 'gacha' && it.g < 3) || d <= 0) return null;
   return { silver: Math.round(d * (20 + it.il) * (it.g + 1) * 1.2), iron: Math.ceil(d * Math.max(1, it.g - 1) * 0.6) };
 }
 export function refine(it) {

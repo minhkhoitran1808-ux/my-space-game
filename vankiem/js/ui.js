@@ -302,8 +302,8 @@ let q1Key = '';
 function q1Hud() {
   const el = $('q1'), show = G.q1.on && !G.duel; if (el.hidden === show) { el.hidden = !show; document.body.classList.toggle('hasq1', show); if (!show) { q1Key = ''; $('story').style.marginTop = ''; } } if (!show) return;
   const h = G.q1.hud(), k = h.b + h.t + h.d + !!G.q1.nav + $('story').hidden; if (k === q1Key) return; q1Key = k;
-  el.classList.toggle('ok', !!h.ok); el.classList.toggle('go', !!G.q1.nav); el.innerHTML = `<b>${esc(h.b)}</b><span>${esc(h.t)}${h.d ? ` <i>${h.d}</i>` : ''}</span>`;
-  $('story').style.marginTop = el.offsetHeight + 6 + 'px';
+  el.classList.toggle('ok', !!h.ok); el.classList.toggle('go', !!G.q1.nav); el.title = `${h.b}: ${h.t}`; el.innerHTML = `<b>${esc(h.b)}</b><span>${esc(h.t)}</span>${h.d ? `<i>${h.d}</i>` : ''}`;
+  $('story').style.marginTop = el.offsetHeight + 4 + 'px';
 }
 const q1Reward = q => [`${fmt(G.q1.exp(q))} Tu vi`, rewardText(q.r || {})].filter(Boolean).join(' · ');
 function q1Event(e) {
@@ -336,7 +336,7 @@ function storyHud() {
   if (!show) return;
   const k = S.quest.i + '|' + s.v + s.ready; if (k === storyKey) return; storyKey = k;
   el.classList.toggle('ok', s.ready);
-  el.innerHTML = `<b>${s.q.n}</b><span>${s.ready ? 'Hoàn thành! Bấm để nhận thưởng' : s.q.t + (s.goal > 1 ? ` (${fmt(s.v)}/${fmt(s.goal)})` : '')}</span>`;
+  el.title = `${s.q.n}: ${s.q.t}`; el.innerHTML = `<span>${s.ready ? 'Xong! Nhận thưởng' : s.q.t}</span>${!s.ready && s.goal > 1 ? `<i>${fmt(s.v)}/${fmt(s.goal)}</i>` : ''}`;
 }
 function talk(D) {
   if (!D || G.duel || $('modal').classList.contains('open')) return;
@@ -350,7 +350,7 @@ function talk(D) {
     if (first) S.quest.talk = true;
     const s = storyState();
     if (s) {
-      body = `<p class="say">${first ? 'Ngươi tới rồi. Ta là Lão Mộc, trông coi thôn này. Yêu khí đang lan ra sáu vùng đất, kiếm tu trẻ như ngươi nên bắt đầu từ việc nhỏ.' : s.ready ? 'Làm tốt lắm! Đây là chút lòng thành của thôn.' : s.q.d}</p>
+      body = `<p class="say">${first ? 'Ngươi tới rồi. Ta là Lão Mộc, trông coi thôn này. Yêu khí đang lan ra bảy vùng đất, kiếm tu trẻ như ngươi nên bắt đầu từ việc nhỏ.' : s.ready ? 'Làm tốt lắm! Đây là chút lòng thành của thôn.' : s.q.d}</p>
         <div class="card"><b>${s.q.n}</b><div class="muted">${s.q.t} · ${fmt(s.v)}/${fmt(s.goal)}</div><div class="muted">Thưởng: ${rewardText(s.q.r)}</div></div>`;
       main = s.ready ? '<button class="btn gold" data-n="claim">Nhận thưởng</button>' : s.q.go ? '<button class="btn gold" data-n="go">Đi ngay</button>' : '';
     }
@@ -545,7 +545,7 @@ function pChar(pb, t) {
     pDan(pb, { toast });
   } else if (t === 'cult') {
     pb.innerHTML = `${realmCard()}${neCard()}${medCard()}
-      <h3>Đan dược</h3><div class="list">${PILLS.slice(0, 6).map((n, i) => `<div class="li"><div class="t"><b>${n}</b><span class="muted">Yêu vương ${esc(MOBS[ZONES[i].boss].n)}, tinh anh ${esc(ZONES[i].n)}</span></div><b>${S.pills[i]}</b></div>`).join('')}</div>
+      <h3>Đan dược</h3><div class="list">${PILLS.slice(0, ZONES.length).map((n, i) => `<div class="li"><div class="t"><b>${n}</b><span class="muted">Yêu vương ${esc(MOBS[ZONES[i].boss].n)}, tinh anh ${esc(ZONES[i].n)}</span></div><b>${S.pills[i]}</b></div>`).join('')}</div>
       <h3>Kiếm pháp</h3><div class="card"><p class="muted" style="margin:0 0 8px">Chiêu thức, chiêu nối và tổ hợp ngũ hành nằm trong bảng Tâm pháp.</p><button class="btn sm" id="toSk">Mở Tâm pháp</button></div>`;
     pb.querySelector('#medGo').onclick = () => { closePanel(); G.toggleMed(); };
     pb.querySelector('#toSk').onclick = () => openPanel('skill');
@@ -585,7 +585,7 @@ function itemModal(it) {
       <div class="card" style="margin-top:8px"><b>Cường hóa ${it.e}/${ENH_MAX}</b>
         ${it.e < ENH_MAX ? `<div class="muted">Tỉ lệ ${Math.round(c.rate * 100)}%${it.fs ? ` (đã cộng phúc duyên +${it.fs * 5}%)` : ''} · ${fmt(c.silver)} Bạc · ${c.iron} Tinh thiết (có ${fmt(S.silver)} / ${S.iron})</div><div class="muted">Mỗi cấp +10% chỉ số chính; mỗi 3 cấp một chỉ số phụ tăng. Thất bại không mất cấp, tích phúc duyên.</div>` : '<div class="muted">Đã cường hóa tối đa.</div>'}
         ${msg ? `<p style="margin:6px 0 0;font-weight:700;color:${msg.ok ? '#7aff9a' : '#ff8a7a'}">${msg.t}</p>` : ''}</div>
-      ${it.src === 'gacha' ? (() => { const rc = refineCost(it); return `<div class="card" style="margin-top:8px"><b>Tế luyện</b><div class="muted">Đồ từ Thần Binh Các có thể tế luyện để cấp đồ bằng cấp của bạn, giữ nguyên phẩm, cường hóa và thần thông.</div>${rc ? `<div class="row" style="margin-top:6px"><span class="grow muted">Cấp ${it.il} → ${S.lv} · ${fmt(rc.silver)} Bạc · ${rc.iron} Tinh thiết</span><button class="btn sm gold" data-a="ref" ${S.silver < rc.silver || S.iron < rc.iron ? 'disabled' : ''}>Tế luyện</button></div>` : '<div class="muted" style="margin-top:4px">Đã bằng cấp của bạn.</div>'}</div>`; })() : ''}
+      ${it.src === 'gacha' || it.g > 2 ? (() => { const rc = refineCost(it); return `<div class="card" style="margin-top:8px"><b>Tế luyện</b><div class="muted">Đồ từ Thần Binh Các và đồ cày từ Địa phẩm trở lên có thể tế luyện để cấp đồ bằng cấp của bạn, giữ nguyên phẩm, cường hóa và thần thông.</div>${rc ? `<div class="row" style="margin-top:6px"><span class="grow muted">Cấp ${it.il} → ${S.lv} · ${fmt(rc.silver)} Bạc · ${rc.iron} Tinh thiết</span><button class="btn sm gold" data-a="ref" ${S.silver < rc.silver || S.iron < rc.iron ? 'disabled' : ''}>Tế luyện</button></div>` : '<div class="muted" style="margin-top:4px">Đã bằng cấp của bạn.</div>'}</div>`; })() : ''}
       <div class="acts">
         <button class="btn ghost" data-a="lock">${it.lock ? 'Mở khóa' : 'Khóa'}</button>
         ${!equipped && !it.lock && !it.dv ? `<button class="btn red" data-a="salv">Phân giải (+${salvageValue(it).iron} Tinh thiết)</button>` : ''}
@@ -702,7 +702,7 @@ function pBeast(pb) {
     <p class="muted" style="margin-top:0">Linh thú xuất chiến chiến đấu bên cạnh bạn và cộng chỉ số. Mở ô 2 ở cấp 15, ô 3 ở cấp 30.</p>
     <div class="bst">${[0, 1, 2].map(i => { const id = S.team[i], b = id && BEAST_BY[id]; return i >= slots ? `<div class="bc no"><div style="aspect-ratio:1;display:grid;place-items:center" class="muted">Cấp ${i === 1 ? 15 : 30}</div></div>` : b ? `<button class="bc team" data-id="${b.id}" style="border-color:${CRAR[b.r].c}"><span class="r" style="color:${CRAR[b.r].c}">${CRAR[b.r].n}</span><img src="${beastImg(b)}" alt=""><div class="n">${b.n}</div><div class="st">${'★'.repeat(S.beasts[id].s)}</div></button>` : `<div class="bc"><div style="aspect-ratio:1;display:grid;place-items:center" class="muted">Trống</div></div>`; }).join('')}</div>
     <h3>Bộ sưu tập (${owned}/${BEASTS.length})</h3>
-    <p class="muted" style="margin-top:0">Mỗi sao của mọi linh thú sở hữu: +0,6% Công và Sinh lực.</p>
+    <p class="muted" style="margin-top:0">Mỗi sao của mọi linh thú sở hữu: +${String(GACHA.star).replace('.', ',')}% Công và Sinh lực.</p>
     <div class="bst">${BEASTS.slice().sort((a, b) => b.r - a.r).map(b => { const o = S.beasts[b.id]; return `<button class="bc ${o ? '' : 'no'} ${S.team.includes(b.id) ? 'team' : ''}" data-id="${b.id}" style="border-color:${o ? CRAR[b.r].c : ''}"><span class="r" style="color:${CRAR[b.r].c}">${CRAR[b.r].n}</span>${S.team.includes(b.id) ? '<span class="tm">Xuất</span>' : ''}${canStar(b.id) ? '<span class="dot" style="top:auto;bottom:6px">!</span>' : ''}<img src="${beastImg(b)}" alt=""><div class="n">${b.n}</div><div class="st">${o ? '★'.repeat(o.s) : 'Chưa có'}</div></button>`; }).join('')}</div>`;
   pb.onclick = e => { const b = e.target.closest('[data-id]'); if (b) beastModal(BEAST_BY[b.dataset.id]); };
 }
@@ -1052,7 +1052,8 @@ function bindAcct(pb) {
 function pSet(pb) {
   const s = S.set;
   pb.innerHTML = `<div class="set"><label for="sName">Đạo hiệu</label><input type="text" id="sName" maxlength="16" value="${esc(S.name)}" style="width:180px"></div>
-    <div class="set"><label for="sQ">Đồ họa</label><select id="sQ"><option value="auto">Tự động (khuyên dùng)</option><option value="high">Cao</option><option value="med">Vừa</option><option value="low">Thấp (không bóng đổ, không hậu kỳ)</option></select></div>
+    <div class="set"><label for="sQ">Đồ họa</label><select id="sQ"><option value="auto">Tự động (khuyên dùng)</option><option value="high">Cao</option><option value="med">Vừa</option><option value="low">Thấp (không bóng đổ, không hậu kỳ)</option><option value="ultra">Siêu nhẹ (cho máy yếu)</option></select></div>
+    <div class="set"><label for="sFps">Khung hình</label><select id="sFps"><option value="0">Tối đa máy chạy được</option><option value="30">30 khung hình/giây (mát máy, đỡ pin)</option></select></div>
     <div class="set"><label for="sSty">Phong cách hình ảnh</label><select id="sSty"><option value="vivid">Tiên cảnh rực rỡ</option><option value="ink">Thủy mặc</option></select></div>
     <div class="set"><label for="sPot">Tự dùng Hồi Huyết Đan khi dưới 35% sinh lực</label><input type="checkbox" id="sPot" ${s.autoPotion ? 'checked' : ''}></div>
     <div class="set"><label for="sAQ">Tự động làm cả nhiệm vụ Thanh Vân Cốc</label><input type="checkbox" id="sAQ" ${s.autoQ !== false ? 'checked' : ''}></div>
@@ -1068,10 +1069,11 @@ function pSet(pb) {
     <h3>Dữ liệu</h3><div class="card"><p class="muted" style="margin-top:0">Tiến trình lưu trong trình duyệt này${N.acct?.acct.on ? ' và online theo tài khoản' : N.uid ? ' và trên đám mây của artifact' : ''}. Sao chép mã lưu để chuyển sang máy khác.</p>
       <div class="row" style="flex-wrap:wrap"><button class="btn sm" id="exp">Sao chép mã lưu</button><button class="btn sm ghost" id="imp">Nhập mã lưu</button><button class="btn sm red" id="rst">Chơi lại từ đầu</button></div></div>
     <p class="tip">Vân Kiếm Lục bản ${VERSION}</p>`;
-  pb.querySelector('#sQ').value = s.quality; pb.querySelector('#sSalv').value = s.autoSalvage; pb.querySelector('#sSty').value = s.style || 'vivid';
+  pb.querySelector('#sQ').value = s.quality; pb.querySelector('#sFps').value = s.fps === 30 ? '30' : '0'; pb.querySelector('#sSalv').value = s.autoSalvage; pb.querySelector('#sSty').value = s.style || 'vivid';
   pb.querySelector('#sSty').onchange = e => { s.style = e.target.value; G.post.setStyle(s.style); saveLocal(); };
   pb.querySelector('#sName').onchange = e => { const v = e.target.value.trim().slice(0, 16); if (v) { S.name = v; saveLocal(); toast('Đã đổi đạo hiệu'); } };
-  pb.querySelector('#sQ').onchange = e => { s.quality = e.target.value; G.qNow = null; G.setQuality(s.quality); saveLocal(); };
+  pb.querySelector('#sQ').onchange = e => { s.quality = e.target.value; G.qNow = null; try { localStorage.removeItem('vankiem_q'); } catch (_) { } G.setQuality(s.quality); saveLocal(); };
+  pb.querySelector('#sFps').onchange = e => { s.fps = +e.target.value; G.fpsAcc = G.fpsN = 0; G.fpsWait = 3; saveLocal(); };
   pb.querySelector('#sAQ').onchange = e => { s.autoQ = e.target.checked; saveLocal(); };
   pb.querySelector('#sPot').onchange = e => { s.autoPotion = e.target.checked; saveLocal(); };
   pb.querySelector('#sSalv').onchange = e => { s.autoSalvage = +e.target.value; saveLocal(); };

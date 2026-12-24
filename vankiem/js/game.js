@@ -2,6 +2,7 @@
 import { skinJoin } from './npc.js';
 import * as THREE from 'three';
 import { yeuStep, dirtStep } from './yeuchieu.js';
+import { yeuWarm, yeuKeep } from './yeuthu.js';
 import { bongBoom } from './yeuchieu2.js';
 import { MapQuests } from './quest1.js';
 import { Chests } from './ruong.js';
@@ -14,14 +15,14 @@ import {
 import * as SK from './skills.js';
 import { wield, lookKey, okLook } from './weapon.js';
 import { buildHero, buildCreature } from './models.js';
-import { World, heightAt, BOUND, inVillage } from './world.js';
+import { World, heightAt, BOUND, inVillage, hasMap, loadMap } from './world.js';
 import { Post, U as LOOK } from './look.js';
 import { sfx, vib } from './audio.js';
 import { startMed, stopMed, tickMed, breathe, breathR } from './med.js';
 import { TVIEW } from './trib.js';
 import { VIEWS, VFOV } from './void.js';
 import { eye, sight, autoSees, dodged, watch, hint, fastOf } from './nedon.js';
-import { crescentGeo, crescentMat, sigilMesh, shieldMat, flyingSword, setOpacity, FXK, warnDisc, warnLine, warnWave } from './fxlib.js';
+import { crescentGeo, crescentMat, sigilMesh, shieldMat, flyingSword, setOpacity, FXK, pooled, glowMat, warnDisc, warnLine, warnWave } from './fxlib.js';
 
 const V3 = THREE.Vector3;
 const _v = new V3(), _v2 = new V3();
@@ -56,25 +57,29 @@ class Particles {
     });
     this.pts = new THREE.Points(g, this.mat); this.pts.frustumCulled = false; this.pts.renderOrder = 5;
     scene.add(this.pts);
-    this.c = new THREE.Color();
+    this.c = new THREE.Color(); this.c2 = new THREE.Color(); this.k = 1; this.live = false; this.pts.visible = false;
   }
   emit(x, y, z, o = {}) {
-    const n = o.n ?? 10, spd = o.spd ?? 4, life = o.life ?? 0.7, size = o.size ?? 0.25;
-    this.c.set(o.col ?? 0xffffff);
+    let n = o.n ?? 10; if (this.k < 1) { n *= this.k; n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0); if (!n) return; } this.live = true;
+    const spd = o.spd ?? 4, life = o.life ?? 0.7, size = o.size ?? 0.25;
+    this.c.set(o.col ?? 0xffffff); if (o.col2) this.c2.set(o.col2);
     for (let k = 0; k < n; k++) {
       const i = this.i = (this.i + 1) % this.n, j = i * 3;
       this.pos[j] = x + (Math.random() - 0.5) * (o.spread ?? 0.3); this.pos[j + 1] = y + (Math.random() - 0.5) * (o.spread ?? 0.3); this.pos[j + 2] = z + (Math.random() - 0.5) * (o.spread ?? 0.3);
       const a = Math.random() * Math.PI * 2, e = (Math.random() - 0.3) * Math.PI * (o.flat ? 0.15 : 0.6), s = spd * (0.4 + Math.random() * 0.6);
       this.vel[j] = Math.cos(a) * Math.cos(e) * s + (o.vx || 0); this.vel[j + 1] = Math.sin(e) * s + (o.up ?? 2); this.vel[j + 2] = Math.sin(a) * Math.cos(e) * s + (o.vz || 0);
-      const cc = o.col2 && Math.random() < 0.5 ? new THREE.Color(o.col2) : this.c;
+      const cc = o.col2 && Math.random() < 0.5 ? this.c2 : this.c;
       this.col[j] = cc.r; this.col[j + 1] = cc.g; this.col[j + 2] = cc.b;
       this.life[i] = this.max[i] = life * (0.6 + Math.random() * 0.6);
       this.s0[i] = size * (0.6 + Math.random() * 0.8); this.grav[i] = o.grav ?? 6;
     }
   }
   update(dt) {
+    this.pts.visible = this.live; if (!this.live) return; // không còn hạt nào thì khỏi tính, khỏi gửi lên GPU, khỏi vẽ
+    let alive = false;
     for (let i = 0; i < this.n; i++) {
       if (this.life[i] <= 0) { this.size[i] = 0; continue; }
+      alive = true;
       this.life[i] -= dt;
       const j = i * 3;
       this.vel[j + 1] -= this.grav[i] * dt;
@@ -82,7 +87,7 @@ class Particles {
       this.pos[j] += this.vel[j] * dt; this.pos[j + 1] += this.vel[j + 1] * dt; this.pos[j + 2] += this.vel[j + 2] * dt;
       this.size[i] = this.life[i] > 0 ? this.s0[i] * Math.min(1, this.life[i] / this.max[i] * 1.6) : 0;
     }
-    this.g.attributes.position.needsUpdate = true; this.g.attributes.pcol.needsUpdate = true; this.g.attributes.psize.needsUpdate = true;
+    this.live = alive; this.g.attributes.position.needsUpdate = true; this.g.attributes.pcol.needsUpdate = true; this.g.attributes.psize.needsUpdate = true;
   }
 }
 
@@ -99,7 +104,7 @@ class Trail {
     g.setIndex(idx);
     this.g = g;
     this.mat = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true,
       uniforms: { col: { value: new THREE.Color(0x9fdcff) } },
       vertexShader: 'attribute float alpha; varying float va; void main(){ va=alpha; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
       fragmentShader: 'uniform vec3 col; varying float va; void main(){ vec3 c = mix(col * 2.6, vec3(2.6), smoothstep(0.55, 0.85, va)); gl_FragColor=vec4(c*va, va); }',
@@ -110,7 +115,7 @@ class Trail {
   update(active, base, tip) {
     if (active) { this.pts.unshift([base.clone(), tip.clone()]); if (this.pts.length > this.n) this.pts.pop(); }
     else if (this.pts.length) { this.pts.pop(); if (this.pts.length) this.pts.pop(); }
-    const m = this.pts.length;
+    const m = this.pts.length; this.mesh.visible = m > 1; if (m < 2) return;
     for (let i = 0; i < m; i++) {
       const [b, t] = this.pts[i], f = 1 - i / m;
       this.p.set([b.x, b.y, b.z, t.x, t.y, t.z], i * 6);
@@ -124,7 +129,7 @@ class Trail {
 // ---------- hình khối hiệu ứng dùng chung ----------
 const FXG = {};
 const fxg = (k, f) => FXG[k] || (FXG[k] = f());
-const addMat = (c, o = 0.9) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.7), transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+const addMat = (c, o = 0.9) => glowMat(c, 1.7, o);
 
 // mắt, móng, tai nhỏ không cần đổ bóng: bóng của thân đã che, đỡ được nửa số lệnh vẽ
 function slimShadow(root, R) { root.updateMatrixWorld(true); root.traverse(o => { if (!o.isMesh || !o.castShadow) return; o.geometry.boundingSphere || o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis() < R) o.castShadow = false; }); }
@@ -136,7 +141,7 @@ export class Game {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(55, 1, 0.1, 1000);
-    this.world = new World(this.scene);
+    this.world = new World(this.scene); this.world.view = this.camera;
     this.post = new Post(this.renderer);
     this.post.setStyle(S.set.style || 'vivid');
     this.parts = new Particles(this.scene);
@@ -158,16 +163,20 @@ export class Game {
     on('levelup', () => this.onLevel());
   }
 
-  // 'auto': bắt đầu ở mức Vừa trên máy cảm ứng, Cao trên máy tính; FPS thấp thì tự hạ một bậc
+  // 'auto': bắt đầu ở mức Vừa trên máy cảm ứng, Cao trên máy tính; FPS thấp thì tự hạ một bậc. Máy đã từng phải hạ thì lần sau vào thẳng bậc đó (nhớ trên máy này, 7 ngày)
+  autoStart() {
+    try { const [q, t] = (localStorage.getItem('vankiem_q') || '').split('|'); if (['med', 'low', 'ultra'].includes(q) && Date.now() - t < 6048e5) return q; } catch (e) { }
+    return !matchMedia('(pointer: coarse)').matches ? 'high' : (navigator.deviceMemory || 8) <= 2 ? 'low' : 'med';
+  }
   setQuality(q) {
     this.autoQ = q === 'auto';
-    if (this.autoQ) { q = this.qNow || (matchMedia('(pointer: coarse)').matches ? 'med' : 'high'); this.fpsAcc = 0; this.fpsN = 0; this.fpsWait = 4; }
+    if (this.autoQ) { q = this.qNow || this.autoStart(); this.fpsAcc = 0; this.fpsN = 0; this.fpsWait = 4; }
     this.qNow = q;
     const dpr = window.devicePixelRatio || 1;
-    this.renderer.setPixelRatio(q === 'high' ? Math.min(dpr, 2) : q === 'med' ? Math.min(dpr, 1.25) : 1);
-    this.renderer.shadowMap.enabled = q !== 'low';
+    this.renderer.setPixelRatio(q === 'high' ? Math.min(dpr, 2) : q === 'med' ? Math.min(dpr, 1.25) : q === 'ultra' ? 0.75 : 1);
+    const lo = q === 'low' || q === 'ultra'; this.renderer.shadowMap.enabled = !lo;
     this.world.setShadowQuality(q); this.void?.setQuality(q);
-    this.post.enabled = q !== 'low'; this.post.setHQ(q === 'high');
+    this.post.enabled = !lo; this.parts.k = q === 'ultra' ? 0.45 : 1; this.post.setHQ(q === 'high');
     this.resize();
   }
   // gọi mỗi khung hình với thời gian thực (giây)
@@ -177,10 +186,10 @@ export class Game {
     this.fpsAcc += real; this.fpsN++;
     if (this.fpsAcc < 3) return;
     const fps = this.fpsN / this.fpsAcc; this.fpsAcc = 0; this.fpsN = 0;
-    if (fps < 40 && this.qNow !== 'low') {
-      const nq = this.qNow === 'high' ? 'med' : 'low';
+    if (fps < (S.set.fps === 30 ? 24 : 40) && this.qNow !== 'ultra') {
+      const nq = { high: 'med', med: 'low' }[this.qNow] || 'ultra'; try { localStorage.setItem('vankiem_q', nq + '|' + Date.now()); } catch (e) { }
       this.qNow = nq; this.setQuality('auto'); this.fpsWait = 4;
-      emit('toast', `Đồ họa tự hạ xuống mức ${nq === 'med' ? 'Vừa' : 'Thấp'} cho mượt hơn (${Math.round(fps)} khung/giây)`);
+      emit('toast', `Đồ họa tự hạ xuống mức ${{ med: 'Vừa', low: 'Thấp', ultra: 'Siêu nhẹ' }[nq]} cho mượt hơn (${Math.round(fps)} khung/giây)`);
     }
   }
   resize() {
@@ -424,7 +433,7 @@ export class Game {
   addMob(key, lv, x, z, o = {}) {
     const D = MOBS[key];
     const elite = !!o.elite, boss = !!D.boss;
-    const m = D.arch === 'web' ? webModel() : D.arch === 'cot' ? pillarModel() : D.arch === 'da' ? rockModel() : buildCreature(D.arch, D.look, elite ? 1.35 : 1);
+    const m = D.arch === 'web' ? webModel() : D.arch === 'cot' ? pillarModel() : D.arch === 'da' ? rockModel() : buildCreature(D.arch, D.look, elite ? 1.35 : 1, true);
     if (elite && !m.aura) {
       const aura = new THREE.Mesh(fxg('ring', () => new THREE.RingGeometry(0.6, 0.95, 32)), addMat(0xffc94a, 0.55));
       aura.rotation.x = -Math.PI / 2; aura.position.y = 0.05; aura.scale.setScalar(m.radius * 2.2); m.root.add(aura); m.aura = aura;
@@ -452,6 +461,7 @@ export class Game {
     this.units = this.units.filter(x => x !== u);
   }
   clearAll() {
+    this.wantZone = null;
     stopMed(this); if (this.void) this.void.mix = 0;
     for (const u of this.units.slice()) this.removeUnit(u);
     for (const p of this.projs) this.scene.remove(p.mesh);
@@ -466,6 +476,9 @@ export class Game {
   // CHẾ ĐỘ: VÙNG ĐẤT / LUẬN KIẾM
   // ======================================================================
   startZone(zi) {
+    if (!hasMap(zi)) { this.wantZone = zi; setTimeout(() => { if (this.wantZone === zi) emit('toast', `Đang mở đường tới ${ZONES[zi].n}…`); }, 400);
+      loadMap(zi).then(() => { if (this.wantZone === zi) { this.startZone(zi); saveLocal(); } }).catch(e => { console.error(e); this.wantZone = null; emit('toast', 'Chưa tải được vùng đất này. Hãy kiểm tra mạng rồi thử lại.'); }); return;
+    } // map chưa tải: đứng yên ở map cũ cho tới khi tải xong
     this.clearAll();
     this.mode = 'zone'; this.duel = null;
     S.zone = zi;
@@ -479,7 +492,12 @@ export class Game {
     this.spawnT = 0;
     this.ruong.enter(); this.gorge.enter(); this.q1.enter();
     for (let i = 0; i < 10; i++) this.spawnMob(true);
-    emit('zone', zi);
+    this.warm(zi); emit('zone', zi);
+  }
+  // yêu thú của map này: nặn dần hình kỹ và yêu vương lúc máy rảnh để khi gặp không khựng; bỏ hình của map trước
+  warm(zi) {
+    const Z = ZONES[zi], ks = [...Z.mobs, Z.boss].map(k => MOBS[k]?.look?.yeu).filter(Boolean), b = MOBS[Z.boss]?.look?.yeu, near = this.qNow !== 'ultra';
+    yeuKeep(ks); if (b) yeuWarm(b, 1); if (near) for (const k of ks) yeuWarm(k, 0);
   }
   spawnMob(initial = false) {
     const Z = ZONES[S.zone], p = this.player;
@@ -506,7 +524,7 @@ export class Game {
     const r = Math.hypot(x, z), M = this.world.map; if (M) { if (Math.hypot(p.pos.x - M.boss[0], p.pos.z - M.boss[1]) < 34) [x, z] = M.boss; else for (let i = 0; i < 16 && !M.ok(x, z); i++) { const a = i * 0.8 + p.yaw; x = p.pos.x + Math.sin(a) * 11; z = p.pos.z + Math.cos(a) * 11; } }
     else if (r > BOUND - 6) { x *= (BOUND - 6) / r; z *= (BOUND - 6) / r; }
     this.boss = this.addMob(Z.boss, Z.lv[1] + 2, x, z);
-    this.boss.aggro = true;
+    this.boss.aggro = true; this.toughen(this.boss, ...(this.boss.D.zone || [1, 1]));
     // trận pháp yêu khí dưới chân theo hệ của vùng
     { const B = this.boss, sg = sigilMesh(ELEM[Z.res || 'kiem'].c, B.r * 2.6 + 1.5); sg.position.y = 0.06; B.root.add(sg); B.sigil = sg; }
     this.zoneKills = 0;
@@ -580,7 +598,7 @@ export class Game {
     } else emit('toast', dun ? `Ải ${T.wave}/${F.waves}${T.wave === 3 ? ' · Tinh anh' : ''}` : `Đợt ${T.wave}/${F.waves}`);
     this.parts.emit(0, 1, 2, { n: 60, col: 0x9a6aff, col2: 0xffffff, spd: 10, life: 0.8, size: 0.4 });
   }
-  // Bí Cảnh có phúc duyên cộng dồn nên yêu thú phải cứng hơn ngoài vùng đất
+  // nhân máu và công: yêu vương ở vùng đất (MOBS.zone), yêu thú Bí Cảnh (người chơi có phúc duyên cộng dồn)
   toughen(u, hp, atk) { u.mhp *= hp; u.hp = u.ghp = u.mhp; u.atk *= atk; }
   // ---------- phúc duyên giữa các ải ----------
   offerBless() {
@@ -737,7 +755,7 @@ export class Game {
     } else {
       // mũi đâm: cột sáng mảnh phóng dọc hướng nhìn + vòng xung kích ở mũi
       const geo = fxg('thrust', () => { const g = new THREE.ConeGeometry(0.22, 4.6, 10, 1, true); g.rotateX(Math.PI / 2); g.translate(0, 0, 2.3); return g; });
-      const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(2.2), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+      const mat = glowMat(col, 2.2, 0.9);
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(u.pos.x, y, u.pos.z); mesh.rotation.y = u.yaw; mesh.renderOrder = 6;
       this.scene.add(mesh);
@@ -809,7 +827,7 @@ export class Game {
     const pts = []; let x = p.x + rnd(-2, 2), z = p.z + rnd(-2, 2);
     for (let i = 0; i <= 8; i++) { const k = i / 8; pts.push(new V3(x + (p.x - x) * k + rnd(-0.6, 0.6) * (1 - k), p.y + 14 * (1 - k), z + (p.z - z) * k + rnd(-0.6, 0.6) * (1 - k))); }
     const g = new THREE.BufferGeometry().setFromPoints(pts);
-    const mesh = new THREE.Line(g, new THREE.LineBasicMaterial({ color: col, transparent: true, blending: THREE.AdditiveBlending }));
+    const mesh = new THREE.Line(g, pooled('line', () => new THREE.LineBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending }), m => { m.color.set(col); m.opacity = 1; }));
     this.scene.add(mesh);
     this.fx.push({ kind: 'bolt', mesh, t: 0, own: true });
     this.parts.emit(p.x, p.y + 0.3, p.z, { n: 18, col, col2: 0xffffff, spd: 6, life: 0.4, size: 0.3 });
@@ -1345,7 +1363,7 @@ export class Game {
     const st = u.state;
     u.flash = Math.max(0, u.flash - dt * 6);
     u.model.M.flash(u.flash * (u.model.rig ? 0.5 : 0.8)); st.hurt = u.flash; if (u.flash > 0.95) st.hs = Math.random() < 0.5 ? 1 : -1;
-    if (u.model.rig) st.lod = this.player && d2(u.pos, this.player.pos) > (u.boss ? 34 : { low: 4.5, med: 9 }[this.qNow] || 15) ? 1 : 0;
+    if (u.model.rig) st.lod = this.player && d2(u.pos, this.player.pos) > (u.boss && this.qNow !== 'ultra' ? 34 : { ultra: 0, low: 4.5, med: 9 }[this.qNow] ?? 15) ? 1 : 0;
     u.ghp += (u.hp - u.ghp) * Math.min(1, dt * (u.ghp > u.hp ? 2.5 : 20));
     u.invul -= dt;
     if (u.dead) {
@@ -1453,13 +1471,23 @@ export class Game {
       st.mode = 'idle';
     }
     if (u.kb.lengthSq() > 0.01) { u.pos.addScaledVector(u.kb, dt); u.kb.multiplyScalar(Math.pow(0.02, dt)); }
-    this.bound(u);
-    u.model.anim(st, this.t + u.lv, dt, mv);
-    if (u.model.aura) u.model.aura.rotation.z += dt;
+    this.bound(u); this.animMob(u, st, dt, mv);
+    if (u.model.aura) { u.model.aura.rotation.z += dt; u.model.aura.visible = this.qNow !== 'ultra' || u.elite || u.boss || !this.player || d2(u.pos, this.player.pos) < 11; }
     if (!u.aggro) { st.alert = 0; st.glow = u.elite ? 0.35 : 0; }
     if (u.sigil) { u.sigil.rotation.z -= dt * 0.5; u.sigil.material.opacity = 0.55 + 0.2 * Math.sin(this.t * 2); }
     u.root.position.copy(u.pos); if (u.hop) u.root.position.y += u.hop;
     u.root.rotation.y = u.yaw;
+  }
+  // yêu thú đứng chơi ở xa hoặc sau lưng máy quay: vài khung mới tính dáng một lần, dồn thời gian lại nên nhịp đi không đổi. Đã để ý người chơi thì luôn tính đủ
+  animMob(u, st, dt, mv) {
+    let n = 1;
+    if (u.model.rig && !u.aggro && !u.boss && u.atkT < 0 && this.player) {
+      const d = d2(u.pos, this.player.pos), a = { ultra: 10, low: 15, med: 22 }[this.qNow] || 32, c = this.camera, e = c.matrixWorld.elements;
+      n = d > a * 2 ? 4 : d > a ? 2 : 1;
+      if (d > 14 && (u.pos.x - c.position.x) * -e[8] + (u.pos.z - c.position.z) * -e[10] < -3) n = 5;
+    }
+    u.adt = (u.adt || 0) + dt; u.afr = (u.afr || 0) + 1; if (u.afr < n) return;
+    u.model.anim(st, this.t + u.lv, u.adt, mv); u.adt = 0; u.afr = 0;
   }
   shockAt(p, h = 1) { this.shock = { x: p.x, y: p.y + h, z: p.z, t: 0 }; }
   // ---------- khắc hệ & giáp nguyên tố ----------
