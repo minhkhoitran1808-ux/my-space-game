@@ -1,7 +1,17 @@
 // Vân Kiếm Lục — vật liệu & hình khối cho hiệu ứng chiêu thức (sáng vượt ngưỡng để ăn bloom)
 import * as THREE from 'three';
+import { U, NOISE } from './look.js';
 
 export const FXK = 2.4; // hệ số "HDR" cho màu hiệu ứng cộng sáng
+// bậc Vừa và Cao: hình giàu nét hơn. Bậc Thấp và Siêu nhẹ đi nhánh rẻ, không thêm lệnh vẽ
+export const rich = () => U.uDet.value > 0;
+// hoà màu của hiệu ứng: vẫn sáng rực nhưng che bớt nền, để trên sân sáng màu còn giữ được sắc của hệ chứ không cháy trắng.
+// Phần alpha của khung hình giảm theo, nhờ đó nét viền mực của vật phía sau không đâm xuyên qua hiệu ứng.
+export const GLOW = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor };
+const cover = (m, k, key, extra = '') => { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', `${extra} gl_FragColor.rgb *= gl_FragColor.a; gl_FragColor.a *= ${k.toFixed(2)};`); }; m.customProgramCacheKey = () => 'fxc' + key; return m; };
+// sắc đậm của một màu: thân hiệu ứng dùng sắc này, lõi mới ngả trắng
+const DEEP = 'vec3 vkDeep(vec3 c){ float m = max(c.r, max(c.g, c.b)); return mix(c, c * c / max(m, 0.05), 0.75); }';
+const deep = c => { const m = Math.max(c.r, c.g, c.b, 0.05), f = v => v * 0.25 + v * v / m * 0.75; return c.setRGB(f(c.r), f(c.g), f(c.b)); };
 const cache = {};
 const once = (k, f) => cache[k] || (cache[k] = f());
 
@@ -16,7 +26,7 @@ export function pooled(key, make, reset) {
   m.__idle = false; m.visible = true; if (m.userData.op0 !== undefined) delete m.userData.op0;
   reset?.(m); return m;
 }
-export const glowMat = (c, k, o) => pooled('add', () => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true }), m => { m.color.set(c).multiplyScalar(k); m.opacity = o; });
+export const glowMat = (c, k, o) => pooled('add', () => cover(new THREE.MeshBasicMaterial({ ...GLOW, side: THREE.DoubleSide, forceSinglePass: true }), 0.45, 'add'), m => { m.color.set(c).multiplyScalar(k); m.opacity = o; });
 
 // lưỡi trăng khuyết: dày ở giữa, nhọn hai đầu. e = 1 ở mép ngoài, 0 ở mép trong
 export function crescentGeo(vertical = false) {
@@ -39,44 +49,64 @@ export function crescentGeo(vertical = false) {
 }
 export function crescentMat(col, op = 1) {
   return pooled('cres', () => new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true,
-    uniforms: { uC: { value: new THREE.Color(col) }, uOp: { value: op } },
+    ...GLOW, side: THREE.DoubleSide, forceSinglePass: true,
+    uniforms: { uC: { value: new THREE.Color(col) }, uOp: { value: op }, uDet: U.uDet, uTime: U.uTime },
     vertexShader: 'attribute vec2 ek; varying vec2 v; void main(){ v = ek; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform vec3 uC; uniform float uOp; varying vec2 v;
+    fragmentShader: `uniform vec3 uC; uniform float uOp, uDet, uTime; varying vec2 v; ${NOISE} ${DEEP}
       void main(){ float e = v.x, k = v.y;
-        float tip = smoothstep(0.0, 0.25, k) * smoothstep(1.0, 0.7, k);
-        vec3 c = mix(uC * ${FXK.toFixed(1)} * (0.55 + 0.45 * e), vec3(3.0), smoothstep(0.75, 1.0, e) * 0.85);
-        float a = (0.5 + 0.5 * e) * tip * uOp;
-        gl_FragColor = vec4(c * a, a); }`,
+        float tip = smoothstep(0.0, 0.25, k) * smoothstep(1.0, 0.7, k), a; vec3 c, d = vkDeep(uC);
+        if (uDet > 0.0) { // tơ kiếm khí chạy dọc lưỡi, mép ngoài nóng trắng, tan rã từ phía trong ra
+          float n = vkNoise(vec2(k * 4.0 - uTime * 5.0, e * 13.0)) * 0.6 + vkNoise(vec2(k * 11.0 - uTime * 9.0, e * 31.0)) * 0.4;
+          float edge = smoothstep(0.8, 0.93, e), gone = smoothstep(0.0, 0.3, e * 0.75 + n * 0.5 - (1.0 - uOp) * 1.15);
+          a = (smoothstep(0.0, 0.7, e) * (0.4 + 0.9 * n) + edge * 0.5) * tip * gone * min(uOp * 2.0, 1.0);
+          c = mix(d * 1.6, uC * 2.0, smoothstep(0.45, 0.9, e * n * 1.6)); c = mix(c, vec3(2.9), edge * smoothstep(1.0, 0.95, e) * 0.85 + edge * 0.1);
+        } else { a = (0.5 + 0.5 * e) * tip * uOp; c = mix(d * 1.3, vec3(1.6), smoothstep(0.75, 1.0, e) * 0.85); }
+        a = min(a, 1.0); gl_FragColor = vec4(c * a, a * 0.7); }`,
   }), m => { m.uniforms.uC.value.set(col); m.uniforms.uOp.value = op; });
 }
 
-// trận pháp phù văn vẽ bằng canvas (vòng tròn đôi, lục mang tinh, khắc vạch)
-export function sigilTex() {
-  return once('sigil', () => {
+// hệ của một màu, để chọn hoa văn: 0 kiếm, 1 lôi, 2 băng, 3 hỏa, 4 phong
+const _c = new THREE.Color(), _h = {};
+export function kindOf(col) {
+  if (col === 0x9fe8ff) return 0; _c.set(col).getHSL(_h, THREE.SRGBColorSpace); if (_h.s < 0.25) return 0; const h = _h.h * 360;
+  return h < 38 || h > 340 ? 3 : h > 245 && h < 330 ? 1 : h > 185 && h <= 245 ? 2 : h > 85 && h <= 165 ? 4 : 0;
+}
+// trận pháp vẽ bằng canvas: vòng khắc vạch, tám quẻ, và hoa văn riêng của từng hệ ở giữa
+export function sigilTex(kind = 0) {
+  return once('sigil' + kind, () => {
     const S = 512, c = document.createElement('canvas'); c.width = c.height = S;
-    const g = c.getContext('2d'), m = S / 2;
-    g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineCap = 'round';
-    const circ = (r, w) => { g.lineWidth = w; g.beginPath(); g.arc(m, m, r, 0, Math.PI * 2); g.stroke(); };
-    circ(240, 7); circ(222, 3); circ(150, 5); circ(60, 4);
-    // vạch khắc giữa hai vòng ngoài
-    for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2, l = i % 4 ? 6 : 12; g.lineWidth = i % 4 ? 2 : 4; g.beginPath(); g.moveTo(m + Math.cos(a) * (222 - l), m + Math.sin(a) * (222 - l)); g.lineTo(m + Math.cos(a) * 222, m + Math.sin(a) * 222); g.stroke(); }
-    // lục mang tinh
-    g.lineWidth = 4;
-    for (const off of [0, Math.PI / 3]) { g.beginPath(); for (let i = 0; i <= 3; i++) { const a = off + i / 3 * Math.PI * 2 - Math.PI / 2; const x = m + Math.cos(a) * 150, y = m + Math.sin(a) * 150; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
-    // ký hiệu nhỏ quanh vòng giữa (nét kiếm chéo)
-    for (let i = 0; i < 12; i++) {
-      const a = i / 12 * Math.PI * 2, x = m + Math.cos(a) * 186, y = m + Math.sin(a) * 186;
-      g.save(); g.translate(x, y); g.rotate(a + Math.PI / 2); g.lineWidth = 3;
-      g.beginPath(); g.moveTo(0, -14); g.lineTo(0, 14); g.moveTo(-7, -4); g.lineTo(7, -4); g.stroke();
-      g.beginPath(); g.arc(0, 10, 3, 0, Math.PI * 2); g.fill(); g.restore();
+    const g = c.getContext('2d'), m = S / 2, T = Math.PI * 2;
+    g.translate(m, m); g.strokeStyle = g.fillStyle = '#fff'; g.lineCap = g.lineJoin = 'round';
+    const circ = (r, w) => { g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, T); g.stroke(); };
+    const line = (w, ...p) => { g.lineWidth = w; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); };
+    const spin = (n, f, o = 0) => { for (let i = 0; i < n; i++) { g.save(); g.rotate(o + i / n * T); f(i); g.restore(); } };
+    const L = g.createRadialGradient(0, 0, 90, 0, 0, 250); L.addColorStop(0, '#fff0'); L.addColorStop(0.82, '#ffffff1a'); L.addColorStop(1, '#fff0'); g.fillStyle = L; g.fillRect(-m, -m, S, S); g.fillStyle = '#fff'; // quầng nhạt sát vòng ngoài
+    circ(243, 7); circ(230, 2); circ(176, 4); circ(168, 1.5);
+    spin(72, i => line(i % 6 ? 2 : 5, [0, -230], [0, i % 6 ? -223 : -216]));
+    // tám quẻ ở vành giữa
+    const Q = [7, 3, 5, 1, 0, 4, 2, 6];
+    spin(8, i => { for (let j = 0; j < 3; j++) { const y = -187 - j * 11; if (Q[i] >> j & 1) line(6, [-19, y], [19, y]); else { line(6, [-19, y], [-6, y]); line(6, [6, y], [19, y]); } } });
+    spin(8, () => { g.beginPath(); g.moveTo(0, -210); g.lineTo(5, -199); g.lineTo(0, -188); g.lineTo(-5, -199); g.fill(); }, T / 16);
+    if (kind === 1) { // lôi: sao chớp gãy khúc
+      spin(6, () => { line(5, [0, -164], [-17, -112], [9, -104], [-9, -52]); line(2, [9, -104], [34, -84], [28, -66]); }); circ(48, 5); spin(3, () => line(3, [0, -44], [38, 22]));
+    } else if (kind === 2) { // băng: bông tuyết sáu cánh
+      spin(6, () => { line(5, [0, 0], [0, -160]); for (const [y, l] of [[-60, 24], [-95, 34], [-128, 20]]) line(4, [-l, y - l * 0.62], [0, y], [l, y - l * 0.62]); }); spin(6, () => line(3, [0, -46], [40, -23])); spin(6, () => line(2, [-26, -150], [0, -112], [26, -150]), T / 12);
+    } else if (kind === 3) { // hỏa: hai lớp cánh lửa uốn
+      const fl = (r, h, w) => { g.beginPath(); g.moveTo(-w, -r); g.bezierCurveTo(-w * 1.3, -r - h * 0.5, w * 0.5, -r - h * 0.55, w * 0.1, -r - h); g.bezierCurveTo(w * 1.5, -r - h * 0.6, w * 1.4, -r - h * 0.2, w, -r); g.stroke(); };
+      g.lineWidth = 5; spin(8, () => fl(78, 84, 24)); g.lineWidth = 3; spin(8, () => fl(52, 46, 14), T / 16); circ(74, 2); circ(46, 5); spin(3, () => line(3, [0, -42], [36, 21]));
+    } else if (kind === 4) { // phong: luồng xoáy
+      spin(6, () => { for (const [a, w] of [[0, 5], [0.17, 2.5]]) { g.lineWidth = w; g.beginPath(); for (let i = 0; i <= 26; i++) { const k = i / 26, r = 30 + 132 * k, t = a + k * 2.1; i ? g.lineTo(Math.cos(t) * r, Math.sin(t) * r) : g.moveTo(Math.cos(t) * r, Math.sin(t) * r); } g.stroke(); } }); circ(28, 4);
+    } else { // kiếm: tám lưỡi kiếm chĩa ra trên nền sao tám cánh
+      for (const o of [0, T / 8]) { g.lineWidth = 2.5; g.beginPath(); for (let i = 0; i < 4; i++) { const a = o + i / 4 * T; g.lineTo(Math.cos(a) * 166, Math.sin(a) * 166); } g.closePath(); g.stroke(); }
+      spin(8, i => { const l = i % 2 ? 122 : 158; g.beginPath(); g.moveTo(0, -l); g.lineTo(8, -l + 22); g.lineTo(6, -66); g.lineTo(-6, -66); g.lineTo(-8, -l + 22); g.closePath(); g.lineWidth = 3; g.stroke(); line(2, [0, -l + 16], [0, -70]); line(6, [-16, -62], [16, -62]); line(5, [0, -60], [0, -44]); }); circ(38, 4); circ(28, 2);
     }
     const t = new THREE.CanvasTexture(c); t.anisotropy = 4;
     return t;
   });
 }
-export function sigilMesh(col, size = 4) {
-  const m = new THREE.Mesh(once('sigG', () => new THREE.PlaneGeometry(1, 1)), pooled('sigil', () => new THREE.MeshBasicMaterial({ map: sigilTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), k => { k.color.set(col).multiplyScalar(FXK * 0.8); k.opacity = 0; }));
+export function sigilMesh(col, size = 4, kind = kindOf(col)) {
+  // hiện ra từ tâm lan tới viền, lúc tan thì thu về
+  const m = new THREE.Mesh(once('sigG', () => new THREE.PlaneGeometry(1, 1)), pooled('sigil', () => cover(new THREE.MeshBasicMaterial({ map: sigilTex(), ...GLOW }), 0.6, 'sig', 'gl_FragColor.a *= smoothstep(0.0, 0.12, opacity * 4.0 - length(vMapUv - 0.5) * 2.0);'), k => { k.map = sigilTex(rich() ? kind : 0); k.color.set(col); deep(k.color).multiplyScalar(FXK * 0.75); k.opacity = 0; }));
   m.rotation.x = -Math.PI / 2; m.scale.setScalar(size * 2);
   return m;
 }
@@ -84,43 +114,168 @@ export function sigilMesh(col, size = 4) {
 // bong bóng hộ thể: sáng ở viền theo fresnel, gợn sóng chạy
 export function shieldMat(col) {
   return pooled('shield', () => new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { uC: { value: new THREE.Color(col) }, uT: { value: 0 }, uOp: { value: 1 } },
+    ...GLOW,
+    uniforms: { uC: { value: new THREE.Color(col) }, uT: { value: 0 }, uOp: { value: 1 }, uDet: U.uDet },
     vertexShader: 'varying vec3 n; varying vec3 vd; varying vec3 lp; void main(){ lp = position; vec4 mv = modelViewMatrix * vec4(position, 1.0); n = normalize(normalMatrix * normal); vd = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
-    fragmentShader: `uniform vec3 uC; uniform float uT, uOp; varying vec3 n; varying vec3 vd; varying vec3 lp;
+    fragmentShader: `uniform vec3 uC; uniform float uT, uOp, uDet; varying vec3 n; varying vec3 vd; varying vec3 lp; ${DEEP}
       void main(){ float f = pow(1.0 - abs(dot(n, vd)), 2.2);
         float band = smoothstep(0.85, 1.0, sin(lp.y * 9.0 - uT * 5.0)) * 0.35;
-        float a = (f * 0.9 + band * (0.3 + f) + 0.04) * uOp;
-        gl_FragColor = vec4(uC * ${FXK.toFixed(1)} * a, a); }`,
+        float a = (f * 0.9 + band * (0.3 + f) + 0.04) * uOp; vec3 c = vkDeep(uC) * 1.9;
+        if (uDet > 0.0) { // vảy linh quang xếp lớp, từng đợt sáng chạy từ chân lên đỉnh
+          vec3 q = normalize(lp); vec2 u = vec2(atan(q.z, q.x) * 2.2282, q.y * 5.0); float w = smoothstep(0.97, 0.7, abs(q.y));
+          float d = 9.0, id = 0.0; for (int j = 0; j < 2; j++) { float r = floor(u.y) + float(j); vec2 o = vec2(fract(u.x + mod(r, 2.0) * 0.5) - 0.5, (u.y - r) * 0.62 + 0.12); float l = length(o); if (l < 0.62 && d > 8.0) { d = l; id = r; } }
+          float rim = smoothstep(0.46, 0.6, d) * step(d, 8.0) * w, run = pow(0.5 + 0.5 * sin(q.y * 4.0 - uT * 4.0), 6.0);
+          a = (f * 1.05 + rim * (0.16 + 0.5 * run + 0.35 * f) + run * 0.07 + 0.03) * uOp; c = mix(c, uC * 1.2 + 1.5, clamp(f * f * 0.8 + rim * run * 0.6, 0.0, 1.0));
+        }
+        a = min(a, 1.0); gl_FragColor = vec4(c * a, a * 0.55); }`,
   }), m => { m.uniforms.uC.value.set(col); m.uniforms.uT.value = 0; m.uniforms.uOp.value = 1; });
 }
 
-// tia sét: dải sáng chữ thập chạy qua các điểm, thon dần về cuối; nhìn từ hướng nào cũng thấy bề dày
+// lưới gộp màu theo đỉnh (rgb + độ đậm) cho sét, phi kiếm, hỏa châm, hỏa long: mỗi thứ một lệnh vẽ, chung một vật liệu
+const vMat = () => pooled('fs', () => cover(new THREE.MeshBasicMaterial({ vertexColors: true, ...GLOW, side: THREE.DoubleSide, forceSinglePass: true }), 0.8, 'v'), m => { m.color.set(0xffffff); m.opacity = 1; });
+class Build {
+  constructor() { this.p = []; this.c = []; this.i = []; }
+  get n() { return this.p.length / 3; }
+  v(x, y, z, c, a = 1) { this.p.push(x, y, z); this.c.push(c.r, c.g, c.b, a); return this.n - 1; }
+  // dải nhiều cột: rows[i] = mảng các đỉnh [x, y, z, màu, độ đậm]
+  strip(rows) { const b = this.n, w = rows[0].length; for (const r of rows) for (const q of r) this.v(...q); for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < w - 1; j++) { const a = b + i * w + j; this.i.push(a, a + 1, a + w, a + 1, a + w + 1, a + w); } }
+  // ghép một hình có sẵn; f(x, y, z) trả [màu, độ đậm]
+  geo(g, f) { const P = g.attributes.position, b = this.n; for (let i = 0; i < P.count; i++) this.v(P.getX(i), P.getY(i), P.getZ(i), ...f(P.getX(i), P.getY(i), P.getZ(i))); for (let i = 0, I = g.index, n = I ? I.count : P.count; i < n; i++) this.i.push(b + (I ? I.getX(i) : i)); g.dispose(); }
+  done() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 4)); g.setIndex(this.i); return g; }
+}
+export const hue = (col, k = 1, d = true) => { const c = new THREE.Color(col); return (d ? deep(c) : c).multiplyScalar(k); };
+const HOT = new THREE.Color(3, 3, 3);
+
+// tia sét: hai dải chéo nhau nên nhìn từ hướng nào cũng thấy bề dày. Bậc Vừa và Cao có lõi trắng, quầng mềm và nhánh con
 export function boltMesh(pts, col, w = 0.09) {
-  const pos = [], idx = [], n = pts.length;
-  for (const [dx, dy, dz] of [[1, 0, 0], [0, 0.7, 0.7]]) {
-    const b = pos.length / 3;
-    pts.forEach((p, i) => { const k = w * (1 - 0.5 * i / (n - 1)); pos.push(p.x - dx * k, p.y - dy * k, p.z - dz * k, p.x + dx * k, p.y + dy * k, p.z + dz * k); });
-    for (let i = 0; i < n - 1; i++) { const a = b + i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const B = new Build(), body = hue(col, 2), core = HOT.clone().lerp(body, 0.15), R = rich();
+  const run = (P, w0, halo) => {
+    const n = P.length; for (const [dx, dy, dz] of [[1, 0, 0], [0, 0.7, 0.7]]) B.strip(P.map((p, i) => {
+      const k = w0 * (1 - 0.5 * i / (n - 1)), at = (q, c, a) => [p.x + dx * k * q, p.y + dy * k * q, p.z + dz * k * q, c, a];
+      return halo ? [at(-halo, body, 0), at(-0.9, body, 0.6), at(0, core, 1), at(0.9, body, 0.6), at(halo, body, 0)] : [at(-1, core, 1), at(1, core, 1)];
+    }));
+  };
+  run(pts, w, R ? 4.5 : 0);
+  if (R && pts.length > 4) for (let b = 0; b < 3; b++) { // nhánh con tách khỏi thân rồi chúc theo hướng đánh
+    const i = 1 + Math.floor(Math.random() * (pts.length - 3)), a = pts[i], d = pts[i + 1].clone().sub(a), l = d.length(), P = [a.clone()]; let q = a.clone(); const side = new THREE.Vector3(Math.random() - 0.5, (Math.random() - 0.5) * 0.4, Math.random() - 0.5).normalize().multiplyScalar(l * 0.7);
+    for (let j = 1; j < 4; j++) { q = q.clone().addScaledVector(d, 0.42).addScaledVector(side, 0.55); q.x += (Math.random() - 0.5) * l * 0.35; q.z += (Math.random() - 0.5) * l * 0.35; P.push(q); } run(P, w * 0.5, 4);
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
-  return new THREE.Mesh(g, glowMat(col, FXK, 1));
+  return new THREE.Mesh(B.done(), vMat());
 }
 
-// phi kiếm: lưỡi + chắn + chuôi + vệt sáng phía trên, gộp thành một lưới (một lệnh vẽ), màu nướng sẵn vào đỉnh
-const swordGeo = col => once('fs' + col, () => {
-  const hc = new THREE.Color(col).multiplyScalar(FXK), pos = [], cl = [], idx = [];
-  const put = (g, c, k = 1, fade = null) => { const p = g.attributes.position, b = pos.length / 3; for (let i = 0; i < p.count; i++) { const f = fade ? fade(p.getY(i)) * k : k; pos.push(p.getX(i), p.getY(i), p.getZ(i)); cl.push(c.r * f, c.g * f, c.b * f); } for (const i of g.index.array) idx.push(i + b); g.dispose(); };
-  const box = (x, y, z, up) => { const b = new THREE.BoxGeometry(x, y, z); b.translate(0, up, 0); return b; };
-  put(box(0.11, 1.5, 0.03, 0.75), new THREE.Color(3, 3, 3).lerp(hc, 0.4)); put(box(0.4, 0.07, 0.08, -0.02), hc); put(box(0.06, 0.32, 0.06, -0.2), hc, 0.9);
+// phi kiếm: lưỡi vát có sống, chắn tay cong, chuôi và vệt sáng, gộp thành một lưới (một lệnh vẽ)
+const swordGeo = (col, R) => once('fs' + col + R, () => {
+  const B = new Build(), body = hue(col, 1.45), dark = hue(col, 1.05), core = HOT.clone().lerp(body, 0.35), edge = HOT.clone().lerp(body, 0.12);
+  // lưỡi: mặt cắt hình thoi, thuôn dần rồi nhọn
+  const st = R ? [[0, 0.055], [0.1, 0.082], [0.9, 0.066], [1.28, 0.07], [1.5, 0]] : [[0, 0.075], [1.25, 0.065], [1.5, 0]];
+  if (!R) B.strip(st.map(([y, w]) => [[-w, y, 0, edge], [0, y, w * 0.32, core], [w, y, 0, edge], [0, y, -w * 0.32, core], [-w, y, 0, edge]]));
+  else for (const z of [1, -1]) B.strip(st.map(([y, w]) => [[-w, y, 0, HOT], [-w * 0.72, y, w * 0.12 * z, body], [-0.001, y, w * 0.32 * z, body], [0.001, y, w * 0.32 * z, dark], [w * 0.72, y, w * 0.12 * z, dark], [w, y, 0, edge]])); // một bên sáng một bên tối cho rõ sống kiếm
+  if (R) { // rãnh sáng dọc sống kiếm, quầng quanh lưỡi, chắn tay cánh én, ngọc và chuôi
+    for (const z of [0.029, -0.029]) B.strip([[-0.012, 0.08], [-0.011, 1.05], [0, 1.2]].map(([x, y]) => [[x, y, z, HOT], [-x, y, z, HOT]]));
+    for (const r of [0, 1]) B.strip([[-0.12, 0], [0.1, 0.5], [1.25, 0.42], [1.72, 0]].map(([y, a]) => [-0.26, 0, 0.26].map(x => r ? [0, y, x, body, x ? 0 : a] : [x, y, 0, body, x ? 0 : a])));
+    for (const s of [-1, 1]) B.strip([[0, 0.055, -0.05, 0.045], [0.1, 0.03, -0.05, 0.035], [0.2, 0.07, 0.01, 0.022], [0.27, 0.17, 0.15, 0.004]].map(([x, u, d, z]) => [[x * s, u, 0, edge], [x * s, (u + d) / 2, z, body], [x * s, d, 0, dark], [x * s, (u + d) / 2, -z, body], [x * s, u, 0, edge]]));
+    B.geo(new THREE.OctahedronGeometry(0.055, 0), () => [HOT, 1]); B.geo(new THREE.CylinderGeometry(0.026, 0.03, 0.26, 6, 1, true).translate(0, -0.18, 0), () => [dark, 1]); B.geo(new THREE.OctahedronGeometry(0.05, 0).translate(0, -0.34, 0), () => [body, 1]);
+  } else { B.geo(new THREE.BoxGeometry(0.4, 0.07, 0.08).translate(0, -0.02, 0), () => [body, 1]); B.geo(new THREE.CylinderGeometry(0.03, 0.03, 0.32, 4, 1, true).translate(0, -0.2, 0), () => [body, 1]); }
   // vệt sáng: hai mặt phẳng chéo, mờ dần lên trên (sau khi lật kiếm, "trên" là phía chuôi)
-  for (const r of [0, Math.PI / 2]) { const p = new THREE.PlaneGeometry(0.34, 3.2, 1, 6); p.translate(0, -1.9, 0); p.rotateY(r); put(p, hc, 0.48, y => 1 - Math.min(1, (-y - 0.3) / 3.2)); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); g.setIndex(idx); return g;
+  const T = R ? [[-0.3, 0.2, 0.75], [-1.1, 0.15, 0.4], [-2.2, 0.09, 0.14], [-3.5, 0.02, 0]] : [[-0.3, 0.17, 0.5], [-1.6, 0.17, 0.25], [-3.5, 0.17, 0]];
+  for (const r of [0, 1]) B.strip(T.map(([y, w, a]) => (R ? [-1, 0, 1] : [-1, 1]).map(s => { const q = s * w, al = R && s ? 0 : a; return r ? [0, y, q, body, al] : [q, y, 0, body, al]; })));
+  return B.done();
 });
 export function flyingSword(col) {
-  const m = new THREE.Mesh(swordGeo(col), pooled('fs', () => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true }), m => { m.opacity = 1; }));
+  const m = new THREE.Mesh(swordGeo(col, rich()), vMat());
   m.userData.col = col;
   return m;
+}
+
+// hỏa châm: ngọn lửa nhọn bay tới, đuôi xoè ba cánh xoắn. Một lệnh vẽ (trước đây là hai)
+export const fireNeedle = () => new THREE.Mesh(once('needle' + rich(), () => {
+  const B = new Build(), R = rich(), red = hue(0xff4a18, 1.2), org = hue(0xff8a3a, 1.4), yel = new THREE.Color(2.6, 1.7, 0.55), f = (x, y, z) => { const k = Math.max(0, Math.min(1, (z + 1.4) / 2.8)); return [red.clone().lerp(org, k), 0.1 + 0.55 * k]; };
+  B.geo(new THREE.ConeGeometry(0.22, 1.8, 6, 1, true).rotateX(Math.PI / 2), () => [yel, 1]);
+  if (!R) B.geo(new THREE.ConeGeometry(0.62, 2.8, 8, 1, true).rotateX(Math.PI / 2), f);
+  else {
+    B.geo(new THREE.LatheGeometry([[0, 1.5], [0.2, 0.95], [0.38, 0.3], [0.34, -0.4], [0.2, -1.2], [0.05, -2]].map(v => new THREE.Vector2(...v)), 9).rotateX(Math.PI / 2), (x, y, z) => { const k = Math.max(0, Math.min(1, (z + 2) / 3.2)); return [red.clone().lerp(org, k), 0.6 * k]; });
+    for (let j = 0; j < 3; j++) B.strip(Array.from({ length: 9 }, (_, i) => { const k = i / 8, a = j * 2.094 + k * 3.6, r0 = 0.12 + 0.2 * Math.sin(k * 3.14), r1 = r0 + 0.5 * Math.sin(Math.min(1, k * 1.25) * 3.14), z = 1.1 - 3.6 * k, al = 1 - k; return [[Math.cos(a) * r0, Math.sin(a) * r0, z, yel, al], [Math.cos(a + 0.3) * r1, Math.sin(a + 0.3) * r1, z - 0.25, red, 0]]; }));
+  }
+  return B.done();
+}), vMat());
+
+// hỏa long cho tuyệt kỹ Hỏa: đầu có sừng, râu, hàm há; thân uốn sóng, bờm lửa, mờ dần về đuôi. Đầu ở gốc toạ độ, mũi hướng +z
+export const fireDragon = () => new THREE.Mesh(once('dragon', () => {
+  const B = new Build(), red = hue(0xff3a12, 0.95), org = hue(0xff7a2a, 1.25), yel = new THREE.Color(1.7, 1.05, 0.28), dk = hue(0xc02808, 0.6), V = THREE.Vector3, sm = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+  const N = 30, path = k => new V(Math.sin(k * 8.5) * 0.75 * sm(0, 0.25, k), Math.sin(k * 6.5 + 0.6) * 0.45 * sm(0, 0.3, k), -0.25 - k * 7), rad = k => (0.34 + 0.12 * Math.sin(Math.min(1, k * 4) * 3.14)) * (1 - k * 0.92);
+  B.strip(Array.from({ length: N + 1 }, (_, i) => { const k = i / N, p = path(k), r = rad(k), al = 1 - sm(0.45, 1, k); return Array.from({ length: 9 }, (_, j) => { const a = j / 8 * 6.2832, s = Math.sin(a); return [p.x + Math.cos(a) * r, p.y + s * r, p.z, (s < -0.4 ? yel : s > 0.5 ? dk : i % 2 ? org : red), al]; }); }));
+  for (const [c, h, a0] of [[yel, 0.35, 0.9], [org, 0.8, 0.6]]) B.strip(Array.from({ length: N * 2 + 1 }, (_, i) => { const k = i / N / 2, p = path(k), r = rad(k), al = a0 * (1 - sm(0.5, 1, k)); return [[p.x, p.y + r * 0.8, p.z, c, al], [p.x + (i % 2 ? 0.08 : -0.08), p.y + r + h * (i % 2 ? 1 : 0.35) * (1 - k * 0.7), p.z - 0.3, red, 0]]; }));
+  const box = (w, h, l, x, y, z, rx, c0, c1, tw = 0.6) => { const g = new THREE.BoxGeometry(w, h, l), P = g.attributes.position; for (let i = 0; i < P.count; i++) if (P.getZ(i) > 0) { P.setX(i, P.getX(i) * tw); P.setY(i, P.getY(i) * 0.7); } g.rotateX(rx).translate(x, y, z); B.geo(g, (X, Y) => [Y > y ? c0 : c1, 1]); };
+  box(0.86, 0.6, 0.8, 0, 0.1, 0.1, 0, org, red, 0.8); box(0.62, 0.32, 0.95, 0, 0.14, 0.88, -0.08, org, yel, 0.7); box(0.52, 0.16, 0.9, 0, -0.3, 0.72, 0.42, red, yel, 0.6); B.geo(new THREE.OctahedronGeometry(0.16, 0).translate(0, 0.3, 1.32), () => [org, 1]);
+  const horn = (P, w, c0, c1) => B.strip(P.map(([x, y, z], i) => { const r = w * (1 - i / (P.length - 1)), k = i / (P.length - 1), c = c0.clone().lerp(c1, k); return [[x - r, y, z, c], [x, y + r, z, c], [x + r, y, z, c], [x, y - r, z, c], [x - r, y, z, c]]; }));
+  for (const s of [-1, 1]) {
+    horn([[0.24 * s, 0.36, 0], [0.42 * s, 0.72, -0.35], [0.5 * s, 0.86, -0.85], [0.42 * s, 1.15, -1.25]], 0.1, org, yel); horn([[0.42 * s, 0.72, -0.35], [0.66 * s, 0.98, -0.4], [0.74 * s, 1.2, -0.62]], 0.06, org, yel); // sừng hai nhánh
+    horn([[0.26 * s, 0.12, 1.2], [0.75 * s, 0.25, 1.15], [1.1 * s, 0.05, 0.5], [1.25 * s, 0.3, -0.4], [1.05 * s, 0.2, -1.3]], 0.045, yel, org); // râu
+    B.geo(new THREE.OctahedronGeometry(0.11, 0).scale(0.7, 0.7, 1.3).translate(0.36 * s, 0.32, 0.42), () => [HOT, 1]);
+    for (let i = 0; i < 4; i++) { const a = 0.5 + i * 0.5; B.strip([[[0.4 * s, 0.4 - i * 0.22, -0.05, org], [0.4 * s, 0.2 - i * 0.22, -0.05, red]], [[(0.55 + Math.sin(a) * 0.3) * s, 0.5 - i * 0.24, -0.6, org, 0.8], [(0.5 + Math.sin(a) * 0.3) * s, 0.3 - i * 0.24, -0.6, red, 0.5]], [[(0.6 + Math.sin(a) * 0.5) * s, 0.75 - i * 0.3, -1.25, red, 0], [(0.6 + Math.sin(a) * 0.5) * s, 0.72 - i * 0.3, -1.25, red, 0]]]); } // bờm má
+    for (let i = 0; i < 3; i++) B.geo(new THREE.ConeGeometry(0.04, 0.17, 4).rotateX(Math.PI).translate(0.2 * s, -0.06, 0.75 + i * 0.22), () => [HOT, 1]); // răng
+  }
+  return B.done();
+}), vMat());
+
+// cầu năng lượng: lõi nóng, tia điện hoặc lưỡi lửa cuộn trên mặt (bậc Vừa và Cao)
+export function plasmaMat(col) {
+  return pooled('plasma', () => new THREE.ShaderMaterial({
+    ...GLOW, uniforms: { uC: { value: new THREE.Color() }, uTime: U.uTime },
+    vertexShader: 'varying vec3 n, vd, lp; void main(){ lp = position; vec4 mv = modelViewMatrix * vec4(position, 1.0); n = normalize(normalMatrix * normal); vd = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+    fragmentShader: `uniform vec3 uC; uniform float uTime; varying vec3 n, vd, lp; ${NOISE} ${DEEP}
+      void main(){ float f = max(dot(normalize(n), normalize(vd)), 0.0); vec3 q = normalize(lp) * 3.0; float t = uTime * 4.0;
+        float a1 = vkNoise(q.xy * 1.6 + vec2(t, q.z)), a2 = vkNoise(q.yz * 1.9 - vec2(t * 0.8, q.x)), ridge = smoothstep(0.13, 0.0, abs(a1 - a2));
+        float a = clamp(pow(f, 2.2) * 0.75 + ridge * f * 0.9, 0.0, 1.0); gl_FragColor = vec4(mix(vkDeep(uC) * 2.0, vec3(3.0), clamp(ridge * 0.7 + pow(f, 6.0) * 0.6, 0.0, 1.0)) * a, a * 0.75); }`,
+  }), m => { m.uniforms.uC.value.set(col); });
+}
+
+// sóng xung kích và mặt đất nhuộm hệ (bậc Vừa và Cao). Một đĩa phẳng, hoa văn theo hệ: kiếm rạch, sét rạn, băng gai, lửa liếm, gió xoáy
+export function shockMesh(col, kind = kindOf(col), fill = 0) {
+  const m = new THREE.Mesh(once('shockG', () => { const g = new THREE.RingGeometry(0.12, 1, 40, 1); g.rotateX(-Math.PI / 2); return g; }), pooled('shock', () => new THREE.ShaderMaterial({
+    ...GLOW, side: THREE.DoubleSide, forceSinglePass: true, uniforms: { uC: { value: new THREE.Color() }, uK: { value: 0 }, uOp: { value: 1 }, uE: { value: 0 }, uF: { value: 0 }, uS: { value: 0 }, uTime: U.uTime },
+    vertexShader: 'varying vec2 v; void main(){ v = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform vec3 uC; uniform float uK, uOp, uE, uF, uS, uTime; varying vec2 v; ${NOISE} ${DEEP}
+      void main(){ float r = length(v), an = atan(v.y, v.x) / 6.28319 + 0.5, p = 0.0, hot = 0.0, lim = 0.95; vec2 q = v * 5.0 + uS;
+        if (uE < 0.5) { float id = floor(an * 46.0), h = vkHash(vec2(id, uS)); p = smoothstep(0.5, 0.1, abs(fract(an * 46.0) - 0.5) / max(r, 0.2)) * step(0.45, h) * smoothstep(0.95 - h * 0.6, 0.95, r); }
+        else if (uE < 1.5) { float a = vkNoise(q * 1.3), b = vkNoise(q * 1.3 + 9.0 + floor(uTime * 14.0)); p = smoothstep(0.07, 0.0, abs(a - 0.35 - b * 0.3)); hot = p * 0.7; p *= smoothstep(0.05, 0.6, r); }
+        else if (uE < 2.5) { float id = floor(an * 38.0), h = vkHash(vec2(id, uS)), w = abs(fract(an * 38.0) - 0.5) * 2.0; lim = 0.72 + 0.23 * h * (1.0 - w); p = (1.0 - w) * smoothstep(0.3, 0.9, r) * 0.7 + smoothstep(0.06, 0.0, abs(vkNoise(q * 1.7) - 0.5)) * 0.35; }
+        else if (uE < 3.5) { float n = vkNoise(vec2(an * 34.0, r * 5.0 - uTime * 5.0) + uS) * 0.6 + vkNoise(q * 1.5 - uTime * 2.0) * 0.4; lim = 0.72 + 0.26 * n; p = smoothstep(0.4, 0.75, n); hot = smoothstep(0.62, 0.8, n) * 0.35; }
+        else { float s = fract(an * 7.0 + r * 1.6 - uTime * 1.7); p = smoothstep(0.0, 0.5, s) * smoothstep(1.0, 0.75, s) * smoothstep(0.2, 0.7, r); }
+        float front = smoothstep(lim, lim - 0.03, r) * smoothstep(lim - 0.2 + 0.12 * uK, lim - 0.02, r), tail = smoothstep(lim, lim - 0.04, r) * smoothstep(0.15 + 0.5 * uK, 0.95, r);
+        float a = mix(front * 0.95 + tail * (0.12 + 0.75 * p), smoothstep(lim, lim - 0.12, r) * (0.1 + 0.6 * p) * smoothstep(0.12, 0.3, r) + front * 0.35, uF) * uOp;
+        vec3 c = mix(vkDeep(uC) * 1.7, uE > 2.5 && uE < 3.5 ? vec3(3.0, 1.9, 0.6) : vec3(2.7), clamp(front * front * (1.0 - uF) * 0.6 + hot, 0.0, 1.0));
+        gl_FragColor = vec4(c * a, a * 0.6); }`,
+  }), k => { const N = k.uniforms; N.uC.value.set(col); N.uE.value = kind; N.uF.value = fill; N.uK.value = 0; N.uOp.value = 1; N.uS.value = Math.floor(Math.random() * 40); }));
+  return m;
+}
+
+// vệt kiếm của đòn chém: thay lớp Trail cũ trong game.js, cùng số đỉnh, cùng một lệnh vẽ
+export class Trail {
+  constructor(scene, n = 14) {
+    this.n = n; this.pts = [];
+    const g = this.g = new THREE.BufferGeometry(), idx = [];
+    this.p = new Float32Array(n * 6); this.a = new Float32Array(n * 4);
+    g.setAttribute('position', new THREE.BufferAttribute(this.p, 3)); g.setAttribute('ek', new THREE.BufferAttribute(this.a, 2));
+    for (let i = 0; i < n - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    g.setIndex(idx);
+    this.mat = new THREE.ShaderMaterial({
+      ...GLOW, side: THREE.DoubleSide, forceSinglePass: true, uniforms: { col: { value: new THREE.Color(0x9fdcff) }, uDet: U.uDet, uTime: U.uTime },
+      vertexShader: 'attribute vec2 ek; varying vec2 v; void main(){ v = ek; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform vec3 col; uniform float uDet, uTime; varying vec2 v; ${NOISE} ${DEEP}
+        void main(){ float e = v.x, f = v.y, a = mix(0.05, 0.85, e) * f; vec3 c = mix(vkDeep(col) * 1.7, vec3(2.4), smoothstep(0.55, 0.85, a));
+          if (uDet > 0.0) { float n = vkNoise(vec2(f * 5.0 + uTime * 6.0, e * 16.0)); a = (e * e * (0.4 + 0.9 * n) + smoothstep(0.82, 0.95, e) * 0.5) * smoothstep(0.0, 0.35, f - (1.0 - n) * 0.3 * (1.0 - f)); c = mix(vkDeep(col) * 1.6, vec3(2.8), smoothstep(0.8, 0.96, e) * f); }
+          a = min(a, 1.0); gl_FragColor = vec4(c * a, a * 0.65); }`,
+    });
+    this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 6; scene.add(this.mesh);
+  }
+  update(active, base, tip) {
+    if (active) { this.pts.unshift([base.clone(), tip.clone()]); if (this.pts.length > this.n) this.pts.pop(); }
+    else if (this.pts.length) { this.pts.pop(); if (this.pts.length) this.pts.pop(); }
+    const m = this.pts.length; this.mesh.visible = m > 1; if (m < 2) return;
+    for (let i = 0; i < m; i++) { const [b, t] = this.pts[i], f = 1 - i / m; this.p.set([b.x, b.y, b.z, t.x, t.y, t.z], i * 6); this.a.set([0, f, 1, f], i * 4); }
+    this.g.setDrawRange(0, (m - 1) * 6); this.g.attributes.position.needsUpdate = true; this.g.attributes.ek.needsUpdate = true;
+  }
 }
 
 export function setOpacity(obj, k) {

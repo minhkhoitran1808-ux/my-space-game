@@ -4,7 +4,8 @@ import { ELEM, SKILLS, SKILL_BY, LINKS, LINK_CD, GUARDS, ULTS, REACTIONS, QI_MAX
 import { S, emit, rnd, track, discover } from './state.js';
 import { sfx, vib } from './audio.js';
 import { chieuMoi } from './chieumoi.js';
-import { crescentGeo, crescentMat, sigilMesh, shieldMat, flyingSword, boltMesh, setOpacity, FXK, pooled, glowMat, warnDisc, warnLine } from './fxlib.js';
+import { patch, NOISE, U } from './look.js';
+import { crescentGeo, crescentMat, sigilMesh, sigilTex, shieldMat, flyingSword, boltMesh, setOpacity, pooled, glowMat, warnDisc, warnLine, GLOW, rich, kindOf, shockMesh, plasmaMat, fireNeedle, fireDragon } from './fxlib.js';
 
 const V3 = THREE.Vector3;
 const LINK_T = 2.5;
@@ -212,18 +213,27 @@ function arc(g, a, b, col, dur = 0.22) {
   const line = boltMesh(pts, col, 0.07);
   fx(g, line, (f, dt) => { f.mesh.material.opacity = 1 - f.t / dur; return f.t >= dur; }, true);
 }
-const spikeGeo = () => once('spike', () => { const c = new THREE.ConeGeometry(0.3, 1.7, 5); c.translate(0, 0.85, 0); return c; });
+// tinh thể băng: gốc xanh thẳm, ngọn trắng. Bậc Vừa và Cao: thân lăng trụ sáu cạnh vát ngọn lệch; bậc nhẹ: chóp năm cạnh bỏ đáy
+const spikeGeo = () => once('spike' + rich(), () => {
+  const R = rich(), n = R ? 6 : 5, S = R ? [[0, 0.24], [0.95, 0.3], [1.7, 0]] : [[0, 0.3], [1.7, 0]], P = [], C = [], A = new THREE.Color(0x1f86c8), B = new THREE.Color(0xf2fdff), c = new THREE.Color();
+  const at = (i, j) => { const a = i / n * Math.PI * 2, [y, r] = S[j], w = R && j === 1 ? 1 + 0.14 * Math.cos(i * 2.4) : 1; return r ? [Math.cos(a) * r * w, y + (R && j === 1 ? 0.13 * Math.sin(i * 1.7) : 0), Math.sin(a) * r * w] : [R ? 0.07 : 0, y, 0]; };
+  for (let j = 0; j < S.length - 1; j++) for (let i = 0; i < n; i++) { const q = [at(i, j), at(i, j + 1), at((i + 1) % n, j), at((i + 1) % n, j + 1)]; for (const k of S[j + 1][1] ? [0, 1, 2, 2, 1, 3] : [0, 1, 2]) { P.push(...q[k]); c.copy(A).lerp(B, Math.pow(q[k][1] / 1.7, 1.3)); C.push(c.r, c.g, c.b); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); return g;
+});
+// chất băng: viền trong sáng, ánh lấp lánh; bậc Thấp bỏ qua
+const iceMat = o => { const m = patch(new THREE.MeshToonMaterial({ transparent: true, ...o }), { gloss: 0.9 }), f = m.onBeforeCompile, k = m.customProgramCacheKey(); m.onBeforeCompile = s => { f(s); s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `if (uDet > 0.0) { float fr = 1.0 - abs(dot(normal, normalize(vViewPosition))); outgoingLight += vec3(0.35, 0.85, 1.25) * pow(fr, 2.5) * 0.9; float sp = vkNoise(vkWP.xz * 9.0 + vkWP.y * 7.0); outgoingLight += vec3(1.6) * smoothstep(0.86, 0.95, sp) * (0.5 + 0.5 * sin(uTime * 7.0 + sp * 90.0)); }
+      #include <opaque_fragment>`); }; m.customProgramCacheKey = () => k + 'ice'; return m; };
 // gai băng: cả cụm là một lưới nhân bản, vẽ bằng một lệnh. at(i) trả về { x, z, d, s }: chỗ mọc (so với c), trễ, cỡ
 const SPIKE_N = 40, _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new V3(), _s = new V3();
 const spikePool = [];
 function spikeMesh() {
   let m = spikePool.pop();
   if (!m) {
-    const mat = new THREE.MeshToonMaterial({ color: 0xd8f6ff, emissive: 0x2f7fa8, transparent: true }); mat.__keep = true;
+    const mat = iceMat({ color: 0xffffff, vertexColors: true, emissive: 0x0d4a70 }); mat.__keep = true;
     m = new THREE.InstancedMesh(spikeGeo(), mat, SPIKE_N); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     m.userData.free = () => { if (m.__idle) return; m.__idle = true; if (spikePool.length < 12) spikePool.push(m); else { m.dispose(); mat.dispose(); } };
   }
-  m.__idle = false; m.visible = true; m.material.opacity = 0.92; return m;
+  m.__idle = false; m.visible = true; m.geometry = spikeGeo(); m.material.opacity = 0.92; return m;
 }
 function spikes(g, c, n, at, hold = 0.65) {
   n = Math.min(n, SPIKE_N);
@@ -252,21 +262,25 @@ function iceSpikes(g, c, n, r0, r1, big = 1) {
 // lốc xoáy: hai lớp trụ xoắn quay ngược chiều
 function whirlMat(col) {
   return pooled('whirl', () => new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true,
-    uniforms: { uC: { value: new THREE.Color(col) }, uT: { value: 0 }, uOp: { value: 1 } },
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform vec3 uC; uniform float uT, uOp; varying vec2 vUv;
-      void main(){ float s = fract(vUv.x * 3.0 + vUv.y * 1.6 - uT * 2.8);
-        float band = smoothstep(0.0, 0.25, s) * smoothstep(0.75, 0.35, s);
-        float fade = sin(vUv.y * 3.14159) * (0.4 + 0.6 * vUv.y);
-        float a = band * fade * uOp * 0.75;
-        gl_FragColor = vec4(uC * ${FXK.toFixed(1)} * a, a); }`,
+    ...GLOW, side: THREE.DoubleSide, forceSinglePass: true,
+    uniforms: { uC: { value: new THREE.Color(col) }, uT: { value: 0 }, uOp: { value: 1 }, uDet: U.uDet },
+    vertexShader: `uniform float uT, uDet; varying vec2 vUv; varying float vF; void main(){ vUv = uv; vec3 p = position; vF = 1.0;
+      if (uDet > 0.0) { p.xz *= 1.0 + 0.1 * sin(p.y * 9.0 - uT * 7.0); p.x += sin(p.y * 4.0 + uT * 5.0) * 0.1 * p.y; }
+      vec4 mv = modelViewMatrix * vec4(p, 1.0); if (uDet > 0.0) vF = abs(dot(normalize(normalMatrix * normal), normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform vec3 uC; uniform float uT, uOp, uDet; varying vec2 vUv; varying float vF; ${NOISE}
+      void main(){ float m = max(uC.r, max(uC.g, uC.b)); vec3 d = mix(uC, uC * uC / max(m, 0.05), 0.75), c = d * 1.7; float a, y = vUv.y, fade = sin(y * 3.14159) * (0.4 + 0.6 * y);
+        if (uDet > 0.0) { // dải gió xoắn: sợi mảnh kéo dài theo chiều quay, mép tua rua, lõi sáng
+          float x = vUv.x * 8.0, w = x + y * 5.0 - uT * 9.0, n = vkNoise(vec2(mod(w, 8.0), y * 7.0)), l = vkNoise(vec2(mod(w * 2.0, 16.0), y * 24.0 + uT * 2.0));
+          float s = fract(vUv.x * 2.0 + y * 1.5 - uT * 2.6 + n * 0.18), band = smoothstep(0.0, 0.45, s) * smoothstep(0.85, 0.5, s), th = smoothstep(0.55, 0.9, l);
+          fade = smoothstep(0.0, 0.1, y) * smoothstep(1.0, 0.55, y + n * 0.25); a = (band * (0.2 + 0.5 * l) + th * 0.3) * fade * smoothstep(0.0, 0.5, vF) * 0.8; c = mix(d * 1.15, uC + 0.7, smoothstep(0.5, 1.0, band * l + th * 0.35));
+        } else { float s = fract(vUv.x * 3.0 + y * 1.6 - uT * 2.8); a = smoothstep(0.0, 0.25, s) * smoothstep(0.75, 0.35, s) * fade * 0.75; }
+        a = min(a * uOp, 1.0); gl_FragColor = vec4(c * a, a * 0.6); }`,
   }), m => { const U = m.uniforms; U.uC.value.set(col); U.uT.value = 0; U.uOp.value = 0; });
 }
 const whirlGeo = () => once('whirl', () => { const c = new THREE.CylinderGeometry(1, 0.45, 1, 28, 4, true); c.translate(0, 0.5, 0); return c; });
 function whirl(g, follow, c, col, dur, r, h, upd) {
   const grp = new THREE.Group();
-  const m1 = whirlMat(col), m2 = whirlMat(0xffffff);
+  const m1 = whirlMat(col), m2 = whirlMat(rich() ? new THREE.Color(col).lerp(new THREE.Color(0xffffff), 0.35) : 0xffffff);
   const a = new THREE.Mesh(whirlGeo(), m1), b = new THREE.Mesh(whirlGeo(), m2);
   a.scale.set(r, h, r); b.scale.set(r * 0.72, h * 0.85, r * 0.72);
   grp.add(a, b); grp.position.set(c.x, g.ground(c.x, c.z), c.z);
@@ -284,20 +298,33 @@ function whirl(g, follow, c, col, dur, r, h, upd) {
   });
 }
 // trận pháp dưới đất, giữ trong dur giây
-function sigil(g, c, col, size, dur, spin = 1) {
-  const sg = sigilMesh(col, size); sg.position.set(c.x, g.ground(c.x, c.z) + 0.07, c.z);
+function sigil(g, c, col, size, dur, spin = 1, kind = undefined) {
+  const sg = sigilMesh(col, size, kind); sg.position.set(c.x, g.ground(c.x, c.z) + 0.07, c.z);
   g.scene.add(sg); g.fx.push({ kind: 'sigil', mesh: sg, t: 0, dur, spin });
 }
-function ring(g, c, col, r, dur = 0.5) { g.ring(c, col, r, dur); }
+// sóng xung kích: bậc Vừa và Cao có hoa văn theo hệ, cùng cỡ, cùng thời gian và cùng một lệnh vẽ với vòng cũ
+function ring(g, c, col, r, dur = 0.5, kind = undefined) {
+  if (!rich()) return g.ring(c, col, r, dur);
+  const m = shockMesh(col, kind), N = m.material.uniforms, a0 = col === 0xffffff ? 0.5 : 1; m.position.set(c.x, g.ground(c.x, c.z) + 0.1, c.z); m.rotation.y = rnd(0, 6.28); m.scale.setScalar(0.3); N.uOp.value = a0;
+  fx(g, m, f => { const k = Math.min(1, f.t / dur); m.scale.setScalar(0.3 + k * r); N.uK.value = k; N.uOp.value = a0 * (1 - k * k); return k >= 1; });
+}
+// mặt đất nhuộm hệ trong lúc chiêu còn tác dụng (chỉ bậc Vừa và Cao)
+function field(g, c, col, r, dur) {
+  if (!rich()) return;
+  const m = shockMesh(col, kindOf(col), 1), N = m.material.uniforms; m.position.set(c.x, g.ground(c.x, c.z) + 0.05, c.z); N.uOp.value = 0;
+  fx(g, m, f => { const k = Math.min(1, f.t * 5); m.scale.setScalar(r * (0.5 + 0.5 * k) / 0.95); N.uOp.value = 0.75 * k * Math.min(1, Math.max(0, dur - f.t) * 4); return f.t >= dur; });
+}
 
 // hỏa phù vẽ bằng canvas
 const talismanTex = () => once('tal', () => {
   const c = document.createElement('canvas'); c.width = 64; c.height = 128;
   const x = c.getContext('2d');
-  x.fillStyle = '#f6d77a'; x.fillRect(0, 0, 64, 128);
-  x.strokeStyle = '#b3261e'; x.lineWidth = 4; x.strokeRect(5, 5, 54, 118);
-  x.fillStyle = '#b3261e'; x.font = 'bold 40px serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillText('火', 32, 46); x.fillText('令', 32, 92);
+  const L = x.createLinearGradient(0, 0, 64, 128); L.addColorStop(0, '#ffe79a'); L.addColorStop(1, '#efb84e'); x.fillStyle = L; x.fillRect(0, 0, 64, 128);
+  x.strokeStyle = x.fillStyle = '#b3201a'; x.lineCap = x.lineJoin = 'round'; x.lineWidth = 3; x.strokeRect(4.5, 4.5, 55, 119); x.lineWidth = 1.2; x.strokeRect(9, 9, 46, 110);
+  // nét bùa liền mạch: ba chấm, khung sắc lệnh, thân xoắn
+  for (const d of [-10, 0, 10]) { x.beginPath(); x.arc(32 + d, 17, 2.6, 0, 7); x.fill(); }
+  x.lineWidth = 3.4; x.beginPath(); x.moveTo(16, 28); x.lineTo(48, 28); x.moveTo(32, 23); x.lineTo(32, 50); x.moveTo(20, 38); x.quadraticCurveTo(18, 48, 13, 51); x.moveTo(44, 38); x.quadraticCurveTo(46, 48, 51, 51); x.stroke();
+  x.lineWidth = 2.8; x.beginPath(); x.moveTo(32, 54); for (let i = 1; i <= 40; i++) { const k = i / 40; x.lineTo(32 + Math.sin(k * 15) * 14 * (1 - k * 0.55), 54 + k * 48); } x.lineTo(32, 113); x.stroke();
   return new THREE.CanvasTexture(c);
 });
 
@@ -322,7 +349,7 @@ const CAST = {
     u.castT = 0.35;
     const col = ELEM.loi.c, dir = fwd(u.yaw);
     const orb = new THREE.Group();
-    orb.add(new THREE.Mesh(once('orbB', () => new THREE.SphereGeometry(0.42, 14, 10)), addMat(col, 0.75)));
+    orb.add(new THREE.Mesh(once('orbB', () => new THREE.SphereGeometry(0.42, 14, 10)), rich() ? plasmaMat(col) : addMat(col, 0.75))); if (rich()) orb.children[0].scale.setScalar(1.6);
     orb.add(new THREE.Mesh(once('orbS', () => new THREE.SphereGeometry(0.2, 10, 8)), addMat(0xffffff, 1)));
     orb.position.copy(u.pos).addScaledVector(dir, 1.1); orb.position.y += 1.1;
     const vel = dir.clone().multiplyScalar(19), P = ctx.p, home = ctx.cos || ctx.locked ? null : ctx.t;
@@ -430,14 +457,11 @@ const CAST = {
     const P = ctx.p;
     for (let j = 0; j < P.n; j++) {
       const i = j - (P.n - 1) / 2, dir = fwd(u.yaw + i * P.gap);
-      const m = new THREE.Group();
-      const core = new THREE.Mesh(once('needle', () => { const c = new THREE.ConeGeometry(0.22, 1.8, 6); c.rotateX(Math.PI / 2); return c; }), addMat(0xfff0a0, 1));
-      const glow = new THREE.Mesh(once('needleG', () => { const c = new THREE.ConeGeometry(0.62, 2.8, 8, 1, true); c.rotateX(Math.PI / 2); return c; }), addMat(col, 0.55));
-      m.add(core, glow); m.position.copy(p0); m.lookAt(p0.clone().add(dir));
+      const m = fireNeedle(); m.position.copy(p0); m.lookAt(p0.clone().add(dir));
       const hitSet = new Set();
       fx(g, m, (f, dt) => {
         m.position.addScaledVector(dir, dt * 26);
-        glow.rotation.z += dt * 20;
+        m.rotateZ(dt * 20);
         g.parts.emit(m.position.x, m.position.y, m.position.z, { n: 2, col, col2: 0xffe08a, spd: 0.8, life: 0.3, size: 0.32, grav: -1 });
         if (!ctx.cos) for (const o of g.foes(u)) if (!hitSet.has(o) && d2(o.pos, m.position) < 0.9 + o.r) {
           hitSet.add(o); hit(g, u, o, ctx);
@@ -469,7 +493,7 @@ const CAST = {
   suongtoa(g, u, ctx) {
     u.castT = 0.45;
     const c = ctx.c.clone(), col = ELEM.bang.c, P = ctx.p;
-    sigil(g, c, col, P.r + 0.2, P.dur + 0.1, 0.6);
+    sigil(g, c, col, P.r + 0.2, P.dur + 0.1, 0.6); field(g, c, col, P.r, P.dur + 0.1);
     ring(g, c, col, P.r + 1, 0.6);
     let tick = 0.05;
     fx(g, null, (f, dt) => {
@@ -610,18 +634,24 @@ Object.assign(ULT, {
     const dir = fwd(u.yaw).clone(), p0 = u.pos.clone();
     // đầu rồng: quả cầu lửa lớn bay dọc đường, nổ 8 lần
     const head = new THREE.Group();
-    head.add(new THREE.Mesh(once('orbB', () => new THREE.SphereGeometry(0.42, 14, 10)), addMat(ELEM.hoa.c, 0.85)));
-    head.add(new THREE.Mesh(once('orbS', () => new THREE.SphereGeometry(0.2, 10, 8)), addMat(0xfff0a0, 1)));
-    head.scale.setScalar(2.2);
+    const R = rich(), dr = R && fireDragon();
+    if (R) { // hỏa long: đầu và thân rồng ngậm một viên lửa
+      const orb = new THREE.Mesh(once('orbB', () => new THREE.SphereGeometry(0.42, 14, 10)), plasmaMat(ELEM.hoa.c)); orb.position.set(0, -0.1, 1.5); orb.scale.setScalar(1.3); head.add(dr, orb); head.rotation.y = u.yaw; head.scale.setScalar(1.5); dr.renderOrder = 6;
+    } else {
+      head.add(new THREE.Mesh(once('orbB', () => new THREE.SphereGeometry(0.42, 14, 10)), addMat(ELEM.hoa.c, 0.85)));
+      head.add(new THREE.Mesh(once('orbS', () => new THREE.SphereGeometry(0.2, 10, 8)), addMat(0xfff0a0, 1)));
+      head.scale.setScalar(2.2);
+    }
     let k = 0;
     fx(g, head, (f) => {
       const d = Math.min(16, f.t * 26);
       head.position.copy(p0).addScaledVector(dir, d + 1); head.position.y = g.ground(head.position.x, head.position.z) + 1.4 + Math.sin(f.t * 14) * 0.4;
-      g.parts.emit(head.position.x, head.position.y, head.position.z, { n: 6, col: ELEM.hoa.c, col2: 0xffe08a, spd: 2.5, life: 0.6, size: 0.6, grav: -2 });
+      if (R) { head.rotation.z = Math.sin(f.t * 11) * 0.22; dr.scale.set(1, 1, Math.min(1, 0.12 + d / 9)); setOpacity(dr, Math.min(1, (0.7 - f.t) * 7)); }
+      g.parts.emit(head.position.x, head.position.y, head.position.z, { n: R ? 2 : 6, col: ELEM.hoa.c, col2: R ? 0xff5a2a : 0xffe08a, spd: 2.5, life: 0.6, size: R ? 0.4 : 0.6, grav: -2 });
       while (k < 8 && d >= k * 2) {
         const c = p0.clone().addScaledVector(dir, k * 2 + 1.5); k++;
         ring(g, c, ELEM.hoa.c, 2.8, 0.4);
-        g.parts.emit(c.x, g.ground(c.x, c.z) + 0.4, c.z, { n: 24, col: ELEM.hoa.c, col2: 0xffe08a, spd: 6, up: 4, life: 0.6, size: 0.5, grav: -1 });
+        g.parts.emit(c.x, g.ground(c.x, c.z) + 0.4, c.z, { n: R ? 14 : 24, col: ELEM.hoa.c, col2: 0xffe08a, spd: 6, up: 4, life: 0.6, size: 0.5, grav: -1 });
         for (const o of foesNear(g, u, c, 2.6)) hit(g, u, o, ctx);
       }
       return f.t > 0.7;
@@ -658,7 +688,7 @@ const GUARD = {
 };
 
 // chiêu cao cấp, chiêu nối và hộ thân thêm sau: chieumoi.js
-const H = { fx, later, hit, foesNear, arc, spikes, iceSpikes, whirl, sigil, ring, addMat, once, fwd, d2 };
+const H = { fx, later, hit, foesNear, arc, spikes, iceSpikes, whirl, sigil, ring, field, addMat, once, fwd, d2 };
 chieuMoi(H, CAST, LINK, GUARD);
 
 // dịch sẵn shader của mọi loại hiệu ứng: đặt mỗi thứ một mẫu tí hon trước ống kính vài khung hình, để lần ra chiêu đầu không khựng
@@ -667,6 +697,7 @@ export function warmFx(g) {
   const grp = new THREE.Group(), add = m => { m.frustumCulled = false; grp.add(m); return m; }, box = once('needle0', () => new THREE.BoxGeometry(1, 1, 1));
   add(new THREE.Mesh(crescentGeo(), crescentMat(0xffffff, 0.01))); add(new THREE.Mesh(box, addMat(0xffffff, 0.01))); add(sigilMesh(0xffffff, 1));
   add(new THREE.Mesh(whirlGeo(), whirlMat(0xffffff))); add(flyingSword(0xffffff)); add(talisman()); add(new THREE.Mesh(box, shieldMat(0xffffff)));
+  if (rich()) { add(shockMesh(0xffffff)); add(new THREE.Mesh(box, plasmaMat(0xffffff))); add(fireNeedle()); add(fireDragon()); for (let i = 1; i < 5; i++) add(sigilMesh(0xffffff, 1)).material.map = sigilTex(i); }
   const sp = add(spikeMesh()); sp.count = 1; sp.setMatrixAt(0, _m4.identity()); sp.instanceMatrix.needsUpdate = true;
   grp.scale.setScalar(0.002); let n = 0; const d = new V3();
   fx(g, grp, () => { grp.position.copy(g.camera.position).add(g.camera.getWorldDirection(d)); if (++n < 4) return false; sp.userData.free(); return true; });
@@ -723,7 +754,7 @@ function freeze(g, u, T) {
   u.frozenT = T; u.atkT = -1;
   if (!u.iceMesh) {
     const s = Math.max(u.r * 1.25, u.h * 0.55);
-    const m = new THREE.Mesh(once('iceB', () => new THREE.IcosahedronGeometry(1, 1)), pooled('iceB', () => new THREE.MeshToonMaterial({ color: 0xcff2ff, emissive: 0x3a8ab8, transparent: true, depthWrite: false }), m => { m.opacity = 0.55; }));
+    const m = new THREE.Mesh(once('iceB', () => new THREE.IcosahedronGeometry(1, 1)), pooled('iceB', () => iceMat({ color: 0xa8e4ff, emissive: 0x1f6a98, depthWrite: false }), m => { m.opacity = 0.55; }));
     m.scale.set(s, u.h * 0.62, s); m.position.y = u.h * 0.48;
     u.root.add(m); u.iceMesh = m;
   }
