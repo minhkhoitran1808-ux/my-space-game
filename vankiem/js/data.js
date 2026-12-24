@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — dữ liệu game (cảnh giới, vùng đất, yêu thú, trang bị, linh thú, thần binh)
 
-export const VERSION = '0.39.0';
+export const VERSION = '0.40.0';
 
 // ---------- Cảnh giới tu luyện: mỗi cảnh giới 10 tầng (10 cấp) ----------
 export const REALMS = [

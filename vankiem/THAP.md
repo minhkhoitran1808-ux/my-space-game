@@ -8,7 +8,7 @@ Chỉ học cơ chế từ game khác, không chép hình, tên hay nhân vật.
 | --- | --- | --- | --- |
 | A. Luật, cân bằng, thưởng, chỗ nối, ghép | `claude/leo-thap` | `js/thap.js`, `game.js`, `state.js`, `ui.js`, `guide.js`, `audio.js` | Tầng ngang cấp vừa sức, thưởng không phá tỉ trọng gacha |
 | B. Mục tiêu và dị biến | `claude/leo-thap-chieu` | `js/thapchieu.js`, `thu-thap-chieu.html` | `giu`, `ho`, `san`, làm lại `tinhanh`, 8 đến 10 dị biến, hành vi Auto |
-| C. Cảnh tháp | `claude/leo-thap-canh` | `js/thapcanh.js`, `thu-thap-canh.html` | 7 kiểu cảnh theo khu (khu 7 là vùng biển, đã ghép map 7), biến thể tầng boss, cảnh Vô Tận |
+| C. Cảnh tháp | `claude/leo-thap-canh` | `js/thapcanh.js`, `thu-thap-canh.html` | cảnh riêng theo khu, khu chưa có cảnh riêng tự dựng điện đá, biến thể tầng boss, cảnh Vô Tận |
 | D. Giao diện | `claude/leo-thap-ui` | `js/thapui.js`, `thu-thap-ui.html` | Bản đồ tháp, chọn cửa, HUD mục tiêu, kết quả, đổi Tháp Ấn, cống phẩm ngày, mốc sao |
 
 Cần sửa tệp ngoài phần mình thì đừng sửa, nhắn luồng A.
@@ -24,6 +24,6 @@ Sàn tháp tròn bán kính 18, y = 0, tâm (0, 0). `T = g.tower`, `T.F` là k�
 ## Kiểm tra
 
 - **B**: mỗi mục tiêu Auto thắng ít nhất 9 trên 10 lượt khi ngang cấp; đứng yên thì thua hoặc mất trên 40% máu ở `san`; chạy 20 tầng liền, số vật trong cảnh quay về mức đầu.
-- **C**: ảnh 7 khu ở 360x740, 844x390, 1280x720; số lệnh vẽ từng khu so với đài cũ; dựng và bỏ 30 lần, số geometry và texture không tăng.
+- **C**: ảnh mọi khu ở 360x740, 844x390, 1280x720; số lệnh vẽ từng khu so với đài cũ; dựng và bỏ 30 lần, số geometry và texture không tăng.
 - **D**: ảnh mọi bảng ở ba cỡ màn hình trên, không chồng chữ, nút cao ít nhất 44px; bấm hết các nút, không lỗi trang.
-- **A**: Auto leo từ bản lưu cấp 10 đến 70, có và không có gacha; tầng ngang cấp 45 đến 90 giây; gacha không quá 60%.
+- **A**: Auto leo từ bản lưu cấp 10 đến 80, có và không có gacha; tầng ngang cấp 45 đến 90 giây; gacha không quá 60%.

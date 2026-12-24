@@ -7,9 +7,9 @@ import { OBJ, MUT } from './thapchieu.js';
 export const THAP = {
   per: 10, save: 5,                  // mỗi khu 10 tầng, cứ 5 tầng có một trụ dịch chuyển
   heal: 0.3, doorT: 4,               // hồi máu khi qua cửa; Auto tự chọn cửa sau ngần này giây
-  // nhân máu, công yêu thú thường (hp, atk) và yêu vương (bhp, batk) tại tầng 1, 10, 20, 30, 40, 50, 60, 70; giữa hai mốc thì nội suy
-  hp: [2, 4, 6.5, 10, 11, 12.5, 12.5, 12.5], atk: [1.2, 2, 4.2, 6, 7, 8.5, 9, 9],
-  bhp: [6, 12, 11.5, 18, 19, 21, 20, 18], batk: [1.4, 1.9, 4.8, 8, 9.5, 12.5, 13.5, 13.5],
+  // nhân máu, công yêu thú thường (hp, atk) và yêu vương (bhp, batk) tại tầng 1, 10, 20, 30, 40, 50, 60, 70, 80; giữa hai mốc thì nội suy
+  hp: [2, 4, 6.5, 10, 11, 12.5, 12.5, 12.5, 13], atk: [1.2, 2, 4.2, 6, 7, 8.5, 9, 9, 9.5],
+  bhp: [6, 12, 11.5, 18, 19, 21, 20, 18, 18], batk: [1.4, 1.9, 4.8, 8, 9.5, 12.5, 13.5, 13.5, 14],
   bless: 5,                          // mang tối đa ngần này phúc duyên, thêm nữa thì cái cũ nhất tan đi
   endHp: 0.1, endAtk: 0.06,          // Vô Tận: mỗi tầng vượt đỉnh thêm ngần này
   risk: 2,                           // cửa hiểm nhân số Tháp Ấn
