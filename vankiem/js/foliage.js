@@ -103,7 +103,7 @@ export function leafMat() { return mat ||= them(patch(new THREE.MeshToonMaterial
 // bậc Vừa và Cao: vỏ cây có rãnh dọc, tán lá ngả màu theo từng mảng nắng, tuyết trên cành ngả lam ở mặt khuất
 function them(m) {
   const f = m.onBeforeCompile; m.onBeforeCompile = s => { f(s); s.fragmentShader = s.fragmentShader.replace('varying vec3 vkWP;', 'varying vec3 vkWP; uniform float uDet;').replace('#include <color_fragment>', `#include <color_fragment>
-      if (uDet > 0.0) { vec3 q = vkWP; if (vMapUv.x > 0.8 && vMapUv.y > 0.5) { float l = dot(vColor.rgb, vec3(0.33)), k = smoothstep(42.0, 12.0, distance(cameraPosition, q)); if (l < 0.22) { float r = vkNoise(vec2(q.x * 7.5 + q.y * 0.6, q.y * 1.1)) * 0.5 + vkNoise(vec2(q.z * 7.5 - q.y * 0.5, q.y * 1.2 + 3.0)) * 0.5; diffuseColor.rgb *= mix(1.0, 0.6 + 0.85 * smoothstep(0.28, 0.72, r), k); } }
+      if (uDet > 0.0) { vec3 q = vkWP; if (vMapUv.x > 0.8 && vMapUv.y > 0.5) { float l = dot(vColor.rgb, vec3(0.33)), k = smoothstep(42.0, 12.0, distance(cameraPosition, q) * (2.4 - 1.4 * uDet)); if (l < 0.22) { float r = vkNoise(vec2(q.x * 7.5 + q.y * 0.6, q.y * 1.1)) * 0.5 + vkNoise(vec2(q.z * 7.5 - q.y * 0.5, q.y * 1.2 + 3.0)) * 0.5; diffuseColor.rgb *= mix(1.0, 0.6 + 0.85 * smoothstep(0.28, 0.72, r), k); } }
         else { float a = vkNoise(q.xz * 0.42 + q.y * 0.3) * 0.6 + vkNoise(q.zy * 1.1 + q.x * 0.6) * 0.4; vec3 t = mix(vec3(0.84, 0.95, 0.98), vec3(1.14, 1.05, 0.86), smoothstep(0.3, 0.7, a)); diffuseColor.rgb *= diffuseColor.b > diffuseColor.g * 0.75 ? vec3(0.93 + 0.14 * a) * vec3(1.06, 1.0, 1.04) : t; } }`); };
   m.customProgramCacheKey = () => 'vkla2'; return m;
 }

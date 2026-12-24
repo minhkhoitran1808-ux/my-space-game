@@ -8,7 +8,7 @@ export const U = {
   uRim: { value: new THREE.Color(0xfff1d6) },
   uRimK: { value: 0.55 },
   uFocus: { value: new THREE.Vector3() },
-  uDet: { value: 1 }, // vân bề mặt và ánh bóng: 1 ở bậc Vừa và Cao, 0 ở Thấp và Siêu nhẹ
+  uDet: { value: 1 }, // vân bề mặt và ánh bóng: 1 ở Cao, 0,5 ở Vừa (vân tắt ở gần hơn), 0 ở Thấp và Siêu nhẹ
 };
 
 const NOISE = `
@@ -42,7 +42,7 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
 export const CLOUDS = `float vkCloud(vec2 p, float t){ vec2 q = p * 0.017 + vec2(t * 0.012, t * 0.005); float n = vkNoise(q) * 0.65 + vkNoise(q * 2.3 + 5.0) * 0.35; return mix(1.0, 0.74, smoothstep(0.5, 0.68, n)); }`;
 // mặt đất nhìn gần: hạt đất nổi khối theo hướng nắng, mờ dần quanh 30 m (chỉ bậc Vừa và Cao). t: ảnh nhiễu của map, p: xz, y: độ cao
 export const NEAR = `uniform float uDet;
-float vkNear(sampler2D t, vec2 p, float y){ if (uDet <= 0.0) return 1.0; float k = smoothstep(32.0, 5.0, distance(cameraPosition, vec3(p.x, y, p.y))); if (k <= 0.0) return 1.0;
+float vkNear(sampler2D t, vec2 p, float y){ if (uDet <= 0.0) return 1.0; float k = smoothstep(32.0, 5.0, distance(cameraPosition, vec3(p.x, y, p.y)) * (2.4 - 1.4 * uDet)); if (k <= 0.0) return 1.0;
   vec2 o = vec2(-0.62, 0.48) * 0.075; float a = texture2D(t, p * 0.21).g - texture2D(t, (p + o) * 0.21).g, b = texture2D(t, p * 0.57 + 0.4).b - texture2D(t, (p + o * 0.5) * 0.57 + 0.4).b, g = texture2D(t, p * 1.31 + 0.7).a - 0.5;
   return 1.0 + k * (clamp(a * 1.5 + b * 0.9, -0.24, 0.24) + g * 0.2); }`;
 export { NOISE };

@@ -143,8 +143,8 @@ export class Game {
     if (this.autoQ) { q = this.qNow || this.autoStart(); this.fpsAcc = 0; this.fpsN = 0; this.fpsWait = 4; }
     this.qNow = q;
     const dpr = window.devicePixelRatio || 1;
-    this.renderer.setPixelRatio(q === 'high' ? Math.min(dpr, 2) : q === 'med' ? Math.min(dpr, 1.25) : q === 'ultra' ? 0.75 : 1);
-    const lo = q === 'low' || q === 'ultra'; this.renderer.shadowMap.enabled = !lo; LOOK.uDet.value = lo ? 0 : 1; this.blobs.on = lo;
+    this.renderer.setPixelRatio(q === 'high' ? Math.min(dpr, 2) : q === 'med' ? Math.min(dpr, 1.1) : q === 'ultra' ? 0.75 : 1);
+    const lo = q === 'low' || q === 'ultra'; this.renderer.shadowMap.enabled = !lo; LOOK.uDet.value = lo ? 0 : q === 'med' ? 0.5 : 1; this.blobs.on = lo;
     this.world.setShadowQuality(q); this.void?.setQuality(q);
     this.post.enabled = !lo; this.parts.k = q === 'ultra' ? 0.45 : 1; this.post.setHQ(q === 'high');
     this.resize();

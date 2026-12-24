@@ -184,7 +184,7 @@ function ground(world, G, shared) {
       float lv = mix(uL, ${SEAT.toFixed(1)} + uFl * 0.62, M.a), wt = smoothstep(0.35, 0.0, y - max(uL, -0.35) + e * 0.3) * (1.0 - M.a); c *= mix(vec3(1.0), vec3(0.72, 0.7, 0.68), wt);
       float dp = max(0.0, lv - y); c = mix(c, c * vec3(0.5, 0.86, 0.92), smoothstep(0.0, 1.2, dp)); c = mix(c, vec3(0.04, 0.3, 0.42), smoothstep(1.4, 7.0, dp) * 0.7);
       vkGl += vec3(0.5, 0.75, 0.6) * c * caus(p, uTime) * (smoothstep(0.05, 0.5, dp) * smoothstep(5.0, 0.8, dp) * 0.9 + M.a * 0.55);
-      if (uDet > 0.0) { float ns = smoothstep(30.0, 8.0, distance(cameraPosition, vkP)) * smoothstep(1.3, 0.4, y) * (1.0 - M.b); if (ns > 0.0) c *= 1.0 + 0.1 * ns * sin(dot(p, vec2(0.6, 0.8)) * 7.0 + n1.g * 16.0 + n2.r * 3.0) * smoothstep(0.35, 0.6, n1.b); }
+      if (uDet > 0.0) { float ns = smoothstep(30.0, 8.0, distance(cameraPosition, vkP) * (2.4 - 1.4 * uDet)) * smoothstep(1.3, 0.4, y) * (1.0 - M.b); if (ns > 0.0) c *= 1.0 + 0.1 * ns * sin(dot(p, vec2(0.6, 0.8)) * 7.0 + n1.g * 16.0 + n2.r * 3.0) * smoothstep(0.35, 0.6, n1.b); }
       c *= mix(1.0, vkNear(tN, p, vkP.y), 0.5) * vkSoi(p, vkP.y, (1.0 - M.b) * mix(0.55, 0.12, smoothstep(0.6, 1.3, y) * (1.0 - M.r))); vec4 cl = texture2D(tN, p * 0.0021 + vec2(uTime * 0.0015, uTime * 0.0006)); diffuseColor.rgb = c * 1.02 * mix(vec3(1.0), vec3(0.78, 0.83, 0.92), smoothstep(0.5, 0.68, cl.r * 0.65 + cl.g * 0.35)); }`)
       .replace('#include <opaque_fragment>', 'outgoingLight += vkGl;\n#include <opaque_fragment>');
   };

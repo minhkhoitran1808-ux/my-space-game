@@ -24,7 +24,7 @@ SURF.gop = `${surfAs('go', 'vkGo')}\n${surfAs('da', 'vkDa')}\n${surfAs('ngoi', '
     return vec3(1.0); }`;
 export const CHAT = { ngoi: 0.5, da: 0.6, thach: 0.7, go: 0.8, vua: 0.9 };
 // đất nhìn gần: sỏi nửa chìm có bóng nhỏ (chỉ Vừa và Cao). k: độ dày sỏi, 0 thì thôi
-export const SOI = `vec3 vkSoi(vec2 p, float y, float k){ if (uDet <= 0.0 || k <= 0.0) return vec3(1.0); float f = smoothstep(24.0, 7.0, distance(cameraPosition, vec3(p.x, y, p.y))); if (f <= 0.0) return vec3(1.0);
+export const SOI = `vec3 vkSoi(vec2 p, float y, float k){ if (uDet <= 0.0 || k <= 0.0) return vec3(1.0); float f = smoothstep(24.0, 7.0, distance(cameraPosition, vec3(p.x, y, p.y)) * (2.4 - 1.4 * uDet)); if (f <= 0.0) return vec3(1.0);
   vec3 c = vec3(1.0); for (int j = 0; j < 2; j++) { vec2 q = p * (j == 0 ? 1.35 : 3.1) + float(j) * 17.3, i = floor(q); float h = vkHash(i); if (h > k * (j == 0 ? 0.3 : 0.5)) continue; vec2 g = vec2(vkHash(i + 3.1), vkHash(i + 8.7)), o = fract(q) - 0.5 - (g - 0.5) * 0.5; float w = g.x * 6.28; o = mat2(cos(w), sin(w), -sin(w), cos(w)) * o * vec2(1.0, 1.35); vec2 sd = mat2(cos(w), sin(w), -sin(w), cos(w)) * vec2(-0.62, 0.48); float r = 0.09 + 0.12 * g.y, d = length(o) / r, sh = length(o + sd * 0.07) / r;
     c *= 1.0 - 0.38 * f * smoothstep(1.15, 0.7, sh); c = mix(c, vec3(0.92, 0.92, 0.96) * (0.92 + 0.3 * dot(o / r, sd)) * (0.85 + 0.3 * g.x), f * smoothstep(1.0, 0.82, d)); } return c; }`;
 // khoảng cách tới sân tròn và đường lát giữa làng (âm: trên phiến đá), để cỏ không mọc xuyên qua

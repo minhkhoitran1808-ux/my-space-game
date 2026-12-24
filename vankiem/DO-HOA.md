@@ -10,7 +10,7 @@ Nhánh gốc: `claude/nang-do-hoa` (từ 0.42.0). Mỗi phần tách nhánh con 
 - Giữ phong cách toon tiên hiệp: khối rõ, vân nhẹ. Không làm thật kiểu ảnh chụp.
 
 ## Khung có sẵn (js/look.js)
-- `U.uDet`: 1 ở Vừa và Cao, 0 ở Thấp và Siêu nhẹ. Đoạn shader mới phải nằm sau `if (uDet > 0.0)`.
+- `U.uDet`: 1 ở Cao, 0,5 ở Vừa (khoảng cách hiện vân ngắn lại), 0 ở Thấp và Siêu nhẹ. Đoạn shader mới phải nằm sau `if (uDet > 0.0)`.
 - `patch(mat, { be, beL, gloss })`:
   - `be`: vân `'go'` gỗ, `'da'` khối đá, `'lat'` sân lát, `'ngoi'` ngói theo hướng dốc, `'vua'` vách vữa, `'vai'` vải. Thêm loại mới: báo luồng ghép, hoặc thêm vào `SURF` từ tệp của mình (`SURF.vay = ...`) trước khi gọi `patch`.
   - `beL: true`: vân theo toạ độ trên thân vật, dùng cho nhân vật, yêu thú, đồ cầm tay (nếu không thì vân trôi khi chạy). Chỉ đúng khi hình gốc có cỡ thật; khối cầu đơn vị bị kéo giãn thì vân giãn theo.
