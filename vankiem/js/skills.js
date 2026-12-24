@@ -113,7 +113,7 @@ export function castSlot(g, u, slot) {
   u.atkT = -1;
   if (u.isPlayer) track('skills');
   aim(g, u, sk.rng + 2);
-  const ctx = mkCtx(g, u, sk.mul * (1 + spell / 100) * tierMul(kit, id), sk.el, sk.rng, paramsOf(g, kit, sk)); ctx.id = id;
+  const ctx = mkCtx(g, u, sk.mul * (g.duel && sk.p.duel || 1) * (1 + spell / 100) * tierMul(kit, id), sk.el, sk.rng, paramsOf(g, kit, sk)); ctx.id = id;
   CAST[id](g, u, ctx);
   if (u.isPlayer) sfx('cast', sk.el);
   if (u.isPlayer) g.netFx('sk', { id, ...pos(ctx) });
