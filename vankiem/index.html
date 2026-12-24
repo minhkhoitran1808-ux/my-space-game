@@ -346,6 +346,8 @@ body.lk #hud,body.lk #ov{display:none!important}#lk{position:absolute;inset:0;z-
 #lk header{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}#lk h2{flex:1;margin:0;font:700 18px 'Be Vietnam Pro'}#lk .tagx{display:none}#lk .bd{flex:1;overflow-y:auto;padding:4px 14px 14px;touch-action:pan-y}#lk h3{font:600 14px 'Be Vietnam Pro';margin:12px 0 6px;color:#c9f3f0}#lk footer{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--line)}#lk footer .btn{padding:8px 10px}#lk footer .gold{flex:1}
 #lk .ch{display:flex;flex-wrap:wrap;gap:6px}#lk .ch button{display:flex;align-items:center;gap:7px;padding:8px 12px;min-height:42px;border:1px solid var(--line);border-radius:6px;background:rgba(28,62,80,.42);font-size:13px;font-weight:600}#lk .ch i{width:20px;height:20px;border-radius:4px}#lk [aria-pressed=true]{border-color:var(--sys)!important;box-shadow:0 0 0 1px var(--sys),0 0 14px rgba(111,230,220,.4)}
 #lk .sw{display:flex;flex-wrap:wrap;gap:8px}#lk .sw button{width:42px;height:42px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:var(--c);font-size:16px}#lk .hint{position:absolute;left:25%;transform:translateX(-50%);bottom:14px;margin:0;font-size:13px;text-shadow:0 1px 4px #000}
+#lk .fts{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}#lk .fts button{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;padding:6px 4px 8px;border:1px solid var(--line);border-radius:8px;background:rgba(28,62,80,.42);text-align:center}#lk .fts img{width:86px;height:86px;object-fit:contain}#lk .fts b{font-size:12.5px;line-height:1.25}#lk .fts span{font-size:12px;color:#a9c4c8}#lk .fts .no img{filter:brightness(.62) saturate(.5)}#lk .fts .no span{color:#ffcf7a}
+#lk .ftd{min-height:66px;padding:8px 0}#lk .ftd b{font-size:16px;color:#ffe9b0}#lk .ftd p{margin:3px 0 0;font-size:13.5px;line-height:1.4}#lk .ftd .lkd{color:#ffcf7a;font-weight:600}#lk .btn:disabled{opacity:.55}
 @media (orientation:portrait){#lk .win{left:8px;right:8px;width:auto;top:auto;bottom:8px;height:50vh}#lk .hint{left:50%;bottom:calc(50vh + 16px)}}
 /* màn hình mở đầu */
 #start{position:absolute;inset:0;z-index:50;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 30%,rgba(13,28,25,.25),rgba(5,12,11,.86));padding:20px}
@@ -482,7 +484,7 @@ body.lk #hud,body.lk #ov{display:none!important}#lk{position:absolute;inset:0;z-
       <input type="text" id="nameIn" maxlength="16" placeholder="Đạo hiệu của bạn" autocomplete="off" aria-label="Đạo hiệu">
       <button class="btn gold" id="startBtn">Nhập thế</button>
       <button class="btn ghost" id="startLogin" hidden style="margin-top:10px">Đã có tài khoản? Đăng nhập</button>
-      <div class="note">Tiến trình được lưu trên trình duyệt này. Bản thử nghiệm 0.37.</div>
+      <div class="note">Tiến trình được lưu trên trình duyệt này. Bản thử nghiệm 0.38.</div>
     </div>
   </div>
   <div id="load">Đang tụ linh khí…</div>
