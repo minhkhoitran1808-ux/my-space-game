@@ -8,7 +8,9 @@ import { MapQuests } from './quest1.js';
 import { Chests } from './ruong.js';
 import { Gorge, webModel, pillarModel } from './mangto.js';
 import { rockModel } from './hoason.js';
-import { ZONES, MOBS, SKILL_BY, BEAST_BY, CRAR, GRADES, PILLS, LEVEL_CAP, WPN_EL, BOOK_DROPS, AFFINITY, SHIELD, BOSS_SIG, ELEM, towerFloor, DUNGEONS, dungeonFloor, BLESS, DAN } from './data.js';
+import { ZONES, MOBS, SKILL_BY, BEAST_BY, CRAR, GRADES, PILLS, LEVEL_CAP, WPN_EL, BOOK_DROPS, AFFINITY, SHIELD, BOSS_SIG, ELEM, DUNGEONS, dungeonFloor, BLESS, DAN } from './data.js';
+import { THAP, floorOf, newRun, thapEnter, thapTick, thapMob, thapAuto, thapClean, thapReward, rollDoors } from './thap.js';
+import { buildThap } from './thapcanh.js';
 import {
   S, emit, on, rnd, ri, pick, calcStats, gainExp, rollDrop, addItem, track, itemName, beastMult, saveLocal, addPages, rollPiece, addPiece, storyState, dunLeft, rollSet, power,
 } from './state.js';
@@ -22,7 +24,7 @@ import { startMed, stopMed, tickMed, breathe, breathR } from './med.js';
 import { TVIEW } from './trib.js';
 import { VIEWS, VFOV } from './void.js';
 import { eye, sight, autoSees, dodged, watch, hint, fastOf } from './nedon.js';
-import { crescentGeo, crescentMat, sigilMesh, shieldMat, flyingSword, setOpacity, FXK, pooled, glowMat, warnDisc, warnLine, warnWave } from './fxlib.js';
+import { crescentGeo, crescentMat, sigilMesh, shieldMat, flyingSword, boltMesh, setOpacity, FXK, pooled, glowMat, warnDisc, warnLine, warnWave } from './fxlib.js';
 
 const V3 = THREE.Vector3;
 const _v = new V3(), _v2 = new V3();
@@ -492,7 +494,7 @@ export class Game {
     this.spawnT = 0;
     this.ruong.enter(); this.gorge.enter(); this.q1.enter();
     for (let i = 0; i < 10; i++) this.spawnMob(true);
-    this.warm(zi); emit('zone', zi);
+    this.warm(zi); SK.warmFx(this); emit('zone', zi);
   }
   // yêu thú của map này: nặn dần hình kỹ và yêu vương lúc máy rảnh để khi gặp không khựng; bỏ hình của map trước
   warm(zi) {
@@ -562,18 +564,19 @@ export class Game {
   // ======================================================================
   // khắc hệ đang áp dụng: theo tầng tháp hoặc theo vùng đất
   curAff() { return this.mode === 'tower' && this.tower ? this.tower.F : ZONES[S.zone]; }
-  startTower(f) { this.enterTrial(towerFloor(f), 'tower'); }
+  startTower(f, run = newRun(f)) { this.enterTrial(floorOf(f, run.door), 'tower', run); }
   startDungeon(i) { this.enterTrial(dungeonFloor(i, S.lv), DUNGEONS[i].arena); }
-  enterTrial(F, arena) {
-    this.clearAll();
+  enterTrial(F, arena, run = null) {
+    thapClean(this); this.clearAll();
     this.mode = 'tower'; this.duel = null; this.paused = false;
-    this.tower = { f: F.f, F, t: F.time, wave: 0, over: false, start: 2.2, kills: 0, bless: [], choose: null };
-    this.world.buildArena(arena);
+    this.tower = { f: F.f, F, t: F.time, wave: 0, over: false, start: 2.2, kills: 0, bless: [], choose: null, run };
+    if (!F.thap || !buildThap(this.world, F)) this.world.buildArena(arena);
     const st = calcStats();
     this.player = this.addHero({ isPlayer: true, team: 0, st, lv: S.lv, name: S.name, x: 0, z: -6, yaw: 0, look: this.heroLook(S), beasts: S.team.map(id => [id, S.beasts[id].s]) });
     this.player.model.setGlow(this.weaponGlow());
     this.trail.mat.uniforms.col.value.set(this.weaponGlow());
     this.cam.yaw = 0; this.cam.init = false;
+    if (F.thap) thapEnter(this);
     emit('towerStart', this.tower);
   }
   towerWave() {
@@ -587,16 +590,20 @@ export class Game {
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + rnd(-0.2, 0.2), r = rnd(9, 12.5);
       const m = this.addMob(pick(F.mobs), F.lv, Math.sin(a) * r, Math.cos(a) * r + 2, { elite: Math.random() < el });
-      m.aggro = true; if (dun) this.toughen(m, 1.6 + T.wave * 0.15, 1.45);
+      m.aggro = true; if (dun) this.toughen(m, 1.6 + T.wave * 0.15, 1.45); else thapMob(this, m);
       this.ring(m.pos, 0x9a6aff, 1.8, 0.5);
     }
     if (last && F.boss) {
       this.boss = this.addMob(F.boss, F.lv + 2, 0, 9);
-      this.boss.aggro = true; if (dun) this.toughen(this.boss, 3, 1.6);
+      this.boss.aggro = true; if (dun) this.toughen(this.boss, 3, 1.6); else thapMob(this, this.boss);
       const sg = sigilMesh(ELEM[F.res].c, this.boss.r * 2.6 + 1.5); sg.position.y = 0.06; this.boss.root.add(sg); this.boss.sigil = sg;
       emit('banner', { t: this.boss.name, s: dun ? 'Cổ yêu trấn giữ Bí Cảnh' : 'Trấn tháp yêu vương' });
     } else emit('toast', dun ? `Ải ${T.wave}/${F.waves}${T.wave === 3 ? ' · Tinh anh' : ''}` : `Đợt ${T.wave}/${F.waves}`);
     this.parts.emit(0, 1, 2, { n: 60, col: 0x9a6aff, col2: 0xffffff, spd: 10, life: 0.8, size: 0.4 });
+  }
+  // mục tiêu trong tháp tự gọi yêu thú: a góc, r khoảng cách tới tâm đài, key loài, elite
+  towerSpawn({ key, elite = false, a = rnd(0, 6.28), r = rnd(9, 12.5), lv } = {}) {
+    const F = this.tower.F, m = this.addMob(key || pick(F.mobs), lv || F.lv, Math.sin(a) * r, Math.cos(a) * r, { elite }); m.aggro = true; thapMob(this, m); this.ring(m.pos, 0x9a6aff, 1.8, 0.5); return m;
   }
   // nhân máu và công: yêu vương ở vùng đất (MOBS.zone), yêu thú Bí Cảnh (người chơi có phúc duyên cộng dồn)
   toughen(u, hp, atk) { u.mhp *= hp; u.hp = u.ghp = u.mhp; u.atk *= atk; }
@@ -611,21 +618,29 @@ export class Game {
   }
   takeBless(i) {
     const T = this.tower, b = T?.choose?.opts[i], p = this.player; if (!b || T.over || !p || p.dead) return;
-    T.choose = null; T.bless.push(b); T.start = 1.2;
+    T.choose = null; T.bless.push(b); T.start = 1.2; this.applyBless(p, b);
+    this.pillar(p.pos, 0xffe08a, 1.6, 0.9); this.ring(p.pos, 0xffe08a, 4, 0.7); sfx('learn');
+    this.text(p.root.position, b.n, 'react', p.h + 0.8, '#ffe08a');
+    emit('blessed', b);
+  }
+  // qua cửa trong tháp: nhận phúc duyên, hồi một phần máu rồi lên tầng kế
+  takeDoor(i) {
+    const T = this.tower, d = T?.choose?.doors?.[i], p = this.player; if (!d || !p) return;
+    const R = T.run; T.choose = null; R.bless.push(d.bless); if (R.bless.length > THAP.bless) R.bless.shift(); R.door = d; R.hp = Math.min(1, p.hp / p.mhp + THAP.heal); emit('blessed', d.bless); this.startTower(T.f + 1, R);
+  }
+  applyBless(p, b) {
     for (const k in b.mul || {}) p.st[k] *= b.mul[k];
     for (const k in b.add || {}) p.st[k] += b.add[k];
     for (const k in b.fx || {}) p.st.fx[k] = (p.st.fx[k] || 0) + b.fx[k];
     p.st.crit = Math.min(80, p.st.crit); p.st.cdr = Math.min(50, p.st.cdr); p.st.aspd = Math.min(80, p.st.aspd);
     if (b.mul?.hp) { const d = p.st.hp - p.mhp; p.mhp = p.st.hp; p.hp += d; }
-    this.pillar(p.pos, 0xffe08a, 1.6, 0.9); this.ring(p.pos, 0xffe08a, 4, 0.7); sfx('learn');
-    this.text(p.root.position, b.n, 'react', p.h + 0.8, '#ffe08a');
-    emit('blessed', b);
   }
   updateTower(dt) {
-    const T = this.tower; if (!T || T.over) return;
+    const T = this.tower; if (T?.choose?.doors && this.auto && (T.choose.t -= dt) <= 0) return this.takeDoor(0); if (!T || T.over) return;
     if (T.choose) { if (this.auto && (T.choose.t -= dt) <= 0) this.takeBless(0); return; }
-    if (T.start > 0) { T.start -= dt; if (T.start <= 0) this.towerWave(); return; }
+    if (T.start > 0) { T.start -= dt; if (T.start <= 0 && !T.obj?.own) this.towerWave(); return; }
     T.t -= dt;
+    if (T.F.thap) { const r = thapTick(this, dt); if (r !== undefined) return this.endTower(r); if (T.obj.own) { if (T.t <= 0) this.endTower(false); return; } }
     const alive = this.units.some(u => u.kind === 'mob' && !u.dead);
     if (!alive) { if (T.wave >= T.F.waves) this.endTower(true); else if (T.F.dun !== undefined) this.offerBless(); else this.towerWave(); }
     else if (T.t <= 0) this.endTower(false);
@@ -635,24 +650,13 @@ export class Game {
     T.over = true; T.win = win; T.choose = null;
     const loot = [];
     if (T.F.dun !== undefined) { this.endDungeon(win, loot); return; }
+    thapClean(this); for (const u of this.units) if (u.kind === 'mob' && !u.dead && win) { u.dead = u.silent = true; u.deadT = 0.6; }
     if (win) {
-      const F = T.F, first = T.f > (S.tower.best || 0);
-      const exp = Math.round((8 + 3 * F.lv) * (F.n * F.waves) * 0.6 * (F.boss ? 2 : 1));
-      gainExp(exp); loot.push({ txt: `${exp} tu vi`, c: '#bfe6a0' });
-      const sv = Math.round((3 + 1.5 * F.lv) * 12); S.silver += sv; loot.push({ txt: `${sv} Bạc`, c: '#e8e8e8' });
-      if (first) {
-        S.tower.best = T.f;
-        const ls = 30 + T.f * 8 * (F.boss ? 2 : 1); S.stones += ls; loot.push({ txt: `${ls} Linh thạch`, c: '#9fe8ff' });
-        const id = pick(BOOK_DROPS[F.zi]); const n = F.boss ? ri(4, 6) : ri(2, 3); addPages(id, n); loot.push({ txt: `Tàn trang ${SKILL_BY[id].n} ×${n}`, c: '#e6c068' });
-        S.iron += 5 + T.f; loot.push({ txt: `${5 + T.f} Tinh thiết`, c: '#c9d4dc' });
-        if (F.boss) { const it = rollDrop(F.lv, 'boss'); const r = addItem(it); loot.push(...got(it, r)); }
-      }
-      track('tower');
+      const res = thapReward(this); T.run.floors++; T.choose = { doors: rollDoors(T.run, T.f + 1), t: THAP.doorT };
       this.slowmo = 0.8; this.shockAt(this.player.pos, 1);
       this.text(this.player.root.position, `Tầng ${T.f} thông quan!`, 'ult', this.player.h + 1.6, '#e6c3ff');
-      saveLocal();
-    }
-    emit('towerEnd', { win, f: T.f, loot, first: win && loot.length > 2 });
+      emit('towerEnd', { win, thap: 1 }); emit('thapCua', { T, doors: T.choose.doors, res });
+    } else { emit('towerEnd', { win, thap: 1 }); emit('thapEnd', { T }); }
   }
   endDungeon(win, loot) {
     const T = this.tower, F = T.F, i = F.dun, D = DUNGEONS[i], add = (txt, c) => loot.push({ txt, c });
@@ -677,7 +681,7 @@ export class Game {
     }
     emit('towerEnd', { win, dun: i, wave: T.wave, loot, rewarded, left: dunLeft() });
   }
-  leaveTower() { this.tower = null; this.startZone(S.zone); }
+  leaveTower() { thapClean(this); this.tower = null; this.startZone(S.zone); }
 
   // ======================================================================
   // HÀNH ĐỘNG NGƯỜI CHƠI
@@ -721,7 +725,7 @@ export class Game {
   potion(u = this.player) {
     if (!u || u.dead || u.potCd > 0 || S.potions <= 0 || !u.isPlayer) return;
     if (this.duel) return emit('toast', 'Không dùng đan dược trong luận kiếm');
-    S.potions--; u.potCd = 8; sfx('potion');
+    S.potions--; u.potCd = 8; sfx('potion'); if (this.tower) this.tower.used = (this.tower.used || 0) + 1;
     this.heal(u, u.mhp * 0.4);
     this.parts.emit(u.pos.x, u.pos.y + 1, u.pos.z, { n: 30, col: 0x7aff9a, col2: 0xffffff, spd: 2, up: 3, life: 0.9, size: 0.3, grav: -1 });
   }
@@ -796,7 +800,7 @@ export class Game {
       const mesh = flyingSword(col);
       mesh.rotation.set(Math.PI + rnd(-0.12, 0.12), rnd(0, 6.28), rnd(-0.12, 0.12)); mesh.position.set(x, gy + 14, z); mesh.visible = false;
       this.scene.add(mesh);
-      this.fx.push({ kind: 'sword', mesh, col, t: -i * 0.07 - 0.25, x, z, gy, src: u, mul, cosmetic, el: o.el });
+      this.fx.push({ kind: 'sword', mesh, col, t: -i * 0.07 - 0.25, x, z, gy, src: u, mul, cosmetic, el: o.el, aim: !cosmetic && i < N * (o.aim || 0) ? { c, R } : null });
     }
     this.ring(c, col, R + 0.2, 0.9, 0.25);
   }
@@ -810,10 +814,10 @@ export class Game {
     mesh.scale.setScalar(s); mesh.renderOrder = 7; this.scene.add(mesh);
     this.fx.push({ kind: 'slash', mesh, t: 0, dur: crit ? 0.2 : 0.14, s });
   }
-  goldShield(u) {
-    const mesh = new THREE.Mesh(fxg('shield', () => new THREE.IcosahedronGeometry(1.25, 4)), shieldMat(0xffc84a));
+  goldShield(u, col = 0xffc84a) {
+    const mesh = new THREE.Mesh(fxg('shield', () => new THREE.IcosahedronGeometry(1.25, 4)), shieldMat(col));
     mesh.position.copy(u.pos); this.scene.add(mesh);
-    const sg = sigilMesh(0xffc84a, 2.2); sg.position.set(u.pos.x, this.ground(u.pos.x, u.pos.z) + 0.07, u.pos.z); this.scene.add(sg);
+    const sg = sigilMesh(col, 2.2); sg.position.set(u.pos.x, this.ground(u.pos.x, u.pos.z) + 0.07, u.pos.z); this.scene.add(sg);
     this.fx.push({ kind: 'sigil', mesh: sg, t: 0, dur: 1.1, spin: -2 });
     this.fx.push({ kind: 'shield', mesh, u, t: 0 });
   }
@@ -826,8 +830,7 @@ export class Game {
   lightning(p, col = 0xd0b8ff) {
     const pts = []; let x = p.x + rnd(-2, 2), z = p.z + rnd(-2, 2);
     for (let i = 0; i <= 8; i++) { const k = i / 8; pts.push(new V3(x + (p.x - x) * k + rnd(-0.6, 0.6) * (1 - k), p.y + 14 * (1 - k), z + (p.z - z) * k + rnd(-0.6, 0.6) * (1 - k))); }
-    const g = new THREE.BufferGeometry().setFromPoints(pts);
-    const mesh = new THREE.Line(g, pooled('line', () => new THREE.LineBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending }), m => { m.color.set(col); m.opacity = 1; }));
+    const mesh = boltMesh(pts, col, 0.13);
     this.scene.add(mesh);
     this.fx.push({ kind: 'bolt', mesh, t: 0, own: true });
     this.parts.emit(p.x, p.y + 0.3, p.z, { n: 18, col, col2: 0xffffff, spd: 6, life: 0.4, size: 0.3 });
@@ -1146,7 +1149,7 @@ export class Game {
       }
     }
     // lần đầu tới một nơi có tên: hiện biển, thưởng chút linh thạch
-    if (this.world.map && !p.dead && (this.seeT = (this.seeT || 0) - dt) <= 0) { this.seeT = 0.5; for (const L of this.world.map.places) if (Math.hypot(p.pos.x - L.x, p.pos.z - L.z) < L.r) { if (this.here !== L.id) { this.here = L.id; const f = !S.seen[L.id]; if (f) { S.seen[L.id] = 1; S.stones += 20; saveLocal(); } if (f) emit('banner', { t: L.n, s: 'Khám phá nơi mới · +20 Linh thạch' }); else emit('toast', `${L.n}: ${L.d}`); } } else if (this.here === L.id && Math.hypot(p.pos.x - L.x, p.pos.z - L.z) > L.r + 8) this.here = null; }
+    if (this.world.map && this.mode !== 'tower' && !p.dead && (this.seeT = (this.seeT || 0) - dt) <= 0) { this.seeT = 0.5; for (const L of this.world.map.places) if (Math.hypot(p.pos.x - L.x, p.pos.z - L.z) < L.r) { if (this.here !== L.id) { this.here = L.id; const f = !S.seen[L.id]; if (f) { S.seen[L.id] = 1; S.stones += 20; saveLocal(); } if (f) emit('banner', { t: L.n, s: 'Khám phá nơi mới · +20 Linh thạch' }); else emit('toast', `${L.n}: ${L.d}`); } } else if (this.here === L.id && Math.hypot(p.pos.x - L.x, p.pos.z - L.z) > L.r + 8) this.here = null; }
     // duy trì số yêu thú
     const alive = this.units.filter(u => u.kind === 'mob' && !u.dead && !u.boss && !u.web).length;
     this.spawnT -= dt;
@@ -1211,7 +1214,7 @@ export class Game {
       if (Math.random() < 0.6) this.parts.emit(u.pos.x, u.pos.y + 0.9, u.pos.z, { n: 2, col: u.isPlayer ? this.weaponGlow() : 0xffb0b0, spd: 0.5, life: 0.35, size: 0.35, grav: 0, up: 0 });
     } else if (move && u.castT <= 0 && !held) {
       if (this.mode === 'zone' && this.world.map?.wet(u.pos.x, u.pos.z)) { u.slowT = Math.max(u.slowT, 0.05); if (Math.random() < dt * 9) this.parts.emit(u.pos.x, u.pos.y + 0.75, u.pos.z, { n: 4, col: 0xdff6ff, col2: 0xffffff, spd: 1.8, up: 2.4, life: 0.4, size: 0.16 }); }
-      const sp = 6.2 * (u.atkT >= 0 ? 0.25 : 1) * (u.slowT > 0 ? 0.6 : 1) * (u.spinT > 0 ? 0.75 : 1) * (u.webbed ? 0.4 : 1);
+      const sp = 6.2 * (u.atkT >= 0 ? 0.25 : 1) * (u.slowT > 0 ? 0.6 : 1) * (u.spinT > 0 ? 0.75 : 1) * (u.webbed ? 0.4 : 1) * (u.swiftT > 0 ? u.swiftP.spd : 1);
       const ice = this.mode === 'zone' && this.world.map?.ice?.(u.pos.x, u.pos.z);
       if (ice) { (u.iv ||= new V3()).lerp(_v.copy(move).multiplyScalar(sp * 1.28), Math.min(1, dt * 2.3)); u.pos.addScaledVector(u.iv, dt); if (Math.random() < dt * 14) this.parts.emit(u.pos.x, u.pos.y + 0.08, u.pos.z, { n: 2, col: 0xeaf8ff, spd: 0.9, up: 0.7, life: 0.4, size: 0.12 }); u.icy = 1; } // mặt băng: nhanh hơn, nhưng đổi hướng phải trượt một đoạn
       else { u.pos.addScaledVector(move, sp * dt); if (u.icy) { u.icy = 0; u.iv.set(0, 0, 0); } else u.iv?.copy(move).multiplyScalar(sp); }
@@ -1300,7 +1303,7 @@ export class Game {
 
   // AI cho nhân vật (tự động & đối thủ máy)
   heroAI(u, dt) {
-    u.aiT -= dt;
+    u.aiT -= dt; if (u.isPlayer && this.mode === 'tower' && this.tower?.F.thap) { const v = thapAuto(this, u, dt); if (v !== undefined) return v; }
     // né đòn đặc trưng của yêu vương (dải thẳng, sóng chấn, vệt lửa)
     if (u.dodgeCd <= 0) for (const f of this.fx) {
       const dir = f.danger && f.danger(u);
@@ -1801,6 +1804,7 @@ export class Game {
         done = u.shieldT <= 0 || u.dead || !this.units.includes(u);
       } else if (f.kind === 'sword') {
         if (f.t >= 0) {
+          if (f.aim) { const L = this.foes(f.src).filter(o => d2(o.pos, f.aim.c) < f.aim.R + 3), o = L.length && pick(L); f.aim = null; if (o) { f.x = o.pos.x + rnd(-0.5, 0.5); f.z = o.pos.z + rnd(-0.5, 0.5); f.gy = this.ground(f.x, f.z); f.mesh.position.set(f.x, f.gy + 14, f.z); } }
           f.mesh.visible = true;
           const k = Math.min(1, f.t / 0.22);
           f.mesh.position.y = f.gy + 14 * (1 - k * k) + 0.2;

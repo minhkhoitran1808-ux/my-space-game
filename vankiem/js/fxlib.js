@@ -95,26 +95,32 @@ export function shieldMat(col) {
   }), m => { m.uniforms.uC.value.set(col); m.uniforms.uT.value = 0; m.uniforms.uOp.value = 1; });
 }
 
-// phi kiếm: lưỡi + chắn + vệt sáng phía trên
-export function flyingSword(col) {
-  const g = new THREE.Group();
-  const hc = new THREE.Color(col).multiplyScalar(FXK);
-  const mk = (c, o) => glowMat(c, 1, o);
-  const blade = new THREE.Mesh(once('fsB', () => { const b = new THREE.BoxGeometry(0.11, 1.5, 0.03); b.translate(0, 0.75, 0); return b; }), mk(new THREE.Color(3, 3, 3).lerp(hc, 0.4), 1));
-  const guard = new THREE.Mesh(once('fsG', () => { const b = new THREE.BoxGeometry(0.4, 0.07, 0.08); b.translate(0, -0.02, 0); return b; }), mk(hc, 1));
-  const hilt = new THREE.Mesh(once('fsH', () => { const b = new THREE.BoxGeometry(0.06, 0.32, 0.06); b.translate(0, -0.2, 0); return b; }), mk(hc, 0.9));
+// tia sét: dải sáng chữ thập chạy qua các điểm, thon dần về cuối; nhìn từ hướng nào cũng thấy bề dày
+export function boltMesh(pts, col, w = 0.09) {
+  const pos = [], idx = [], n = pts.length;
+  for (const [dx, dy, dz] of [[1, 0, 0], [0, 0.7, 0.7]]) {
+    const b = pos.length / 3;
+    pts.forEach((p, i) => { const k = w * (1 - 0.5 * i / (n - 1)); pos.push(p.x - dx * k, p.y - dy * k, p.z - dz * k, p.x + dx * k, p.y + dy * k, p.z + dz * k); });
+    for (let i = 0; i < n - 1; i++) { const a = b + i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  return new THREE.Mesh(g, glowMat(col, FXK, 1));
+}
+
+// phi kiếm: lưỡi + chắn + chuôi + vệt sáng phía trên, gộp thành một lưới (một lệnh vẽ), màu nướng sẵn vào đỉnh
+const swordGeo = col => once('fs' + col, () => {
+  const hc = new THREE.Color(col).multiplyScalar(FXK), pos = [], cl = [], idx = [];
+  const put = (g, c, k = 1, fade = null) => { const p = g.attributes.position, b = pos.length / 3; for (let i = 0; i < p.count; i++) { const f = fade ? fade(p.getY(i)) * k : k; pos.push(p.getX(i), p.getY(i), p.getZ(i)); cl.push(c.r * f, c.g * f, c.b * f); } for (const i of g.index.array) idx.push(i + b); g.dispose(); };
+  const box = (x, y, z, up) => { const b = new THREE.BoxGeometry(x, y, z); b.translate(0, up, 0); return b; };
+  put(box(0.11, 1.5, 0.03, 0.75), new THREE.Color(3, 3, 3).lerp(hc, 0.4)); put(box(0.4, 0.07, 0.08, -0.02), hc); put(box(0.06, 0.32, 0.06, -0.2), hc, 0.9);
   // vệt sáng: hai mặt phẳng chéo, mờ dần lên trên (sau khi lật kiếm, "trên" là phía chuôi)
-  const tg = once('fsT', () => {
-    const p = new THREE.PlaneGeometry(0.34, 3.2, 1, 6); p.translate(0, -1.9, 0);
-    const a = p.attributes.position, col = [];
-    for (let i = 0; i < a.count; i++) { const k = 1 - Math.min(1, (-a.getY(i) - 0.3) / 3.2); col.push(k, k, k); }
-    p.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return p;
-  });
-  const tm = pooled('fsT', () => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true }), m => { m.color.copy(hc).multiplyScalar(0.6); m.opacity = 0.8; });
-  const t1 = new THREE.Mesh(tg, tm), t2 = new THREE.Mesh(tg, tm); t2.rotation.y = Math.PI / 2;
-  g.add(blade, guard, hilt, t1, t2);
-  g.userData.col = col;
-  return g;
+  for (const r of [0, Math.PI / 2]) { const p = new THREE.PlaneGeometry(0.34, 3.2, 1, 6); p.translate(0, -1.9, 0); p.rotateY(r); put(p, hc, 0.48, y => 1 - Math.min(1, (-y - 0.3) / 3.2)); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); g.setIndex(idx); return g;
+});
+export function flyingSword(col) {
+  const m = new THREE.Mesh(swordGeo(col), pooled('fs', () => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true }), m => { m.opacity = 1; }));
+  m.userData.col = col;
+  return m;
 }
 
 export function setOpacity(obj, k) {

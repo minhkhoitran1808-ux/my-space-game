@@ -29,7 +29,7 @@ export function dayKey(t = new Date()) {
 
 export function newSave() {
   return {
-    v: 2, name: '', lv: 1, exp: 0, tower: { best: 0 },
+    v: 2, name: '', lv: 1, exp: 0, tower: { best: 0 }, thap: { st: {}, an: 0, mc: 0, day: '', buy: {} },
     silver: 300, stones: 1600, iron: 10, potions: 5,
     tickets: { beast: 0, weapon: 10 },
     pills: PILLS.map(() => 0),
@@ -81,6 +81,7 @@ function migrate(o) {
   const okId = id => typeof id === 'string' && Object.prototype.hasOwnProperty.call(SKILL_BY, id);
   for (const id in k.own) if (!okId(id) || !(k.own[id] >= 1)) delete k.own[id]; else k.own[id] = Math.min(TIER_MAX, Math.floor(k.own[id]));
   for (const id in k.pages) if (!okId(id) || !(k.pages[id] >= 0)) delete k.pages[id];
+  if (!GUARDS.some(g => g.id === k.guard)) k.guard = GUARDS[0].id;
   k.slots = (Array.isArray(k.slots) ? k.slots : []).slice(0, 4).map(id => (okId(id) && k.own[id] ? id : null));
   k.slots = k.slots.map((id, i) => (id && k.slots.indexOf(id) === i ? id : null));
   while (k.slots.length < 4) k.slots.push(null);
@@ -602,6 +603,7 @@ export function setSlot(i, id) {
   const j = k.slots.indexOf(id); if (id && j >= 0) k.slots[j] = k.slots[i];
   k.slots[i] = id; emit('skills');
 }
+export function setGuard(id) { const g = GUARDS.find(x => x.id === id); if (!g || S.lv < g.lv) return; S.skills.guard = id; emit('skills'); }
 export function discover(rid) {
   if (S.skills.codex[rid]) return false;
   S.skills.codex[rid] = 1; S.stones += 50; emit('skills'); return true;

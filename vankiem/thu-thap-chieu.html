@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Thử mục tiêu và dị biến tháp</title>
+<style>
+:root{color-scheme:dark;--bg:#17132a;--pan:rgba(24,20,44,.88);--ink:#f3efe2;--dim:#bdb6d6;--gold:#ffe3a0;--red:#e2513f;--line:rgba(200,190,230,.24)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:15px/1.4 'Be Vietnam Pro','DejaVu Sans',sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+button,select{font:inherit;color:inherit;background:var(--pan);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px;cursor:pointer}button:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#cv,#ov{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0}#ov{pointer-events:none;overflow:hidden}
+#ui{position:fixed;inset:0;padding:10px;pointer-events:none;display:flex;flex-direction:column;gap:8px;align-items:flex-start}#ui>*{pointer-events:auto}
+#hud{align-self:center;width:min(420px,100%);text-align:center;font-weight:700;background:var(--pan);border-radius:12px;padding:8px 12px}
+.bar{height:9px;border-radius:5px;background:#0009;overflow:hidden;margin-top:5px}.bar i{display:block;height:100%;width:0;background:#7fe6ff}#me i{background:#6fd08a}
+#bang{background:var(--pan);border-radius:14px;padding:10px;width:min(430px,100%);max-height:58vh;overflow:auto;touch-action:pan-y}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.row:last-child{margin:0}.on{background:var(--gold);color:#241a08;font-weight:700}
+#mo{color:var(--dim);margin:0 0 8px}label{display:flex;gap:6px;align-items:center}
+#act{position:absolute;right:12px;bottom:14px;width:176px;height:176px}#act button{position:absolute;border-radius:50%;font-weight:700;touch-action:none;padding:0}#act .a{width:104px;height:104px;right:0;bottom:0;background:var(--red)}#act .d{width:72px;height:72px;right:104px;bottom:4px}#act .k{width:72px;height:72px;right:4px;bottom:108px}
+#load{position:fixed;inset:0;background:var(--bg);display:grid;place-content:center;text-align:center;padding:24px;z-index:9}
+.dmg{position:absolute;left:0;top:0;display:none;font:800 18px/1 'Be Vietnam Pro',sans-serif;color:#fff;text-shadow:0 2px 0 #000,0 0 6px #0009;white-space:nowrap}.dmg.crit{color:#ffd23a;font-size:24px}.dmg.hurt{color:#ff6a5a}.dmg.heal{color:#7aff9a}.dmg.miss{color:#bfe8ff}.dmg.sig{color:#ff7a6a}
+.hpb{position:absolute;left:0;top:0;display:none;width:74px;height:6px;background:#0009;border-radius:3px}.hpb b,.hpb i{position:absolute;left:0;top:0;bottom:0;border-radius:3px}.hpb b{background:var(--red);z-index:1}.hpb i{background:#f8e3b0}.hpb s{position:absolute;left:0;top:8px;height:3px;background:#ffd76a;width:0}.hpb span,.hpb em{display:none}.hpb.boss{display:none!important}
+.joy{position:absolute;display:none;width:110px;height:110px;margin:-55px 0 0 -55px;border-radius:50%;border:2px solid #f3efe255;background:#17132a55}.joy i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:#f3efe277}
+@media(max-height:520px){#bang{max-height:66vh;width:min(360px,50%)}}
+</style>
+<script>
+/* trang thử không được đụng vào dữ liệu chơi thật */
+{ const f = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (!/vankiem/.test(k)) f.call(this, k, v); }; }
+</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="cv" tabindex="0" aria-label="Đài thử 3D"></canvas><div id="ov"></div>
+<div id="ui" hidden>
+  <div id="hud"><span id="hT"></span><div class="bar"><i id="hB"></i></div><div class="bar" id="me"><i id="mB"></i></div></div>
+  <div class="row"><button id="mo0">Chọn tầng</button><button id="au">Auto</button><button id="lai">Chơi lại</button></div>
+  <div id="bang"><div class="row" id="kinds"></div><p id="mo"></p><div class="row" id="muts"></div>
+    <div class="row"><label>Cấp <select id="lv"></select></label><label><input type="checkbox" id="gc"> Có triệu hồi</label><label><input type="checkbox" id="god"> Bất tử</label></div></div>
+  <div id="act"><button class="k" data-p="s1">Chiêu</button><button class="d" data-p="dodge">Lướt</button><button class="a" data-p="atk">Chém</button></div>
+</div>
+<div id="load"><p id="ldT">Đang tải…</p></div>
+<script type="module">
+const $ = i => document.getElementById(i), fail = m => { $('ldT').textContent = m; };
+const MO = { diet: 'Hạ hết yêu thú trong ba đợt.', giu: 'Đứng trong vòng sáng cho đầy. Có yêu thú trong vòng thì đầy chậm. Vòng dời chỗ hai lần.', ho: 'Yêu thú chỉ chém linh thạch. Đánh trúng con nào thì con đó quay sang bạn.', san: 'Đứng cạnh lôi trụ sáng để dẫn lôi, lui ra khi sét hút xuống. Đủ năm trụ là qua.', tinhanh: 'Hai tinh anh mang ấn khác nhau. Con còn lại nuốt ấn của con chết trước.', boss: 'Hạ yêu vương.' };
+let M;
+try { M = await Promise.all(['game', 'data', 'state', 'thap', 'thapchieu', 'audio', 'world', 'yeuthu'].map(f => import(`./js/${f}.js`))); } catch (e) { console.error(e); fail('Không tải được trò chơi. Hãy kiểm tra mạng rồi mở lại trang.'); throw e; }
+const [G, D, ST, T, C, A, , Y] = M, S = ST.S;
+S.name = 'Bạn'; S.tutorial = 1; S.unlocked = 7; S.potions = 0; S.set.autoPotion = false; S.seen = new Proxy({}, { get: () => 1 });
+let g; try { g = new G.Game($('cv'), $('ov')); } catch (e) { console.error(e); fail('Máy này chưa bật WebGL nên không vẽ được 3D. Hãy thử Chrome, Edge hoặc Safari bản mới.'); throw e; }
+A.initAudio();
+/** nhân vật mẫu: đồ rơi đúng cấp, cường hóa vừa phải; gacha thì thêm linh thú và thần binh cho tới lực chiến Auto thường có ở cấp đó */
+const mau = (lv, gacha = O.gacha) => {
+  S.lv = lv; S.exp = 0; S.eq = {}; S.bag = []; S.ne = { n: Math.min(30, Math.floor(lv / 2)), x: 0, tip: 1 };
+  for (let i = 0; i < 60; i++) S.bag.push(ST.rollDrop(lv, i % 3 ? 'elite' : 'boss')); ST.bestEquip(); S.bag = [];
+  for (const k in S.eq) for (let i = 0; i < 40 && (S.eq[k].e || 0) < Math.min(13, Math.floor(lv / 4) + 2); i++) { S.silver = S.iron = 1e9; ST.enhance(S.eq[k]); }
+  const L = D.SKILLS.filter(s => s.lv <= lv).slice(-4); S.skills.own = Object.fromEntries(L.map(s => [s.id, Math.min(4, 1 + Math.floor(lv / 20))])); S.skills.slots = [0, 1, 2, 3].map(i => L[i]?.id || null); S.beasts = {}; S.team = [];
+  if (!gacha) return; const want = 9.2 * lv ** 2.2;
+  for (let i = 0; i < 40 && ST.power(ST.calcStats()) < want; i++) {
+    S.stones = 1e9; S.stash = []; ST.pullBeast(10); if (i % 2) { ST.pullWeapon(10); ST.bestEquip(); S.bag = []; }
+    for (const id in S.beasts) while (ST.starUp(id)); S.team = Object.keys(S.beasts).sort((a, b) => D.BEAST_BY[b].r - D.BEAST_BY[a].r || S.beasts[b].s - S.beasts[a].s).slice(0, ST.teamSlots());
+  }
+  S.stones = 0;
+};
+const O = { kind: 'giu', lv: 25, muts: new Set(), gacha: false, bless: 0 }; let end = null;
+/** vào một tầng ngang cấp với mục tiêu và dị biến đã chọn */
+const vao = (o = {}) => {
+  end = null; const F = T.floorOf(o.f || Math.max(1, O.lv - 1)); F.kind = O.kind; F.muts = [...O.muts]; F.time = T.THAP.time[O.kind]; F.par = T.THAP.par[O.kind];
+  F.boss = O.kind === 'boss' ? D.ZONES[F.zi].boss : null; F.big = false; F.waves = O.kind === 'diet' ? 3 : O.kind === 'boss' ? 2 : 1;
+  S.thap = {}; S.tower = { best: 0 }; const R = T.newRun(F.f), P = D.BLESS.filter(b => !b.once); for (let i = 0; i < O.bless; i++) R.bless.push(P[Math.floor(Math.random() * P.length)]); g.enterTrial(F, 'tower', R);
+};
+ST.on('towerEnd', e => { end = { win: e.win, dur: g.tower.dur, hp: g.player.hp / g.player.mhp, low: g.tower.low }; });
+ST.on('thapCua', () => { g.tower.choose = null; }); // trang thử không đi tiếp qua cửa
+const paint = () => {
+  $('kinds').innerHTML = Object.keys(C.OBJ).map(k => `<button data-k="${k}" class="${k === O.kind ? 'on' : ''}">${T.KIND_NAMES[k]}</button>`).join(''); $('mo').textContent = MO[O.kind];
+  $('muts').innerHTML = Object.entries(C.MUT).map(([k, m]) => `<button data-m="${k}" title="${m.d}" class="${O.muts.has(k) ? 'on' : ''}">${m.n}</button>`).join(''); $('au').className = g.auto ? 'on' : '';
+};
+$('lv').innerHTML = [5, 15, 25, 35, 45, 55, 65].map(n => `<option ${n === O.lv ? 'selected' : ''}>${n}</option>`).join('');
+$('kinds').onclick = e => { const k = e.target.dataset.k; if (k) { O.kind = k; paint(); vao(); } };
+$('muts').onclick = e => { const k = e.target.dataset.m; if (k) { O.muts.has(k) ? O.muts.delete(k) : O.muts.add(k); $('mo').textContent = C.MUT[k].d; const t = $('mo').textContent; paint(); $('mo').textContent = t; vao(); } };
+$('lv').onchange = () => { O.lv = +$('lv').value; mau(O.lv); vao(); };
+$('gc').onchange = () => { O.gacha = $('gc').checked; mau(O.lv); vao(); };
+$('lai').onclick = () => vao(); $('au').onclick = () => { g.toggleAuto(); paint(); }; $('mo0').onclick = () => { $('bang').hidden = !$('bang').hidden; };
+ST.on('auto', paint);
+for (const b of $('act').children) { const k = b.dataset.p; b.onpointerdown = e => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); g.press(k, true); }; b.onpointerup = b.onpointercancel = () => g.press(k, false); }
+const hud = () => {
+  const Q = g.tower, p = g.player; if (!Q || !p) return; const h = Q.obj?.hud?.(g, Q);
+  $('hT').textContent = end ? `${end.win ? 'Thông tầng' : 'Thua'} sau ${Math.round(end.dur)} giây` : h ? `${h.t} · ${Math.max(0, Math.ceil(Q.t))} giây` : `Đợt ${Q.wave}/${Q.F.waves} · ${Math.max(0, Math.ceil(Q.t))} giây`;
+  $('hB').style.width = (h ? h.v / h.m : Q.wave / Q.F.waves) * 100 + '%'; $('mB').style.width = p.hp / p.mhp * 100 + '%';
+};
+let last = performance.now(), n = 0;
+const frame = now => { const r = (now - last) / 1000; last = now; try { if ($('god').checked) g.player.hp = Math.max(g.player.hp, g.player.mhp * 0.5); if (!window.__hold) { g.update(Math.min(0.05, r)); A.tick(g, r); if (++n % 6 === 0) hud(); } } catch (e) { console.error(e); } Y.yeuTick(3); requestAnimationFrame(frame); };
+window.__tc = { g, S, ST, O, C, D, T, mau, vao, hud, get end() { return end; } };
+g.setQuality('auto'); mau(O.lv); vao(); paint(); $('ui').hidden = false; $('load').hidden = true; requestAnimationFrame(frame);
+</script>
+</body>
+</html>

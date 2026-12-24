@@ -1,16 +1,18 @@
 // Vân Kiếm Lục — giao diện: HUD, bảng chức năng, gacha, luận kiếm
 import { QI, VIEWS } from './void.js';
 import { breathe, breathR, medRate } from './med.js';
+import { initThapUi, thapCard, thapHud } from './thapui.js';
+import { thapReady } from './thap.js';
 import { initTribUi, openTribPrep, closeTribPrep, tribHud } from './tribui.js';
 import { DAN,
-  ZONES, MOBS, SKILLS, SKILL_BY, ELEM, LINKS, LINK_WHEN, GUARDS, ULTS, REACTIONS, QI_MAX, BOOK_DROPS, PAGES_LEARN, TIER_MAX, tierCost, STORY, SLOTS, SLOT_BY, GRADES, STAT_NAMES, PCT_STATS, DIVINE, DIVINE_BY, BEASTS, BEAST_BY, CRAR,
-  ITEM_NAMES, ROLE_NAMES, BSTAT_NAMES, SHIELD, TOWER_UNLOCK, towerFloor, DUNGEONS, DUN_FREE, SETS, MED, medHp, medDef, GACHA, PILLS, REALMS, realmOf, ACH, DAILY, RANKS, rankOf, DAO_NAMES, LEVEL_CAP, VERSION,
+  ZONES, MOBS, SKILLS, SKILL_BY, ELEM, LINKS, LINK_WHEN, GUARDS, ULTS, REACTIONS, QI_MAX, BOOK_DROPS, PAGES_LEARN, TIER_MAX, TIER_MUL, tierCost, STORY, SLOTS, SLOT_BY, GRADES, STAT_NAMES, PCT_STATS, DIVINE, DIVINE_BY, BEASTS, BEAST_BY, CRAR,
+  ITEM_NAMES, ROLE_NAMES, BSTAT_NAMES, SHIELD, TOWER_UNLOCK, DUNGEONS, DUN_FREE, SETS, MED, medHp, medDef, GACHA, PILLS, REALMS, realmOf, ACH, DAILY, RANKS, rankOf, DAO_NAMES, LEVEL_CAP, VERSION,
 } from './data.js';
 import {
   S, on, emit, calcStats, power, powerSplit, powerWith, itemMain, itemName, equip, unequip, bestEquip, enhance, enhCost,
   ENH_MAX, refine, refineCost, salvage, salvageValue, pullBeast, pullWeapon, canStar, starUp, toggleTeam, teamSlots, achState, claimAch,
   claimDaily, claimLogin, readyCount, ensureDaily, canBreak, foundation, maxedRealm, pillFor, expNeed, saveLocal, wipe,
-  setState, rnd, ri, pick, track, beastMult, BAG_CAP, STASH_CAP, skillTier, canUpgrade, upgradeSkill, setSlot, storyState, claimStory, setCount, dunLeft, medState, rewardText,
+  setState, rnd, ri, pick, track, beastMult, BAG_CAP, STASH_CAP, skillTier, canUpgrade, upgradeSkill, setSlot, setGuard, storyState, claimStory, setCount, dunLeft, medState, rewardText,
 } from './state.js';
 import { itemShot } from './models.js';
 import { lookKey } from './weapon.js';
@@ -56,6 +58,13 @@ export const SK_ICON = {
   suongtoa: '<circle cx="12" cy="12" r="9"/><path d="M12 6v12M7 9l10 6M7 15l10-6"/>',
   hoalong: '<path d="M4 20 14 6M8 21 19 9M3 15 11 3"/><path d="M14 6l1-3 1 3M19 9l2-1-1 2M11 3l1-1"/>',
   phongdon: '<path d="M3 12h11M5 8h7M5 16h7"/><path d="M14 6c4 0 7 3 7 6s-3 6-7 6"/>',
+  thienloi: '<path d="M12 2 8 9h4l-3 6"/><path d="M18 5l-3 5h3l-2 5M4 8l2 1-2 3"/><ellipse cx="12" cy="19" rx="8" ry="2.6"/>',
+  xichviem: '<path d="M3 12c4-1 6-5 11-7-1 3 1 4 7 3-2 2-2 5 0 8-6-1-8 0-7 3-5-2-7-6-11-7Z"/><path d="M9 12h7"/>',
+  bangxuyen: '<path d="M2 21h20M4 21l2-6 2 6M9 21l2.5-10L14 21M15 21l3-17 3 17"/>',
+  phongnhan: '<path d="M4 14C5 7 11 3 19 4c-6 1-9 4-10 9Z"/><path d="M20 12c0 5-4 8-9 8M11 20l3-2.5M11 20l3 2"/>',
+  ngukiem: '<path d="M12 2v13M9.5 15h5M12 15v4M5 6l3 10M19 6l-3 10M2.5 12 6 18M21.5 12 18 18"/>',
+  huyenbang: '<path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6Z"/><path d="M12 7.5v9M8 9.700l8 4.600M8 14.300l8-4.600"/>',
+  phongthan: '<path d="M7 20h7c3 0 5-1 6-3l-6-3V4H8v9c0 3-1 4-1 7Z"/><path d="M2 8h4M1 12h5M3 16h3"/>',
   kimquang: '<path d="M12 3l7 3v5c0 5-3.5 8-7 10-3.5-2-7-5-7-10V6Z"/><path d="M9 12l2 2 4-4"/>',
   ult: '<path d="M12 2l2.5 6.5L21 9l-5 4.5L17.5 21 12 17l-5.5 4L8 13.5 3 9l6.5-.5Z"/>',
 };
@@ -124,6 +133,7 @@ export function initUI(game, net) {
   }
   $('bossBtn').onclick = () => { if (!G.summonBoss()) toast('Chưa thể khiêu chiến lúc này'); };
   $('modal').addEventListener('pointerdown', e => { if (e.target.id === 'modal' && modalDismiss) closeModal(); });
+  initThapUi({ G: game, modal, closeModal, openPanel, closePanel, toast, fmt, render: () => schedule() });
   initTribUi({ G: game, openPanel, closePanel, modal, closeModal, fmt });
   initSys(); initLook({ G: game, closePanel, toast, enter }); initFit({ G: game, closePanel, toast, feed, enter });
   addEventListener('keydown', e => {
@@ -227,7 +237,7 @@ export function hudTick(dt) { medHud();
   const qb = $('qiBar'), qv = Math.min(1, (p.qi || 0) / QI_MAX);
   qb.firstChild.style.width = (qv * 100) + '%'; if (qb._f !== (qv >= 1)) { qb._f = qv >= 1; qb.classList.toggle('full', qv >= 1); }
   // nút kỹ năng
-  const sk = S.skills.slots.join();
+  const sk = S.skills.slots.join() + S.skills.guard;
   if (sk !== hudSlots) { hudSlots = sk; actIcons(); }
   const btns = $('act').children;
   for (const b of btns) {
@@ -293,7 +303,7 @@ function slowHud() {
       const es = $('bossEsh'); es.hidden = !b.esh;
       if (b.esh) { const Z = G.curAff(), E = ELEM[b.esh.el]; es.firstChild.style.width = (100 * b.esh.pts / SHIELD.pts) + '%'; es.firstChild.style.background = E.css; es.lastChild.textContent = `Giáp ${E.n} · ${Z.weak ? 'đánh hệ ' + ELEM[Z.weak].n + ' hoặc' : 'đánh khác hệ hoặc'} kích phản ứng để phá · ${Math.ceil(b.esh.t)}s`; } }
     else if (tw) { const T = G.tower, n = G.units.filter(u => u.kind === 'mob' && !u.dead).length;
-      setBar($('bossG').firstChild, T.wave, T.F.waves, T.wave, T.choose ? 'Chọn phúc duyên' : T.start > 0 ? 'Chuẩn bị…' : `${T.F.dun !== undefined ? 'Ải' : 'Đợt'} ${T.wave}/${T.F.waves} · còn ${n} yêu thú · ${Math.max(0, Math.ceil(T.t))}s`); }
+      if (T.F.thap) { const h = thapHud(T); setBar($('bossG').firstChild, h.v, h.m, h.v, h.t); } else setBar($('bossG').firstChild, T.wave, T.F.waves, T.wave, T.choose ? 'Chọn phúc duyên' : T.start > 0 ? 'Chuẩn bị…' : `${T.F.dun !== undefined ? 'Ải' : 'Đợt'} ${T.wave}/${T.F.waves} · còn ${n} yêu thú · ${Math.max(0, Math.ceil(T.t))}s`); }
     else { const k = G.zoneKills; setBar($('bossG').firstChild, k, 40, k, k >= 40 ? 'Yêu vương đã cảm nhận sát khí' : `Sát khí ${k}/40`); }
   }
 }
@@ -425,6 +435,7 @@ function minimap() {
 function dots() {
   const n = readyCount();
   const d = document.querySelector('#nav [data-p=quest] .dot'); if (d) { d.hidden = !n; d.textContent = n; }
+  const tw = document.querySelector('#nav [data-p=map] .dot'); if (tw) { const k = S.lv >= TOWER_UNLOCK ? thapReady() : 0; tw.hidden = !k; tw.textContent = k; }
   const c = document.querySelector('#nav [data-p=char] .dot'); if (c) { const b = canBreak() || (S.lv >= DAN.lv && !S.dan.gift); c.hidden = !b; c.textContent = '!'; }
   const sd = document.querySelector('#nav [data-p=skill] .dot'); if (sd) { const k = S.skills; const n = SKILLS.some(x => canUpgrade(x.id)) || (k.slots.includes(null) && Object.keys(k.own).some(id => !k.slots.includes(id))); sd.hidden = !n; sd.textContent = '!'; }
   const bb = document.querySelector('#nav [data-p=beast] .dot'); if (bb) { const s = Object.keys(S.beasts).some(canStar); bb.hidden = !s; bb.textContent = '!'; }
@@ -443,6 +454,8 @@ function actIcons() {
     b.classList.toggle('empty', !sk);
     b.setAttribute('aria-label', sk ? sk.n : 'Ô chiêu trống');
   });
+  const gb = act.querySelector('[data-k=sg]'), gd = GUARDS.find(x => x.id === S.skills.guard);
+  if (gb && gd && gb._id !== gd.id) { gb._id = gd.id; gb.querySelector('svg').innerHTML = SK_ICON[gd.id]; gb.style.setProperty('--c', gd.c); gb.setAttribute('aria-label', 'Hộ thân: ' + gd.n); }
   const u = $('act').querySelector('[data-k=su]');
   if (u) { const el = ultOf(S.skills.slots); u.style.setProperty('--c', ELEM[el].css); u.setAttribute('aria-label', 'Tuyệt kỹ: ' + ULTS[el].n); }
 }
@@ -649,12 +662,13 @@ function pSkill(pb, t) {
   pb.innerHTML = `<div class="card"><div class="muted">Bộ chiêu đang mang · chạm một ô để đổi</div>
     <div class="kslots">${k.slots.map((id, i) => { const s = SKILL_BY[id]; return `<button class="ks" data-slot="${i}" style="--c:${s ? ELEM[s.el].css : 'var(--line)'}">${s ? skSvg(id) : '<svg viewBox="0 0 24 24"><path d="M12 7v10M7 12h10"/></svg>'}<b>${s ? esc(s.n) : 'Trống'}</b><small>Phím ${i + 1}${s ? ' · ' + ELEM[s.el].n : ''}</small></button>`; }).join('')}</div>
     <div class="list" style="margin-top:10px">
-      <div class="li sk" style="--c:#ffd76a"><div class="ic">${skSvg('kimquang')}</div><div class="t"><b>${g ? esc(g.n) : '—'} <span class="el">Hộ thân · Q</span></b><span class="muted">${g ? esc(g.d) + (S.lv < g.lv ? ` Mở ở cấp ${g.lv}.` : '') : ''}</span></div></div>
+      <div class="li sk" style="--c:${g?.c || '#ffd76a'}"><div class="ic">${skSvg(g?.id || 'kimquang')}</div><div class="t"><b>${g ? esc(g.n) : '—'} <span class="el">Hộ thân · Q</span></b><span class="muted">${g ? esc(g.d) + (S.lv < g.lv ? ` Mở ở cấp ${g.lv}.` : '') : ''}</span></div><div class="bt"><button class="btn sm ghost" data-gd="1">Đổi</button></div></div>
       <div class="li sk" style="--c:${ELEM[ue].css}"><div class="ic">${skSvg('ult')}</div><div class="t"><b>${esc(U.n)} <span class="el">Tuyệt kỹ · R</span></b><span class="muted">${esc(U.d)} Cần đầy ${QI_MAX} Khí tổ hợp. Đổi theo hệ chiếm đa số trong bộ chiêu.</span></div></div>
     </div>
     ${reacts.length ? `<p class="tip">Bộ chiêu này kích được: <b style="color:var(--ink)">${reacts.join(', ')}</b>.</p>` : '<p class="tip">Bộ chiêu chưa có hai hệ khác nhau, chưa kích được phản ứng nào. Hãy mang thêm chiêu khác hệ.</p>'}
     ${hints.length ? `<p class="tip">${hints.join('<br>')}</p>` : ''}</div>
     <h3>Chiêu thức</h3><div class="list">${SKILLS.map(s => skCard(s)).join('')}</div>`;
+  pb.querySelector('[data-gd]').onclick = guardPick;
   pb.querySelectorAll('.ks').forEach(b => b.onclick = () => slotPick(+b.dataset.slot));
   pb.querySelectorAll('[data-eq]').forEach(b => b.onclick = () => equipPick(b.dataset.eq));
   pb.querySelectorAll('[data-un]').forEach(b => b.onclick = () => { setSlot(k.slots.indexOf(b.dataset.un), null); saveLocal(); });
@@ -666,15 +680,19 @@ function skCard(s) {
   let st, bt = '';
   if (tier) {
     const cost = tierCost(tier);
-    st = `<span class="muted">Bậc <b style="color:var(--gold)">${tier}/${TIER_MAX}</b> (+${(tier - 1) * 12}% sát thương)${tier < TIER_MAX ? ` · Tàn trang ${pg}/${cost} để lên bậc` : ''}</span>`;
+    st = `<span class="muted">Bậc <b style="color:var(--gold)">${tier}/${TIER_MAX}</b> (+${Math.round((tier - 1) * TIER_MUL * 100)}% sát thương)${tier < TIER_MAX ? ` · Tàn trang ${pg}/${cost} để lên bậc` : ''}</span>`;
     bt = (at >= 0 ? `<button class="btn sm ghost" data-un="${s.id}">Gỡ · ô ${at + 1}</button>` : `<button class="btn sm" data-eq="${s.id}">Mang theo</button>`)
       + (tier < TIER_MAX ? `<button class="btn sm gold" data-upg="${s.id}" ${canUpgrade(s.id) ? '' : 'disabled'}>Nâng bậc</button>` : '');
   } else if (s.lv) st = `<span class="muted">Tự lĩnh ngộ khi đạt cấp ${s.lv}.</span>`;
   else st = `<span class="muted">Bí kíp: gom ${PAGES_LEARN} tàn trang (${pg}/${PAGES_LEARN}). Rơi từ tinh anh và yêu vương ở ${zonesOf(s.id).join(', ')}.</span><div class="pg"><i style="width:${Math.min(100, pg / PAGES_LEARN * 100)}%"></i></div>`;
   return `<div class="li sk" style="--c:${E.css};${tier ? '' : 'opacity:.72'}"><div class="ic">${skSvg(s.id)}</div>
     <div class="t"><b>${esc(s.n)} <span class="el">${E.ch} ${E.n}</span></b><span class="muted">${esc(s.d)} Hồi ${s.cd}s · ${s.mp} linh lực.</span>
-    ${L ? `<span class="lk">Chiêu nối <b>${L.n}</b>: nút sáng ${LINK_WHEN[s.link.after]}. ${L.d}</span>` : ''}${st}</div>
+    ${L ? `<span class="lk">Chiêu nối <b>${L.n}</b>: nút sáng ${LINK_WHEN[s.link.after]}. ${L.d}</span>` : ''}${[3, 5].map(t => `<span class="up${tier >= t ? ' on' : ''}">Bậc ${t}: ${s.up[t].d}</span>`).join('')}${st}</div>
     ${bt ? `<div class="bt">${bt}</div>` : ''}</div>`;
+}
+function guardPick() {
+  modal(`<h2>Chiêu hộ thân</h2><div class="list">${GUARDS.map(g => `<button class="li sk" data-id="${g.id}" ${S.lv < g.lv ? 'disabled' : ''} style="--c:${g.c};text-align:left;width:100%;${S.lv < g.lv ? 'opacity:.6' : ''}"><div class="ic">${skSvg(g.id)}</div><div class="t"><b>${esc(g.n)}</b><span class="muted">${esc(g.d)} Hồi ${g.cd}s · ${g.mp} linh lực.</span><span class="lk">${S.lv < g.lv ? `Mở ở cấp ${g.lv}` : S.skills.guard === g.id ? 'Đang mang' : 'Chạm để mang'}</span></div></button>`).join('')}</div><div class="acts"><button class="btn" data-a="c">Đóng</button></div>`, true);
+  $('mb').onclick = e => { const b = e.target.closest('[data-id],[data-a]'); if (!b || b.disabled) return; if (b.dataset.id) { setGuard(b.dataset.id); saveLocal(); } closeModal(); };
 }
 function slotPick(i) {
   const k = S.skills, own = SKILLS.filter(s => k.own[s.id]);
@@ -770,11 +788,7 @@ function showPull(cards) {
 function towerCard() {
   const best = S.tower?.best || 0, open = S.unlocked >= TOWER_UNLOCK;
   if (!open) return `<div class="card zone lock" style="margin-bottom:10px"><div><b class="serif" style="font-size:17px">Trấn Yêu Tháp</b><div class="muted">Hạ ${esc(MOBS[ZONES[0].boss].n)} để mở tháp.</div></div></div>`;
-  const F = towerFloor(best + 1);
-  return `<div class="card tower" style="margin-bottom:10px"><div class="row"><b class="grow serif" style="font-size:17px">Trấn Yêu Tháp</b><span class="muted">Đã thông tầng ${best}</span></div>
-    <div class="muted">Mỗi tầng ${F.waves} đợt yêu thú trong ${F.time} giây, khắc hệ đổi theo tầng, cứ 5 tầng có một yêu vương. Lần đầu thông tầng nhận Linh thạch, tàn trang bí kíp và Tinh thiết.</div>
-    <div style="font-size:13px;margin-top:4px">Tầng ${F.f}: cấp ${F.lv} · kháng <b style="color:${ELEM[F.res].css}">${ELEM[F.res].n}</b> · sợ <b style="color:${ELEM[F.weak].css}">${ELEM[F.weak].n}</b>${F.boss ? ` · Yêu vương <b>${MOBS[F.boss].n}</b>` : ''}</div>
-    <div class="row" style="margin-top:8px"><span class="grow"></span>${best > 0 ? `<button class="btn sm ghost" data-tw="${best}">Đánh lại tầng ${best}</button>` : ''}<button class="btn sm" data-tw="${best + 1}">Leo tầng ${best + 1}</button></div></div>`;
+  return thapCard();
 }
 function dunCards() {
   const left = dunLeft();
@@ -843,19 +857,7 @@ function medHud() {
   $('medS').textContent = s.full ? 'Đã đạt tầng cao nhất' : s.capped ? `Lên cấp ${S.lv + 1} để luyện tiếp` : s.gate ? `Cửa ải: cần ${MED.gate} nhịp hoàn mỹ liên tiếp` : `Sinh lực +${pct(medHp(s.t))}% · còn khoảng ${mmss(Math.ceil((s.need - s.x) / medRate(G)))}`;
 }
 const mmss = s => s >= 60 ? `${Math.floor(s / 60)} phút ${s % 60} giây` : `${s} giây`;
-function towerResult(d) {
-  if (d.dun !== undefined) return dunResult(d);
-  const { win, f, loot } = d;
-  const L = loot.map(l => `<div style="color:${l.it ? GRADES[l.it.g].c : l.c}">${l.it ? `${l.salv ? 'Phân giải ' : ''}${esc(itemName(l.it))}` : esc(l.txt)}</div>`).join('');
-  modal(`<h2 style="color:${win ? '#e6c3ff' : '#ff8a7a'}">${win ? `Thông quan tầng ${f}` : `Thất bại ở tầng ${f}`}</h2>
-    ${win ? `<div class="card">${L}</div>` : `<p class="muted">Hết giờ hoặc trọng thương. Thử đổi bộ chiêu cho hợp khắc hệ của tầng (xem ở Bản đồ) rồi leo lại.</p>`}
-    <div class="acts">${win ? `<button class="btn" data-a="next">Leo tầng ${f + 1}</button>` : `<button class="btn" data-a="retry">Thử lại</button>`}<button class="btn ghost" data-a="back">Về ${esc(ZONES[S.zone].n)}</button></div>`, false);
-  $('mb').onclick = e => {
-    const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
-    closeModal();
-    if (a === 'next') G.startTower(f + 1); else if (a === 'retry') G.startTower(f); else G.leaveTower();
-  };
-}
+function towerResult(d) { if (!d.thap) dunResult(d); } // tháp có bảng riêng ở thapui.js
 
 // ---------- Bản đồ ----------
 function pMap(pb) {
