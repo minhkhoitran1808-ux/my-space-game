@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — dữ liệu game (cảnh giới, vùng đất, yêu thú, trang bị, linh thú, thần binh)
 
-export const VERSION = '0.41.0';
+export const VERSION = '0.42.0';
 
 // ---------- Cảnh giới tu luyện: mỗi cảnh giới 10 tầng (10 cấp) ----------
 export const REALMS = [
@@ -197,7 +197,7 @@ export const MOBS = {
   tuyetlang: { n: 'Tuyết Lang', arch: 'yeu', at: 'charge', spd: 4.4, hp: 1.0, atk: 1.15, yeu: 1, look: { yeu: 'tuyet', body: 0xeef3f8, acc: 0x9cc4e8, ear: 'wolf', tails: 1, size: 1.12, eye: 0x4ad0ff } },
   bangtinh: { n: 'Băng Tinh', arch: 'yeu', at: 'ranged', spd: 2.2, hp: 0.9, atk: 1.1, yeu: 1, look: { yeu: 'tinh', body: 0x9fdcff, acc: 0xffffff, size: 1.1, crystal: 1, glow: 0xb8ecff, eye: 0x1a4a8a } },
   tuyetnhan: { n: 'Tuyết Nhân', arch: 'yeu', at: 'melee', spd: 2.0, hp: 1.8, atk: 1.3, yeu: 1, look: { yeu: 'nhan', body: 0xf2f2f2, acc: 0x9aa9b8, size: 1.12, furry: 1, eye: 0x2a6aff } },
-  banggiaoboss: { n: 'Băng Giao Vương', arch: 'yeu', at: 'ranged', spd: 3.0, hp: 1, atk: 1, boss: 1, zone: [23, 8], yeu: 1, look: { yeu: 'giao', body: 0x6fb8e8, acc: 0xeaf8ff, size: 1.25, horns: 1, glow: 0x9be8ff, eye: 0xffffff } },
+  banggiaoboss: { n: 'Băng Giao Vương', arch: 'yeu', at: 'ranged', spd: 3.0, hp: 1, atk: 1, boss: 1, zone: [19.5, 8], yeu: 1, look: { yeu: 'giao', body: 0x6fb8e8, acc: 0xeaf8ff, size: 1.25, horns: 1, glow: 0x9be8ff, eye: 0xffffff } },
 
   dada: { n: 'Đá nung', arch: 'da', at: 'melee', spd: 0, hp: 1, atk: 0, look: {} },
   hoalinh: { n: 'Hỏa Linh', arch: 'yeu', at: 'ranged', spd: 2.8, hp: 0.8, atk: 1.2, yeu: 1, look: { yeu: 'linh', body: 0xff6a2a, acc: 0xffd24a, size: 1.05, flame: 1, glow: 0xff8a3a, eye: 0x2a0a00 } },
@@ -222,7 +222,7 @@ export const MOBS = {
   cuada: { n: 'Cua Đá', arch: 'yeu', at: 'melee', spd: 2.3, hp: 1.8, atk: 1.25, yeu: 1, look: { yeu: 'cua', body: 0x5d6f78, acc: 0xc4502c, size: 1.05, rocky: 1, eye: 0x6affe0, glow: 0x6affe0 } },
   suadien: { n: 'Sứa Điện', arch: 'yeu', at: 'ranged', spd: 2.6, hp: 0.85, atk: 1.2, yeu: 1, look: { yeu: 'sua', body: 0xa65ad8, acc: 0xff9ad0, size: 1.0, ghost: 1, glow: 0x8af4ff, eye: 0x8af4ff } },
   nguyen: { n: 'Ngư Nhân', arch: 'yeu', at: 'melee', spd: 3.4, hp: 1.2, atk: 1.25, yeu: 1, look: { yeu: 'ngu', body: 0x2f9288, acc: 0xe8743a, size: 1.0, eye: 0xffe27a, glow: 0xffe27a } },
-  haigiao: { n: 'Hải Giao Vương', arch: 'yeu', at: 'ranged', spd: 2.8, hp: 1.1, atk: 1.15, boss: 1, zone: [21.5, 10], yeu: 1, look: { yeu: 'giao7', body: 0x178a8e, acc: 0xe0453a, size: 1.15, horns: 1, whisker: 1, glow: 0x7afff0, eye: 0x7afff0 } },
+  haigiao: { n: 'Hải Giao Vương', arch: 'yeu', at: 'ranged', spd: 2.8, hp: 1.1, atk: 1.15, boss: 1, zone: [20, 10], yeu: 1, look: { yeu: 'giao7', body: 0x178a8e, acc: 0xe0453a, size: 1.15, horns: 1, whisker: 1, glow: 0x7afff0, eye: 0x7afff0 } },
 };
 
 // ---------- Vùng đất ----------
