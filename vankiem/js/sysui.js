@@ -105,7 +105,7 @@ let selRealm = -1;
 export function realmCard() {
   const i = Math.floor((S.lv - 1) / 10), need = expNeed(S.lv), k = Math.min(100, S.exp / need * 100), r = REALMS[i]; selRealm = i;
   return `<section class="rlm">${`<div class="top2"><button class="embb" data-emb aria-label="Xem tu vi">${emblem(r.c, k, r.n, `Tầng ${(S.lv - 1) % 10 + 1}`)}</button><div class="grow"><div class="muted">Tu vi</div><div class="tv"><b data-n="${Math.floor(S.exp)}" data-key="exp"></b><span> / ${F(need)}</span></div><div class="pg" style="height:10px;--gold:${r.c}"><i style="width:${k}%"></i></div><p data-rd></p></div></div>`}
-    <div class="path" role="tablist">${REALMS.slice(0, 7).map((x, j) => `<button data-rl="${j}" role="tab" class="${j < i ? 'done' : j === i ? 'now' : ''}" style="--c:${x.c}"><i></i><span>${x.n}</span></button>`).join('')}</div></section>`;
+    <div class="path" role="tablist">${REALMS.slice(0, LEVEL_CAP / 10 + 1).map((x, j) => `<button data-rl="${j}" role="tab" class="${j < i ? 'done' : j === i ? 'now' : ''}" style="--c:${x.c}"><i></i><span>${x.n}</span></button>`).join('')}</div></section>`;
 }
 export function wireRealm(root, go) {
   const el = root.querySelector('.rlm'); if (!el) return; const box = el.querySelector('[data-rd]'), i = Math.floor((S.lv - 1) / 10);
