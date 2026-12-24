@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Thử hiệu ứng linh thú theo bậc</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&family=Noto+Serif:wght@900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#121a26;--pan:rgba(16,24,38,.86);--ink:#eef2fa;--dim:#b3bfd4;--gold:#ffe27a;--line:rgba(170,195,230,.28);--t:max(8px,env(safe-area-inset-top,0px));--b:max(8px,env(safe-area-inset-bottom,0px));--l:max(10px,env(safe-area-inset-left,0px));--r:max(10px,env(safe-area-inset-right,0px))}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:15px/1.4 'Be Vietnam Pro','DejaVu Sans',sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+button,select{font:inherit;font-weight:600;color:inherit;background:var(--pan);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 13px;cursor:pointer}select option{background:#18222f}
+button:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}button[aria-pressed=true]{background:var(--gold);color:#241c05!important}
+#cv,#ov{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0}#ov{pointer-events:none;overflow:hidden}
+#top,#bot{position:fixed;left:var(--l);right:var(--r);display:flex;gap:6px;flex-wrap:wrap;align-items:center;pointer-events:none}#top>*,#bot>*{pointer-events:auto}#top{top:var(--t)}#bot{bottom:var(--b)}
+#bac{display:flex;gap:4px;flex:1 1 100%}#bac button{flex:1 1 0;padding:0;font-size:14px}#top select{flex:1 1 130px;max-width:220px}
+#ten{position:fixed;inset:0;pointer-events:none}#ten b{position:absolute;transform:translate(-50%,0);font:900 17px/1 'Noto Serif','DejaVu Serif',serif;text-shadow:0 1px 3px #000,0 0 2px #000}
+#load{position:fixed;inset:0;background:var(--bg);display:grid;place-content:center;text-align:center;padding:24px;z-index:9;color:var(--dim)}
+.dmg{position:absolute;left:0;top:0;display:none;font:700 17px/1 'Be Vietnam Pro',sans-serif;color:#fff;text-shadow:0 2px 0 #000;white-space:nowrap}
+</style>
+<script>
+/* trang thử không được đụng vào dữ liệu chơi thật */
+{ const f = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (!/vankiem/.test(k)) f.call(this, k, v); }; }
+</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="cv" tabindex="0" aria-label="Cảnh thử linh thú 3D"></canvas><div id="ov"></div><div id="ten"></div>
+<div id="ui" hidden>
+  <div id="top">
+    <div id="bac" role="group" aria-label="Bậc"></div>
+    <select id="loai" aria-label="Linh thú"></select><select id="sao" aria-label="Số sao"></select>
+    <select id="hinh" aria-label="Bậc hình"><option value="high">Cao</option><option value="med">Vừa</option><option value="low">Thấp</option><option value="ultra">Siêu nhẹ</option></select>
+    <select id="canh" aria-label="Cảnh"><option value="1">Võ đài</option><option value="0">Đồng tre</option></select>
+  </div>
+  <div id="bot">
+    <button id="bHang" aria-pressed="false">9 bậc cạnh nhau</button><button id="bChay" aria-pressed="false">Chạy</button><button id="bDanh" aria-pressed="false">Đánh</button>
+    <button id="bSao">Thăng sao</button><button id="bDot">Đột phá</button><button id="bHut">Đột phá hụt</button>
+  </div>
+</div>
+<div id="load" role="status">Đang tải cảnh…</div>
+<script type="module">
+const $ = i => document.getElementById(i), bao = t => { $('load').textContent = t; };
+(async () => {
+  let G, ST, D, B, FX;
+  try { [G, ST, D, B, FX] = await Promise.all(['game', 'state', 'data', 'bacpet', 'petfx'].map(f => import(`./js/${f}.js`))); } catch (e) { console.error(e); return bao('Không tải được cảnh. Hãy kiểm tra mạng rồi mở lại trang.'); }
+  const S = ST.S; S.name = 'Lữ khách'; S.lv = 60; S.unlocked = 0; S.zone = 0; S.tutorial = 1;
+  let g; try { g = new G.Game($('cv'), $('ov')); } catch (e) { console.error(e); return bao('Máy này chưa bật WebGL nên không vẽ được 3D.'); }
+  g.summonBoss = () => false; g.spawnMob = () => {}; g.toggleMed = () => {}; g.potion = () => {};
+  const st = { k: 8, s: 5, id: 'tieuho', hang: false, chay: false, danh: false, dai: true }, thu = ['tieuho', 'thanhtuoc', 'hoanha'];
+  const cho = { x: 0, z: -40 };
+  // tìm khoảng đồng trống và phẳng nhất ngoài làng
+  const timCho = () => { const M = g.world.map; let tot = 1e9; for (let x = -60; x <= 60; x += 4) for (let z = -90; z <= -28; z += 4) { let d = 0; for (let i = 0; i < 24 && d < 1e8; i++) for (const r of [4, 8, 12]) { const X = x + Math.cos(i / 24 * 6.283) * r, Z = z + Math.sin(i / 24 * 6.283) * r; if (M && !M.ok(X, Z)) { d = 1e9; break; } d += Math.abs(g.ground(X, Z) - g.ground(x, z)); } if (d < tot) { tot = d; cho.x = x; cho.z = z; } } };
+  $('bac').innerHTML = B.BAC.map((b, i) => `<button data-k="${i}" style="color:${b.c}">${b.n}</button>`).join('');
+  $('loai').innerHTML = D.BEASTS.map(b => `<option value="${b.id}">${b.n}</option>`).join('');
+  $('sao').innerHTML = [1, 2, 3, 4, 5].map(s => `<option value="${s}">${s} sao</option>`).join('');
+  // hàng 9 bậc: đứng yên một chỗ, không theo chủ
+  const cu = g.updatePet.bind(g);
+  g.updatePet = (pt, dt) => {
+    if (!st.hang) return cu(pt, dt); const i = pt.slot, hep = innerWidth < innerHeight, w = hep ? 3 : 9, c = i % w, r = Math.floor(i / w);
+    pt.pos.set(cho.x - (c - (w - 1) / 2) * (hep ? 1.75 : 2.1), 0, cho.z - r * 3.2); if (st.chay) { const a = g.t * 2.2; pt.pos.x += Math.cos(a) * 1.3; pt.pos.z += Math.sin(a) * 1.3 + 2; pt.yaw = -a; } else pt.yaw = Math.PI - 0.55; pt.pos.y = g.ground(pt.pos.x, pt.pos.z);
+    pt.model.anim(pt.state, g.t + i, dt, st.chay ? 4 : 0); pt.root.position.copy(pt.pos); pt.root.rotation.y = pt.yaw; FX.tick(g, pt, dt);
+  };
+  const xep = () => {
+    const p = g.player; document.querySelectorAll('#bac button').forEach((b, i) => b.setAttribute('aria-pressed', !st.hang && i === st.k)); for (const [b, k] of [['bHang', 'hang'], ['bChay', 'chay'], ['bDanh', 'danh']]) $(b).setAttribute('aria-pressed', st[k]);
+    $('loai').value = st.id; $('sao').value = st.s; p.root.visible = !st.hang; $('ten').innerHTML = st.hang ? B.BAC.map(b => `<b style="color:${b.c}">${b.n}</b>`).join('') : '';
+    g.attachPets(p, st.hang ? B.BAC.map((_, k) => [st.id, { k, s: st.s }]) : [st.id, ...thu.filter(i => i !== st.id)].slice(0, 3).map(id => [id, { k: st.k, s: st.s }]));
+    const n = g.units.filter(u => u.kind === 'mob'); if (!st.danh || st.hang) for (const u of n) g.removeUnit(u);
+  };
+  const lai = () => { g.startZone(0); if (st.dai) { g.world.buildArena(); g.mode = 'duel'; cho.x = cho.z = 0; } else timCho(); for (const u of [...g.units]) if (u.kind === 'mob') g.removeUnit(u); const p = g.player; p.pos.set(cho.x, g.ground(cho.x, cho.z), cho.z); p.yaw = 0; g.cam.yaw = 0; g.cam.pitch = 0.4; g.cam.dist = 8; g.cam.init = false; xep(); };
+  const bia = () => { if (!st.danh || st.hang || g.units.some(u => u.kind === 'mob' && !u.dead)) return; const p = g.player, u = g.addMob(D.ZONES[0].mobs[0], 60, p.pos.x, p.pos.z + 4.5); u.mhp = u.hp = u.ghp = 1e9; u.atk = 0; };
+  const v = g.camera.position.clone(), nhan = () => { if (!st.hang) return; const L = $('ten').children; g.pets.forEach((pt, i) => { v.copy(pt.root.position); v.y -= 0.15; v.project(g.camera); L[i].style.left = (v.x + 1) / 2 * innerWidth + 'px'; L[i].style.top = (1 - v.y) / 2 * innerHeight + 14 + 'px'; }); };
+  const buoc = dt => {
+    const p = g.player; p.hp = p.mhp; bia();
+    if (st.hang) { g.cam.dist = innerWidth < innerHeight ? 13 : innerWidth > innerHeight * 2.2 ? 6.5 : 8.5; p.pos.set(cho.x, g.ground(cho.x, cho.z), cho.z - (innerWidth < innerHeight ? 3 : 0)); }
+    else if (st.chay) { const a = g.t * 0.75; p.pos.set(cho.x + Math.sin(a) * 7, 0, cho.z + Math.cos(a) * 7); p.pos.y = g.ground(p.pos.x, p.pos.z); p.yaw = a + Math.PI / 2; }
+    g.update(dt); nhan();
+  };
+  const mung = (t, ok) => {
+    for (const pt of [...g.pets]) { if (st.hang && t === 'bac' && ok && !pt.k) continue; FX.mung(g, pt, { t, ok, k: pt.k, s: pt.s, id: pt.b.id }); }
+  };
+  $('bac').onclick = e => { const k = e.target.dataset.k; if (k !== undefined) { st.k = +k; st.hang = false; g.cam.dist = 8; xep(); } };
+  $('loai').onchange = e => { st.id = e.target.value; xep(); }; $('sao').onchange = e => { st.s = +e.target.value; xep(); }; $('hinh').onchange = e => { S.set.quality = e.target.value; g.setQuality(e.target.value); };
+  $('canh').onchange = e => { st.dai = e.target.value === '1'; lai(); };
+  $('bHang').onclick = () => { st.hang = !st.hang; if (!st.hang) g.cam.dist = 8; xep(); }; $('bChay').onclick = () => { st.chay = !st.chay; xep(); }; $('bDanh').onclick = () => { st.danh = !st.danh; st.hang = false; xep(); };
+  $('bSao').onclick = () => { if (st.s < 5) { st.s++; xep(); } mung('sao', true); }; $('bDot').onclick = () => { if (!st.hang && st.k < 8) { st.k++; st.s = 1; xep(); } mung('bac', true); }; $('bHut').onclick = () => mung('bac', false);
+  const q = matchMedia('(pointer: coarse)').matches ? 'med' : 'high'; $('hinh').value = q; g.setQuality(q);
+  window.__pet = { g, st, xep, lai, buoc, mung, S, FX, B, D }; lai(); $('ui').hidden = false; $('load').hidden = true;
+  let last = performance.now(); const frame = now => { const r = (now - last) / 1000; last = now; try { buoc(Math.min(0.05, r)); } catch (e) { console.error(e); } requestAnimationFrame(frame); }; requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
