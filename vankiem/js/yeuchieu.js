@@ -12,6 +12,7 @@ import { map4Sk } from './yeuchieu4.js';
 import { map5Sk } from './yeuchieu5.js';
 import { map6Sk } from './yeuchieu6.js';
 import { map7Sk, ZONE7, MOVE7 } from './yeuchieu7.js';
+import { map8Sk, ZONE8, MOVE8 } from './yeuchieu8.js';
 
 const V3 = THREE.Vector3, TAU = 6.2832, d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), cl = (v, a, b) => Math.min(b, Math.max(a, v)), sst = (a, b, x) => { x = cl((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 const angD = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
@@ -119,14 +120,14 @@ export const YSK = {
     // nổi cuồng: chỉ dùng một lần khi còn nửa máu
     { a: 'gam', dur: 2.4, lock: 0, cd: 999, min: 0, max: 99, w: 0, id: 'bien', ev: [[0.3, (g, u) => { snd(g, u, 'roar', 0.8); g.shake = Math.max(g.shake, 0.7); g.text(u.root.position, 'Hắc Hùng nổi cuồng!', 'sig', u.h + 1.2); g.shockRing(u, 0.1, 9, 12, 0.4, 0xff7a1e); g.pillar?.(u.pos, 0xff7a1e, 3, 1); g.parts.emit(u.pos.x, u.pos.y + 1.6, u.pos.z, { n: 80, col: 0xff7a1e, col2: 0xffe08a, spd: 9, up: 4, life: 1, size: 0.5 }); }]], tick: (g, u, t, a, p) => { if (p < 0.7) u.invul = Math.max(u.invul, 0.05); } }] },
 };
-const KIT = { fan, sweep, claw, dust, roots, leap, aim, fwd, snd, near, begin: (...a) => begin(...a) }, { after, ...SK2 } = map2Sk(KIT); Object.assign(YSK, SK2, map3Sk(KIT), map4Sk(KIT), map5Sk(KIT), map6Sk(KIT), map7Sk(KIT)); Object.assign(MOVE, MOVE7);
+const KIT = { fan, sweep, claw, dust, roots, leap, aim, fwd, snd, near, begin: (...a) => begin(...a) }, { after, ...SK2 } = map2Sk(KIT); Object.assign(YSK, SK2, map3Sk(KIT), map4Sk(KIT), map5Sk(KIT), map6Sk(KIT), map7Sk(KIT), map8Sk(KIT)); Object.assign(MOVE, MOVE7, MOVE8);
 for (const k in YSK) YSK[k].sk.forEach((s, i) => { s.id ||= s.a; });
 
 function begin(g, u, s, tgt) { g.caster = u; u.plan = null; u.act = { s, ev: 0 }; u.atkT = 0; u.atkDur = s.dur; u.atkKind = 'yeu'; u.hitDone = true; (u.scd ||= {})[s.id] = s.cd * (u.elite ? 0.75 : u.rage ? 0.75 : 1) * rnd(0.85, 1.2); if (s.n) mix(g, u, s.n); s.start?.(g, u, tgt, u.act); if (s.w && eye(u) >= 3) foresee(g, u, s, tgt); }
 // mũi tên đón hướng: hiện từ lúc lấy đà (Nhạy bén) hoặc trước cả lúc đó (Đón trước), tắt khi hướng đã khoá
 function foresee(g, u, s, tgt) { const early = !u.act; hint(g, u, early ? MOVE[u.key]?.[s.id] : '', cl(Math.max(s.max, d2(tgt.pos, u.pos) + 1), 3, 14), () => u.act ? u.act.s === s && u.atkT / u.atkDur < Math.max(0.3, s.lock) + 0.06 : u.plan?.s === s, ZONE[u.key]?.[s.id]); }
 // vùng trúng đòn để vẽ vòng đỏ đón trước: [bán kính, cách thân mấy mét], không ghi khoảng cách là rơi ngay chỗ người chơi
-const ZONE = { tho: { nhay: [1.5], dao: [1.8] }, moclinh: { re: [1.4] }, gau: { dam: [4.6, 2.6], troi: [5] }, nhendoc: { tha: [2.3] }, mocyeu: { dap: [3, 2.6] }, huyetho: { vo3: [2.1] }, bangtinh: { gai: [1.5] }, tuyetnhan: { nen: [2.9, 1.9], nem: [2.2] }, banggiaoboss: { lan: [4.4], goi: [1.7] }, dungnham: { nen: [2.7, 2], nem: [2.1], giap: [4.3, 0] }, hoanhayeu: { mua: [1.35] }, hoakylan: { van: [4.4], mua: [1.8] }, oanhon: { hoa: [1.45] }, cuongthi: { nhay: [1.6] }, quyvuong: { bo2: [3.7] }, phongdieu: { bo: [2], loc: [1.7] }, loithu: { goi: [1.5], tich: [4, 0] }, khoiloi: { nen: [2.9, 2.3] }, loilong: { vu: [1.9] }, ...ZONE7 };
+const ZONE = { tho: { nhay: [1.5], dao: [1.8] }, moclinh: { re: [1.4] }, gau: { dam: [4.6, 2.6], troi: [5] }, nhendoc: { tha: [2.3] }, mocyeu: { dap: [3, 2.6] }, huyetho: { vo3: [2.1] }, bangtinh: { gai: [1.5] }, tuyetnhan: { nen: [2.9, 1.9], nem: [2.2] }, banggiaoboss: { lan: [4.4], goi: [1.7] }, dungnham: { nen: [2.7, 2], nem: [2.1], giap: [4.3, 0] }, hoanhayeu: { mua: [1.35] }, hoakylan: { van: [4.4], mua: [1.8] }, oanhon: { hoa: [1.45] }, cuongthi: { nhay: [1.6] }, quyvuong: { bo2: [3.7] }, phongdieu: { bo: [2], loc: [1.7] }, loithu: { goi: [1.5], tich: [4, 0] }, khoiloi: { nen: [2.9, 2.3] }, loilong: { vu: [1.9] }, ...ZONE7, ...ZONE8 };
 
 export { begin as yeuCast }; // để phòng thử gọi thẳng một chiêu
 
@@ -142,7 +143,7 @@ function step(g, u, tgt, dist, spd, dt) {
     if (p >= 1 && (!u.act || u.act === a)) { u.atkT = -1; u.act = null; u.hop = 0; u.openT = 0; u.cd = rnd(...K.gap) * (u.elite ? 0.8 : 1) * (u.rage ? 0.6 : 1) * (u.howlT > 0 ? 0.7 : 1); } return a.sp || 0;
   }
   st.mode = 'idle'; u.act = null; u.hop = (u.hop || 0) * 0.8; u.openT = 0;
-  if (u.boss && K.sk.some(s => s.id === 'bien') && !u.rage && u.hp < u.mhp * 0.5 && !u.stunT) { u.rage = true; begin(g, u, K.sk.find(s => s.id === 'bien'), tgt); return 0; }
+  if (u.boss && K.sk.some(s => s.id === 'bien') && !u.rage && u.hp < u.mhp * 0.5 && !(u.stunT > 0)) { u.rage = true; begin(g, u, K.sk.find(s => s.id === 'bien'), tgt); return 0; }
   // bầy sói: chỉ hai con lao vào một lúc, số còn lại vờn quanh
   let turn = true; if (K.pack && u.cd <= 0) { let n = 0; for (const o of g.units) if (o !== u && o.key === u.key && !o.dead && o.act && o.act.s.a !== 'hu') n++; turn = n < 2; }
   const can = s => s.w && dist >= s.min && dist <= s.max && !(u.scd[s.id] > 0) && (!s.ok || s.ok(u, g)), choose = () => { const L = K.sk.filter(can); if (!L.length) return null; let r = Math.random() * L.reduce((a, s) => a + s.w, 0); return L.find(s => (r -= s.w) <= 0) || L[0]; };

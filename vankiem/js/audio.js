@@ -145,6 +145,7 @@ const SCALES = [
   { root: 123.5, sc: [0, 1, 5, 7, 8], bpm: 70 },   // U Minh Cổ Mộ: âm giai u tối
   { root: 174.6, sc: [0, 2, 4, 7, 9], bpm: 72 },   // Thiên Không Đảo: thoáng đãng
   { root: 155.6, sc: [0, 2, 5, 7, 9], bpm: 68 },   // Thương Hải Long Cung: chậm, dập dềnh
+  { root: 146.8, sc: [0, 1, 4, 5, 7, 8], bpm: 78 }, // Vạn Lý Hoàng Sa: âm giai sa mạc, nhịp chân lạc đà
 ];
 const TOWER = { root: 116.5, sc: [0, 3, 5, 6, 10], bpm: 92 };
 const M = { next: 0, step: 0, deg: 2, pad: null, key: null, mood: 'calm', moodT: 0, scanT: 0 };

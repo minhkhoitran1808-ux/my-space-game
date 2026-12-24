@@ -116,3 +116,4 @@ export class Mirrors {
   sub() { return 'Xoay tới khi tia chạm tấm kế tiếp'; }
   end() { wipe(this.root); }
 }
+export const KIT8 = { bao: Dash, guong: Mirrors };

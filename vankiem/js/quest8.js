@@ -36,3 +36,5 @@ export const Q8 = [
 ];
 // chỗ làm việc phải quang
 export const CLEAR8 = [...NPC8.map(n => [n.x, n.z, 3]), [-47, -108, 3], [7, -199, 3], ...RUN8.flat().map(p => [...p, 3.4]), ...MIR8.map(p => [p[0], p[1], 2.6]), ...Q8.flatMap(q => q.s.flatMap(s => [...(s.p || []).map(p => [...p, 3]), ...(s.t === 'wave' ? [[...s.at, 8]] : [])]))];
+export const QS8 = { k: 'q8', z: 7, Q: Q8, N: NPC8, name: 'Vạn Lý Hoàng Sa', cap: 80, brd: 'cổng trấn', at: { nguyetnha: [-34, -48], longcot: [32, -50], catmon: [0, -66], lausa: [6, -114], phongthuc: [47, -112], thachquat: [-52, -114], nhatkinh: [12, -168], hoangsa: [0, -208] },
+    it: { sahat: ['càng bọ', 0xc07aff], satich: ['vảy cát', 0xf0c070], dungbinh: ['mảnh giáp gốm', 0x5ab0a8] } };

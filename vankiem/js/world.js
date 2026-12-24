@@ -11,7 +11,7 @@ import { buildVillage, villageDist, inVillage } from './village.js';
 export { inVillage };
 
 // ---------- mã của map 2 đến 6 chỉ tải khi cần (số thứ tự zi tính từ 0) ----------
-const MAPS = {}, wait = {}, SRC = { 2: () => import('./map2.js'), 3: () => import('./map3.js'), 4: () => import('./map4.js'), 5: () => import('./map5.js'), 6: () => import('./map6.js'), 7: () => import('./map7.js') };
+const MAPS = {}, wait = {}, SRC = { 2: () => import('./map2.js'), 3: () => import('./map3.js'), 4: () => import('./map4.js'), 5: () => import('./map5.js'), 6: () => import('./map6.js'), 7: () => import('./map7.js'), 8: () => import('./map8.js') };
 export const hasMap = zi => !SRC[zi + 1] || !!MAPS[zi + 1];
 export const loadMap = zi => hasMap(zi) ? Promise.resolve() : wait[zi] ||= SRC[zi + 1]().then(m => { MAPS[zi + 1] = m; }).finally(() => { wait[zi] = null; });
 if (!window.__mapSau) await Promise.all(Object.keys(SRC).map(k => loadMap(k - 1))); // các trang thử gọi thẳng startZone nên tải sẵn đủ map
@@ -201,6 +201,12 @@ export class World {
     MAPS[7].buildMap7(this, G, pal, { decor: () => this.embers(G, 0xfff6d8, 3, 1.2, 80) });
     this.pavilion(G, pal); this.portal = this.circle(G, 0, 6, 0x9fe8ff); return G;
   }
+  buildEighth(pal, rand) {
+    const G = this.group; field = MAPS[8].field; this.map = MAPS[8].M8; this.pathB = null; this.lava = []; pools = [];
+    this.scene.fog.near = 70; this.scene.fog.far = 380; this.sun.color.set(0xffe8c4); this.skyMat.uniforms.sunC.value.set(0xffdc90); this.skyMat.uniforms.sunK.value = 1.1; this.skyMat.uniforms.cloudK.value = 0.18; this.lit();
+    MAPS[8].buildMap8(this, G, pal, { decor: () => { this.embers(G, 0xffd890, 3, 1.3, 60); } });
+    this.pavilion(G, pal); MAPS[8].packPavilion(G.children[G.children.length - 1]); this.portal = this.circle(G, 0, 6, 0xffe08a); return G;
+  }
   buildFirst(pal, rand) {
     const G = this.group; field = field1; this.map = M1; this.pathB = null; this.lava = []; pools = [];
     this.scene.fog.near = 24; this.scene.fog.far = 215; this.lit();
@@ -208,7 +214,7 @@ export class World {
     this.pavilion(G, pal); this.portal = this.circle(G, 0, 6, 0x9fe8ff); return G;
   }
   build(zi) {
-    this.clear(); this.scene.userData.ray = [1, 0.35, 0, 0.4, 0, 0.18, 0.25][zi]; this.scene.userData.split = zi ? 0.25 : 1; // đất trống nhiều trời thì nắng nhẹ tay
+    this.clear(); this.scene.userData.ray = [1, 0.35, 0, 0.4, 0, 0.18, 0.25, 0.2][zi]; this.scene.userData.split = zi ? 0.25 : 1; // đất trống nhiều trời thì nắng nhẹ tay
     this.mode = 'zone';
     const Z = ZONES[zi], pal = Z.pal;
     zoneSeed = zi * 17.3 + 3.1;
@@ -241,6 +247,7 @@ export class World {
     if (zi === 4) { this.farHills(G, pal, rand, 0, -110, 1.2); return this.buildFifth(pal, rand); }
     if (zi === 5) return this.buildSixth(pal, rand);
     if (zi === 6) return this.buildSeventh(pal, rand);
+    if (zi === 7) return this.buildEighth(pal, rand);
     this.makePaths(Z, rand);
     const PATHC = { bamboo: 0xc2a878, maple: 0x9a7650, pine: 0xaebcc6, dead: 0x251a16, grave: 0x4a4438, cloud: 0xe4d8bc };
     const cp = new THREE.Color(PATHC[Z.flora] || 0xc2a878);

@@ -5,6 +5,7 @@ import { Q4, NPC4 } from './quest4.js';
 import { Q5, NPC5 } from './quest5.js';
 import { Q6, NPC6 } from './quest6.js';
 import { QS7 } from './quest7.js';
+import { QS8 } from './quest8.js';
 
 export const NPC2 = [
   { id: 'linh', n: 'Hồng Lăng', job: 'Đội trưởng tuần khe', x: 4.4, z: -31, yaw: 0, prop: 'sword', q1: 1, look: { robe: 0xa8322a, robe2: 0x3a2a30, sex: 1, hs: 4, stern: 1, wide: 0 }, say: ['Vào khe thì nhìn tán Thần Thụ mà đi, đừng tin đường mòn.', 'Ai đi trong khe mà lá không bay, đừng bắt chuyện.'] },
@@ -48,4 +49,5 @@ export const QSET = [
   { k: 'q6', z: 5, Q: Q6, N: NPC6, name: 'Thiên Không Đảo', cap: 60, brd: 'cổng trấn', at: { daohoadao: [-50, -40], phongxa: [46, -38], thientri: [-13, -78], loitru: [51, -110], tangkinh: [-49, -108], thienmon: [0, -144], loilongdai: [0, -204] },
     it: { phongdieu: ['lông vũ', 0xe8f6ff], loithu: ['sừng sét', 0xfff06a], khoiloi: ['lõi ngọc', 0x7ad8ff] } },
   QS7,
+  QS8,
 ];
