@@ -29,7 +29,7 @@ const barn = (H, b, p, d, r) => { d = nrm(d); H.tube(b, [p, p.map((v, k) => v + 
 const CD = { rock: rgb(0x5d6f78), dk: rgb(0x27343c), lt: rgb(0x9db0b4), rust: rgb(0xc4502c), cream: rgb(0xf0d9b8), moss: rgb(0x4f8a5a) }, RU = 0xc4502c, RD = 0x7a2a1c, CR = 0xf0d9b8;
 const CL = [1, 2, 3].flatMap(k => SD.map(s => { const a = [0, 1.12, 1.66, 2.25][k], R = [0, 1.22, 1.28, 1.2][k], X = sin(a) * s, Z = cos(a); return { k, s, r: [X * 0.52, 0.52, Z * 0.36], g: [X * R * 0.8, 0.84, Z * R * 0.74], f: [X * R * 1.08, 0.02, Z * R * 1.05] }; }));
 const cua = {
-  seed: 151, h: 0.04, glow: 0x6affe0, height: 1.55, tau: 0.03, streak: [12, 6, 0.25], spider: CL, deadRoll: 2.7, ao: 1.3,
+  be: ['giap', 20, 1], seed: 151, h: 0.04, glow: 0x6affe0, height: 1.55, tau: 0.03, streak: [12, 6, 0.25], spider: CL, deadRoll: 2.7, ao: 1.3,
   bones: [['hips', null, [0, 0.6, 0]], ['chest', 'hips', [0, 0.66, 0]], ['jaw', 'chest', [0, 0.52, 0.42]], ['mat0', 'chest', [0.15, 0.74, 0.42]], ['mat1', 'chest', [-0.15, 0.74, 0.42]],
     ['r0', 'chest', [0.56, 0.6, 0.32]], ['r1', 'r0', [0.98, 0.7, 0.56]], ['kr', 'r1', [0.86, 0.88, 1.06]], ['q0', 'chest', [-0.54, 0.6, 0.32]], ['q1', 'q0', [-0.88, 0.62, 0.58]], ['kq', 'q1', [-0.76, 0.68, 0.92]], ...CL.flatMap((l, i) => [[`s${i}u`, 'hips', l.r], [`s${i}l`, `s${i}u`, l.g]])],
   sculpt(S) {
@@ -86,7 +86,7 @@ const cua = {
 const SU = { top: rgb(0x5a2f9e), mid: rgb(0xa65ad8), rim: rgb(0xff9ad0), pale: rgb(0xe8d0ff) }, SY = 0x8af4ff;
 const NT = 8, tent = i => { const a = (i + 0.5) / NT * TAU; return [sin(a), cos(a)]; };
 const sua = {
-  seed: 157, h: 0.038, glow: SY, height: 2.35, tau: 0.03, streak: [14, 4, 0.18],
+  be: ['mem', 6, 1], seed: 157, h: 0.038, glow: SY, height: 2.35, tau: 0.03, streak: [14, 4, 0.18],
   bones: [['hips', null, [0, 1.5, 0]], ['chest', 'hips', [0, 1.55, 0]], ['chuong', 'chest', [0, 1.62, 0]], ['head', 'chest', [0, 1.5, 0]], ['m0', 'hips', [0, 1.3, 0]], ['m1', 'm0', [0, 0.95, 0]], ['m2', 'm1', [0, 0.6, 0]],
     ...Array.from({ length: NT }, (_, i) => { const [x, z] = tent(i); return [[`t${i}a`, 'chest', [x * 0.46, 1.5, z * 0.46]], [`t${i}b`, `t${i}a`, [x * 0.54, 1.1, z * 0.54]], [`t${i}c`, `t${i}b`, [x * 0.52, 0.66, z * 0.52]]]; }).flat()],
   sculpt(S) { S.E('chuong', [0, 1.72, 0], [0.64, 0.58, 0.64], 0xa65ad8, 0.05).R('chuong', [0, 2.16, 0], [0, 2.3, 0], 0.16, 0.05, 0x5a2f9e, 0.12); for (let i = 0; i < NT; i++) { const [x, z] = tent(i); S.E('chuong', [x * 0.585, 1.53, z * 0.585], [0.13, 0.1, 0.13], 0xff9ad0, 0.07); } S.X([0, 1.36, 0], [0.56, 0.46, 0.56], 0x3a1a66, 0.05); },
@@ -128,7 +128,7 @@ const sua = {
 // lính Long Cung: đầu cá miệng rộng, mang xoè, vây lưng dựng, tay phải cầm đinh ba, tay trái quấn lưới
 const NG = { back: rgb(0x16505e), mid: rgb(0x2f9288), hi: rgb(0x9ae8c0), belly: rgb(0xe9e2c0), stripe: rgb(0x0c2a3a) }, FN = 0xe8743a, FL = 0xffd08a, GO = 0xd8a53a, GD = 0x7a5420;
 const ngu = {
-  seed: 163, h: 0.036, glow: 0xffe27a, height: 2.1, tau: 0.035, streak: [16, 7, 0.2],
+  be: ['vay', 20, 1], seed: 163, h: 0.036, glow: 0xffe27a, height: 2.1, tau: 0.035, streak: [16, 7, 0.2],
   bones: [['hips', null, [0, 0.96, 0]], ['chest', 'hips', [0, 1.18, 0.0]], ['neck', 'chest', [0, 1.58, 0.1]], ['head', 'neck', [0, 1.72, 0.18]], ['jaw', 'head', [0, 1.64, 0.24]], ['mang0', 'head', [0.17, 1.74, 0.1]], ['mang1', 'head', [-0.17, 1.74, 0.1]], ['tail', 'hips', [0, 0.92, -0.18]], ['tail2', 'tail', [0, 0.72, -0.5]], ['tail3', 'tail2', [0, 0.56, -0.82]],
     ['r0', 'chest', [0.35, 1.5, 0.02]], ['r1', 'r0', [0.53, 1.18, 0.02]], ['r2', 'r1', [0.55, 1.04, 0.33]], ['q0', 'chest', [-0.35, 1.5, 0.02]], ['q1', 'q0', [-0.53, 1.18, 0.02]], ['q2', 'q1', [-0.52, 1.04, 0.33]], ...legBones('b', 'hips', [0.17, 0.92, 0], [0.23, 0.54, 0.08], [0.23, 0.16, -0.04])],
   sculpt(S) {
@@ -197,7 +197,7 @@ const on = p => { let bd = 1e9, o; for (const e of SEG) { const d = sub(p, e.a),
 const spot = (s, k = 0.94) => { const e = SEG.find(e => s <= e.s + e.L) || SEG[SEG.length - 1], h = Math.min(1, (s - e.s) / e.L), r = e.ra + (e.rb - e.ra) * h; return { b: e.bone, p: e.a.map((v, j) => v + e.T[j] * e.L * h + e.U[j] * r * k), U: e.U, T: e.T, r }; };
 const HG = { back: rgb(0x0a3a4e), mid: rgb(0x178a8e), hi: rgb(0x8af0d0), belly: rgb(0xf8dcc0), line: rgb(0x6afff0) }, FR = 0xe0453a, FO = 0xffc27a, CO = 0xff8a7a;
 const giao = {
-  seed: 167, h: 0.066, glow: 0x7afff0, height: 4.3, tau: 0.055, streak: [14, 4, 0.22], ao: 1.7,
+  be: ['vay', 7.5, 1], chua: 1, seed: 167, h: 0.066, glow: 0x7afff0, height: 4.3, tau: 0.055, streak: [14, 4, 0.22], ao: 1.7,
   bones: [['hips', null, [0, 1.5, -0.18]], ['chest', 'hips', [0, 2.4, -0.12]], ['neck', 'chest', [0, 3.0, 0.12]], ['neck2', 'neck', [0, 3.42, 0.66]], ['head', 'neck2', [0, 3.66, 1.08]], ['jaw', 'head', [0, 3.5, 1.24]], ['d0', 'hips', [0.02, 1.15, 0.02]], ...[5, 6, 7, 8, 9, 10, 11, 12].map((k, i) => [`d${i + 1}`, `d${i}`, BD[k].slice(0, 3)]),
     ...SD.flatMap((s, i) => [[`g${i}`, 'chest', [0.42 * s, 2.2, 0.05]], [`mang${i}`, 'head', [0.24 * s, 3.66, 1.02]], [`rau${i}`, 'head', [0.17 * s, 3.5, 1.86]], [`rau${i}b`, `rau${i}`, [0.62 * s, 3.3, 1.9]]])],
   sculpt(S) {
@@ -237,6 +237,14 @@ const giao = {
     // hà và san hô bám trên khoanh thân, mỏ neo gãy vướng ở đuôi
     for (const [s, r] of [[4.6, 0.07], [4.78, 0.05], [6.6, 0.065], [7.9, 0.05]]) { const q = spot(s, 0.9), S = crs(q.U, q.T), d = q.U.map((v, k) => v * 0.7 + S[k] * 0.7), c = q.p.map((v, k) => v - q.U[k] * q.r * 0.9 + d[k] * q.r * 0.97); barn(H, q.b, c, d, r); }
     { const q = spot(8.7, 0), A = q.p; for (let k = 0; k <= 5; k++) { const a = k / 5 * TAU; if (k < 5) H.tube(q.b, [0, 0.5, 1].map(h => { const w = a + h * TAU / 5, S = crs(q.U, q.T); return A.map((v, j) => v + (S[j] * sin(w) + q.U[j] * cos(w)) * q.r * 1.12); }), 0.045, 0.045, 0x6a5a50, 0xa8704a, { steps: 2, gloss: 0.5 }); } const P = [A[0] - 0.5, 0.42, A[2] - 0.1]; H.tube(q.b, [[A[0] - 0.36, 0.5, A[2]], P, [P[0] - 0.55, 0.16, P[2] - 0.2]], 0.05, 0.05, 0x6a5a50, 0x8a6048, { steps: 3 }); H.tube(q.b, [[P[0] - 0.42, 0.3, P[2] - 0.56], [P[0] - 0.62, 0.1, P[2] - 0.3], [P[0] - 0.58, 0.12, P[2] - 0.12], [P[0] - 0.36, 0.34, P[2] + 0.2]], 0.055, 0.03, 0x8a6048, 0x6a5a50, { steps: 6 }); }
+  },
+  // bậc Vừa, Cao: chuỗi ngọc trai quanh cổ, giáp vảy vàng sau gáy, vây nhỏ hai bên sườn, bọc vàng gốc sừng
+  them(H) {
+    const at = (s, a, k = 1) => { const q = spot(s, 0), S = crs(q.U, q.T); return { b: q.b, r: q.r, U: q.U, T: q.T, S, p: q.p.map((v, j) => v + (q.U[j] * cos(a) + S[j] * sin(a)) * (q.r * k + 0.07)), n: [0, 1, 2].map(j => q.U[j] * cos(a) + S[j] * sin(a)) }; };
+    for (const [s0, n] of [[0.95, 27], [1.16, 29]]) for (let i = 0; i < n; i++) { const a = 0.75 + i / (n - 1) * (TAU - 1.5), q = at(s0, a, 1.02), big = i === n >> 1; H.ball(q.b, q.p, big ? 0.085 : i % 4 === 2 ? 0.05 : 0.036, big ? 0xffffff : i % 4 === 2 ? 0xffd86a : 0xfff4ea, { gloss: 1, glow: big ? 0.9 : 0 }); }
+    for (let r = 0; r < 6; r++) for (let i = -2; i <= 2; i++) { if (!i) continue; const q = at(1.25 + r * 0.2, i * 0.36, 0.99); H.leaf(q.b, q.p, q.T.map((v, j) => v + q.n[j] * 0.25), q.n, 0.27, 0.085, 0xa8742a, 0xffd86a, { droop: 0.2 }); }
+    for (const d of SD) { let rays = []; for (let i = 0; i <= 14; i++) { const q = at(4.7 + i * 0.26, d * 1.75, 0.8), L = (0.16 + q.r * 0.42 * (i % 2 ? 0.7 : 1)) * sst(-1, 4, i) * sst(15, 10, i); rays.push([q.b, q.p, q.p.map((v, j) => v + q.n[j] * L + q.T[j] * L * 0.8)]); } web(H, rays, FR, FO, { ray: 0.016, scallop: 0.2, glow: 0.2 });
+      H.tube('head', Array.from({ length: 9 }, (_, q) => { const a = q / 8 * TAU; return [0.185 * d + sin(a) * 0.105, 3.99 + sin(a) * -0.03 * d, 1.03 + cos(a) * 0.105]; }), 0.026, 0.026, 0xffd86a, 0xc8923a, { steps: 8, seg: 5, gloss: 1 }); }
   },
   legs: [], gait: { walk: 9, run: 99, T: [1, 1, 1], lift: 0 }, r: 1.35, heavy: 1, deadRoll: 0.75,
   // nửa trên đung đưa như rắn, khoanh thân trườn; fan: xoè vây, beat: duỗi khoanh cho đuôi văng xa, ff: vỗ vây ức

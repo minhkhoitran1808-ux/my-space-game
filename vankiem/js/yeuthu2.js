@@ -11,7 +11,7 @@ function tailPts(i, n, L) { const u = n > 1 ? i / (n - 1) * 2 - 1 : 0, lo = n > 
 function fox(o) {
   const n = o.tails, L = o.L, T = Array.from({ length: n }, (_, i) => tailPts(i, n, L)), C = { up: rgb(o.up), mid: rgb(o.mid), low: rgb(o.low), leg: rgb(o.leg), tip: rgb(o.tip) }, boss = o.boss, isT = b => b[0] === 't' && b[1] >= '0' && b[1] <= '9';
   return {
-    seed: o.seed, h: o.h, glow: o.glow, height: 1.32, tau: 0.03, streak: [46, 6, 0.42], tails: n,
+    chua: o.boss, seed: o.seed, h: o.h, glow: o.glow, height: 1.32, tau: 0.03, streak: [46, 6, 0.42], tails: n,
     bones: [['hips', null, [0, 0.75, -0.32]], ['chest', 'hips', [0, 0.78, 0]], ['neck', 'chest', [0, 0.86, 0.25]], ['head', 'neck', [0, 1.05, 0.47]], ['jaw', 'head', [0, 0.975, 0.53]], ['ear0', 'head', [0.075, 1.15, 0.44]], ['ear1', 'head', [-0.075, 1.15, 0.44]],
       ...T.flatMap((P, i) => [[`t${i}a`, 'hips', P[0]], [`t${i}b`, `t${i}a`, P[1]], [`t${i}c`, `t${i}b`, P[2]]]),
       ...legBones('a', 'chest', [0.11, 0.7, 0.21], [0.125, 0.44, 0.11], [0.12, 0.15, 0.17]), ...legBones('b', 'hips', [0.095, 0.69, -0.35], [0.12, 0.44, -0.23], [0.112, 0.23, -0.46])],
@@ -53,6 +53,12 @@ function fox(o) {
         for (const s of SD) { H.tube("head", [[0.135 * s, 1.18, 0.46], [0.16 * s, 1.09, 0.47], [0.155 * s, 1.0, 0.46]], 0.006, 0.006, 0xc21c2e, 0xc21c2e, { gloss: 0.2, steps: 3, seg: 4 }); H.ball("head", [0.155 * s, 0.985, 0.46], 0.021, 0xffd76a, { gloss: 1 }); H.tube("head", [[0.155 * s, 0.97, 0.46], [0.158 * s, 0.9, 0.46], [0.155 * s, 0.82, 0.45]], 0.013, 0.02, 0xc21c2e, 0xe8505a, { gloss: 0.1, steps: 3, seg: 5 }); } // hoa tai tua đỏ
         if (near) for (const s of SD) { H.vein('chest', [[0.3 * s, 0.7, 0.24], [0.3 * s, 0.78, 0.2], [0.3 * s, 0.86, 0.26]], 0.009); H.vein(`bu${s > 0 ? 0 : 1}`, [[0.3 * s, 0.72, -0.4], [0.3 * s, 0.7, -0.47], [0.3 * s, 0.63, -0.47]], 0.0075); } }
     },
+    // bậc Vừa, Cao: kiềng vàng, vòng chân, lửa hồ ly ở chót đuôi (chỉ yêu mẫu)
+    them: boss && (H => {
+      const go = 0xffd76a, gd = 0xb07a2a, K = Array.from({ length: 15 }, (_, q) => { const a = (q / 14 - 0.5) * 4.6; return H.onto([Math.sin(a) * 0.3, 0.9 - Math.cos(a) * 0.1, 0.27 + Math.cos(a) * 0.3], 0.1); }); H.tube('neck', K, 0.012, 0.012, gd, go, { steps: 28, seg: 5, gloss: 1 }); for (let q = 0; q < 15; q++) { const P = K[q]; H.ball('neck', P, q === 7 ? 0.034 : q % 2 ? 0.02 : 0.015, q === 7 ? 0xff3a4a : q % 2 ? go : 0xc21c2e, { gloss: 1, glow: q === 7 ? 0.7 : 0 }); if (q > 3 && q < 11 && q !== 7) H.tube('neck', [P, [P[0], P[1] - 0.04, P[2] + 0.01], [P[0], P[1] - 0.085, P[2]]], 0.008, 0.003, go, gd, { steps: 2, seg: 4, gloss: 1 }); }
+      for (const s of SD) { const i = s > 0 ? 0 : 1; for (const [b, x, y, z] of [[`af${i}`, 0.12, 0.13, 0.172], [`bf${i}`, 0.112, 0.17, -0.44]]) { const P = Array.from({ length: 9 }, (_, q) => [x * s + Math.sin(q * 0.785) * 0.04, y, z + Math.cos(q * 0.785) * 0.04]); H.tube(b, P, 0.0115, 0.0115, go, go, { steps: 8, seg: 5, gloss: 1 }); H.ball(b, [x * s, y - 0.018, z + 0.05], 0.013, go, { gloss: 1 }); }
+        H.tube('head', [[0.012 * s, 1.15, 0.59], [0.06 * s, 1.128, 0.575], [0.1 * s, 1.135, 0.5], [0.12 * s, 1.17, 0.45]], 0.006, 0.004, go, gd, { steps: 6, seg: 4, gloss: 1 }); }
+      T.forEach((P, i) => { const e = P[3], d = [0, 1, 2].map(k => e[k] - P[2][k]), l = Math.hypot(...d), D = d.map(v => v / l); for (const w of [1, -1]) H.tube(`t${i}c`, [[e[0] - D[0] * 0.02 + w * 0.012, e[1] - D[1] * 0.02, e[2] - D[2] * 0.02], [e[0] + D[0] * 0.08 + w * 0.032, e[1] + D[1] * 0.08 + 0.03, e[2] + D[2] * 0.08], [e[0] + D[0] * 0.15 - w * 0.012, e[1] + D[1] * 0.12 + 0.07, e[2] + D[2] * 0.14], [e[0] + D[0] * 0.17 + w * 0.02, e[1] + D[1] * 0.15 + (w > 0 ? 0.15 : 0.1), e[2] + D[2] * 0.17]], 0.05, 0.002, 0xffffff, 0xff5a6a, { flat: 0.6, seg: 5, steps: 5, glow: 1, g0: 1.4, g1: -0.3, gloss: 0 }); }); }),
     legs: [['a', 'chest', -1], ['b', 'hips', 1]], gait: { walk: 1.6, run: 4.4, T: [0.85, 0.46, 0.38], lift: 0.1 }, r: 0.42,
     act: {
       // vờn chéo hai bước rồi cắn; mốc p khớp với bảng chiêu
@@ -79,7 +85,7 @@ const homau = fox({ seed: 37, tails: 9, L: 1.12, fat: 0.084, h: 0.028, glow: 0xf
 const LEG = [0, 1, 2, 3].flatMap(k => SD.map(s => { const a = [0.42, 1.12, 1.82, 2.6][k], R = [1.12, 0.98, 1.02, 1.2][k], h = [1.02, 0.96, 0.98, 1.08][k], X = Math.sin(a) * s, Z = Math.cos(a); return { k, s, r: [X * 0.17, 0.55, 0.13 + Z * 0.2], g: [X * R * 0.52, h, 0.13 + Z * R * 0.55], f: [X * R, 0.02, 0.13 + Z * R * 1.05] }; }));
 const NH = { up: rgb(0x1a1022), mid: rgb(0x3a2148), hi: rgb(0x7a4aa0), band: rgb(0xb98ae0), sac: rgb(0x9cff5a), red: rgb(0xd8342a) };
 const chu = {
-  seed: 41, h: 0.034, glow: 0xa6ff4e, height: 1.25, tau: 0.03, streak: [60, 9, 0.3], spider: LEG, deadRoll: 2.7,
+  be: ['giap', 26, 1], seed: 41, h: 0.034, glow: 0xa6ff4e, height: 1.25, tau: 0.03, streak: [60, 9, 0.3], spider: LEG, deadRoll: 2.7,
   bones: [['hips', null, [0, 0.56, 0.1]], ['chest', 'hips', [0, 0.56, 0.12]], ['head', 'chest', [0, 0.55, 0.36]], ['jaw', 'head', [0, 0.51, 0.45]], ['tail', 'hips', [0, 0.6, -0.12]], ...LEG.flatMap((l, i) => [[`s${i}u`, 'hips', l.r], [`s${i}l`, `s${i}u`, l.g]])],
   sculpt(S) {
     const b = 0x2c1a38, d = 0x191022, p = 0x4a2c60;
@@ -118,7 +124,7 @@ const chu = {
 // ======================= MỘC YÊU GIÀ =======================
 const GI = { bark: rgb(0x4a3428), dark: rgb(0x1f1410), pale: rgb(0x9a7a58), moss: rgb(0x7a7a34), red: rgb(0x8a2a1c) };
 const gia = {
-  seed: 53, h: 0.044, glow: 0xff7a32, height: 2.55, tau: 0.045, streak: [26, 2.2, 0.9], ao: 1.5,
+  be: ['go', 14, 1], seed: 53, h: 0.044, glow: 0xff7a32, height: 2.55, tau: 0.045, streak: [26, 2.2, 0.9], ao: 1.5,
   bones: [['hips', null, [0, 0.72, -0.06]], ['chest', 'hips', [0, 0.96, -0.02]], ['head', 'chest', [0, 1.42, 0.42]], ['jaw', 'head', [0, 1.26, 0.52]], ['top', 'chest', [0, 1.78, -0.08]], ['r0', 'chest', [0.56, 1.52, 0.12]], ['r1', 'r0', [0.84, 0.98, 0.2]], ['r2', 'r1', [0.86, 0.46, 0.4]], ['q0', 'chest', [-0.56, 1.52, 0.12]], ['q1', 'q0', [-0.84, 0.98, 0.2]], ['q2', 'q1', [-0.86, 0.46, 0.4]],
     ...legBones('b', 'hips', [0.24, 0.7, -0.06], [0.33, 0.4, 0.02], [0.33, 0.14, -0.06])],
   sculpt(S) {

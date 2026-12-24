@@ -2,6 +2,7 @@
 // Mỗi loài: xương, hình khối, màu, lông, phần cứng (sừng vuốt răng mắt) và tư thế cho từng chiêu.
 import * as THREE from 'three';
 import { forge, forgeSteps, hideMat, noise3, mix3, sst } from './nan.js';
+import { U } from './look.js';
 import { YEU2 } from './yeuthu2.js';
 import { YEU3, tuyetLang } from './yeuthu3.js';
 import { YEU4 } from './yeuthu4.js';
@@ -18,7 +19,7 @@ const M3 = (s, p) => [p[0] * s, p[1], p[2]];
 // ======================= LANG YÊU =======================
 const LW = { up: rgb(0x23262f), mid: rgb(0x5d6472), low: rgb(0xc9ccd4) };
 const lang = {
-  seed: 5, h: 0.031, glow: 0x59d8ff, height: 1.5, tau: 0.035, streak: [46, 6, 0.42],
+  be: ['long', 10, 1], seed: 5, h: 0.031, glow: 0x59d8ff, height: 1.5, tau: 0.035, streak: [46, 6, 0.42],
   bones: [['hips', null, [0, 0.93, -0.42]], ['chest', 'hips', [0, 0.98, -0.02]], ['neck', 'chest', [0, 1.08, 0.36]], ['head', 'neck', [0, 1.27, 0.66]], ['jaw', 'head', [0, 1.17, 0.73]], ['ear0', 'head', [0.1, 1.4, 0.64]], ['ear1', 'head', [-0.1, 1.4, 0.64]], ['tail', 'hips', [0, 0.98, -0.66]], ['tail2', 'tail', [0, 0.86, -0.92]], ['tail3', 'tail2', [0, 0.72, -1.2]],
     ...legBones('a', 'chest', [0.17, 0.88, 0.3], [0.19, 0.58, 0.17], [0.185, 0.2, 0.25]), ...legBones('b', 'hips', [0.13, 0.86, -0.46], [0.17, 0.56, -0.32], [0.16, 0.3, -0.62])],
   sculpt(S) {
@@ -60,7 +61,7 @@ const lang = {
 // ======================= THỎ YÊU =======================
 const TH = { back: rgb(0x8a5636), cream: rgb(0xf3e3c6), dark: rgb(0x3b211b) };
 const tho = {
-  seed: 11, h: 0.026, glow: 0xff3b2e, height: 1.12, tau: 0.028, streak: [50, 7, 0.4],
+  be: ['long', 10, 1], seed: 11, h: 0.026, glow: 0xff3b2e, height: 1.12, tau: 0.028, streak: [50, 7, 0.4],
   bones: [['hips', null, [0, 0.36, -0.12]], ['chest', 'hips', [0, 0.4, 0.08]], ['neck', 'chest', [0, 0.47, 0.22]], ['head', 'neck', [0, 0.6, 0.3]], ['jaw', 'head', [0, 0.535, 0.36]], ['ear0', 'head', [0.055, 0.71, 0.26]], ['ear1', 'head', [-0.055, 0.71, 0.26]], ['tail', 'hips', [0, 0.36, -0.37]],
     ...legBones('a', 'chest', [0.09, 0.32, 0.2], [0.1, 0.19, 0.15], [0.1, 0.06, 0.21]), ...legBones('b', 'hips', [0.13, 0.32, -0.14], [0.175, 0.2, 0.03], [0.165, 0.07, -0.2])],
   sculpt(S) {
@@ -96,7 +97,7 @@ const tho = {
 // ======================= HẮC HÙNG VƯƠNG =======================
 const HG = { up: rgb(0x0b0b10), mid: rgb(0x231d1f), brown: rgb(0x3f2c26), stone: rgb(0x4a4744) };
 const hung = {
-  seed: 3, h: 0.075, glow: 0xff7a1e, height: 3.05, tau: 0.08, streak: [17, 2.6, 0.5], ao: 2.2,
+  be: ['long', 5, 1.6], chua: 1, seed: 3, h: 0.075, glow: 0xff7a1e, height: 3.05, tau: 0.08, streak: [17, 2.6, 0.5], ao: 2.2,
   bones: [['hips', null, [0, 1.42, -0.85]], ['chest', 'hips', [0, 1.55, 0.05]], ['neck', 'chest', [0, 1.72, 0.85]], ['head', 'neck', [0, 1.78, 1.32]], ['jaw', 'head', [0, 1.6, 1.45]], ['ear0', 'head', [0.27, 2.12, 1.3]], ['ear1', 'head', [-0.27, 2.12, 1.3]], ['tail', 'hips', [0, 1.5, -1.45]],
     ...legBones('a', 'chest', [0.5, 1.5, 0.6], [0.6, 0.86, 0.42], [0.6, 0.26, 0.6]), ...legBones('b', 'hips', [0.42, 1.3, -0.95], [0.54, 0.76, -0.68], [0.52, 0.27, -1.08])],
   sculpt(S) {
@@ -127,6 +128,11 @@ const hung = {
     const n = near ? 15 : 9; for (let q = 0; q < n; q++) { const a = (q / n) * 6.2832, x = Math.sin(a) * 0.62, yy = 1.6 + Math.cos(a) * 0.55, z = 0.96 - Math.cos(a) * 0.17, big = q === Math.round(n / 2) ? 1.6 : 1; const P = H.onto([x, yy, z], 0.05); H.ball('neck', P, 0.092 * big, big > 1 ? 0xd9a441 : 0x7a2f1f, { gloss: 1 }); }
     H.tube('neck', [[0.05, 0.98, 1.12], [0.09, 0.8, 1.16], [0.03, 0.6, 1.12]], 0.075, 0.02, 0xa02820, 0x5a1512, { flat: 0.3, gloss: 0.1 });
   },
+  // bậc Vừa, Cao: sống đá dọc lưng khe đỏ, mày đá, gai khuỷu
+  them(H) {
+    for (let q = 0; q < 9; q++) { const z = 0.75 - q * 0.25, L = [0.34, 0.5, 0.6, 0.56, 0.5, 0.44, 0.38, 0.3, 0.22][q], P = H.onto([0, 2.6, z], -0.1), b = z > -0.45 ? 'chest' : 'hips'; H.tube(b, [P, [P[0], P[1] + L * 0.6, P[2] - L * 0.2], [P[0], P[1] + L, P[2] - L * 0.55]], 0.13, 0.014, 0x3d3a38, 0x8d867c, { seg: 6, steps: 4, gloss: 0.3, flat: 0.55, ring: 1 }); H.tube(b, [H.onto([0.13, 2.6, z - 0.1], 0.03), H.onto([0, 2.6, z - 0.13], 0.09), H.onto([-0.13, 2.6, z - 0.1], 0.03)], 0.035, 0.012, 0xffffff, 0xffffff, { glow: 1, g0: -1, seg: 4, steps: 4 }); }
+    for (const s of SD) { const i = s > 0 ? 0 : 1; H.tube('head', [[0.1 * s, 2.04, 1.78], [0.24 * s, 2.13, 1.66], [0.4 * s, 2.2, 1.42]], 0.06, 0.012, 0x4a4643, 0x8d867c, { flat: 0.6, seg: 6, steps: 4, ring: 1 });
+      for (let q = 0; q < 3; q++) { const y = 0.82 - q * 0.17; H.tube(`al${i}`, [[0.76 * s, y, 0.42], [(0.9 - q * 0.02) * s, y + 0.05, 0.34], [(0.98 - q * 0.03) * s, y + 0.15, 0.24]], 0.085 - q * 0.008, 0.006, 0x3d3a38, 0x8d867c, { seg: 6, steps: 3, flat: 0.7, ring: 1 }); } } },
   legs: [['a', 'chest', -1], ['b', 'hips', 1]], gait: { walk: 2.2, run: 6, T: [1.25, 0.85, 0.6], lift: 0.22 }, r: 1.25, heavy: 1,
   act: {
     tat: { t: [0, 0.18, 0.3, 0.38, 0.52, 0.62, 0.7, 1], pitch: [0, 0.35, 0.28, 0.1, 0.36, 0.3, 0.08, 0], z: [0, -0.2, 0.25, 0.35, 0, 0.35, 0.45, 0], yaw: [0, -0.4, 0.3, 0.35, 0.4, -0.3, -0.35, 0], neck: [0, 0, -0.15, -0.1, 0, -0.15, -0.1, 0], jaw: [0, 0.4, 0.6, 0.3, 0.5, 0.7, 0.3, 0], ff: [0, 1, 1, 0.5, 1, 1, 0.4, 0], f0y: [0, 1.5, 0.5, 0, 0.3, 0.2, 0, 0], f0z: [0, 0.2, 1.2, 0.5, 0.2, 0.2, 0, 0], f0x: [0, 0.6, -0.8, -0.7, 0, 0, 0, 0], f1y: [0, 0.2, 0.2, 0, 1.5, 0.5, 0, 0], f1z: [0, 0.1, 0.1, 0, 0.2, 1.2, 0.5, 0], f1x: [0, 0, 0, 0, 0.6, -0.8, -0.7, 0], toe: [0, 0.8, 0.3, 0, 0.8, 0.3, 0, 0] },
@@ -141,7 +147,7 @@ const hung = {
 // ======================= MỘC LINH =======================
 const ML = { bark: rgb(0x5c4330), dark: rgb(0x2c1e16), pale: rgb(0xa88a62), moss: rgb(0x6f9a3a) };
 const moc = {
-  seed: 21, h: 0.042, glow: 0xffc64a, height: 2.75, tau: 0.045, streak: [30, 2.6, 0.85],
+  be: ['go', 14, 1], seed: 21, h: 0.042, glow: 0xffc64a, height: 2.75, tau: 0.045, streak: [30, 2.6, 0.85],
   bones: [['hips', null, [0, 0.92, 0]], ['chest', 'hips', [0, 1.12, 0]], ['head', 'chest', [0, 1.72, 0.2]], ['jaw', 'head', [0, 1.6, 0.34]], ['top', 'head', [0, 1.98, 0.1]], ['r0', 'chest', [0.42, 1.68, 0.02]], ['r1', 'r0', [0.66, 1.2, 0.06]], ['r2', 'r1', [0.72, 0.72, 0.2]], ['q0', 'chest', [-0.4, 1.62, 0.02]], ['q1', 'q0', [-0.58, 1.16, 0.06]], ['q2', 'q1', [-0.6, 0.76, 0.18]],
     ...legBones('b', 'hips', [0.18, 0.88, 0], [0.25, 0.5, 0.05], [0.25, 0.15, -0.02])],
   sculpt(S) {
@@ -192,7 +198,7 @@ export const hardMix = H => Object.assign(Object.getPrototypeOf(H), HX);
 
 // ---------- bộ xương & chuyển động ----------
 const CACHE = {}, _m = new THREE.Matrix4(), _a = new THREE.Matrix4(), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _k = new THREE.Vector3(), _e = new THREE.Vector3(), _o = new THREE.Vector3(), _qi = new THREE.Quaternion(), lerp = (a, b, t) => a + (b - a) * t;
-// CACHE[k] = [hình kỹ, hình gọn, hình ở xa]; mỗi hình chỉ nặn khi có chỗ cần
+// CACHE[k] = [hình kỹ, hình gọn, hình ở xa, hình kỹ bậc Thấp]; mỗi hình chỉ nặn khi có chỗ cần
 const def = k => { const D = YEU[k], h0 = D.hard; return { ...D, hard(H, R, n) { hardMix(H); h0(H, R, n); } }; }, slot = k => CACHE[k] ||= [null, null], jobs = [];
 export function yeuGeo(k) { const C = slot(k); C[0] ||= forge(def(k), true); C[1] ||= forge(def(k), false); return C; }
 // hình cho con ở xa: mượn bảng đỉnh của hình gọn, gộp các đỉnh sát nhau trên cùng một xương nên chỉ tốn thêm bảng chỉ mục
@@ -202,6 +208,8 @@ function yeuFar(k) {
   const seen = new Set(); for (let i = 0; i < I.length; i += 3) { const x = to[I[i]], y = to[I[i + 1]], z = to[I[i + 2]]; if (x === y || y === z || x === z) continue; const q = [x, y, z].sort((u, v) => u - v).join(); if (seen.has(q)) continue; seen.add(q); K.push(x, y, z); }
   const g = new THREE.BufferGeometry(); for (const q in a.attributes) g.setAttribute(q, a.attributes[q]); g.setIndex(K); g.boundingSphere = a.boundingSphere; g.boundingBox = a.boundingBox; return C[2] = g;
 }
+// hình kỹ cho bậc Thấp: cùng bảng đỉnh, bỏ lông và trang sức thêm của bậc Vừa, Cao
+function yeuLow(k) { const C = slot(k); if (C[3]) return C[3]; const a = C[0], g = new THREE.BufferGeometry(); for (const q in a.attributes) g.setAttribute(q, a.attributes[q]); g.setIndex(new THREE.BufferAttribute(a.index.array.slice(0, a.userData.base), 1)); g.boundingSphere = a.boundingSphere; g.boundingBox = a.boundingBox; return C[3] = g; }
 // xếp hàng nặn dần: i = 0 hình kỹ, 1 hình gọn
 export function yeuWarm(k, i) { if (YEU[k] && !slot(k)[i] && !jobs.some(j => j.k === k && j.i === i)) jobs.push({ k, i, it: null }); }
 // gọi mỗi khung hình, nặn tối đa ms mili giây; trả về true khi hết việc
@@ -222,7 +230,7 @@ export function buildYeu(key, M, lazy) { // lazy: dùng hình gọn trước, h�
   const c = {}, T = {}; for (const k of CH) c[k] = 0; let ph = Math.random(), far = G[0] ? 0 : 1, blinkT = 0, lag = 0, lastYaw = 0, still = D.still ? 1 : 0; const gt = D.gait, u = mat.userData.u, off = gt.hop ? [0.5, 0.58, 0.02, 0] : gt.biped ? [0, 0.5] : null;
   const S0 = { swing: 0 };
   function anim(st, t, dt, sp) {
-    const lod = st.lod === 2 ? 2 : st.lod || !G[0] ? 1 : 0; if (lod !== far) { far = lod; mesh.geometry = lod === 2 ? yeuFar(key) : G[lod]; } if (!G[0] && !st.lod) yeuWarm(key, 0);
+    const lod = st.lod === 2 ? 2 : st.lod || !G[0] ? 1 : U.uDet.value ? 0 : 3; if (lod !== far) { far = lod; mesh.geometry = lod === 2 ? yeuFar(key) : lod === 3 ? yeuLow(key) : G[lod]; } if (!G[0] && !st.lod) yeuWarm(key, 0);
     const A = st.mode === 'atk' || st.mode === 'cast' ? D.act[st.k] : null; for (const k of CH) T[k] = 0;
     // thở, ngó nghiêng, vẫy đuôi
     const br = Math.sin(t * (D.heavy ? 1.5 : 2.3)); T.spine = br * 0.02; T.neck = br * 0.03; T.y = br * 0.008 * D.height; T.neckY = Math.sin(t * 0.7 + 1) * Math.sin(t * 0.31) * 0.35 * (st.alert || A ? 0.15 : 1); T.tailY = Math.sin(t * (2 + sp)) * 0.25; T.ears = Math.max(0, Math.sin(t * 0.9 + 2) * 4 - 3.2);
