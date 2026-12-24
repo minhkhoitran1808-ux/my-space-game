@@ -1,5 +1,4 @@
 // Vân Kiếm Lục — dữ liệu nhiệm vụ map 8 (Vạn Lý Hoàng Sa): tìm thành cổ dưới cát, xoay gương đón nắng, lấy lại Nhật Châu trong bụng sa trùng
-import { S } from './state.js';
 
 export const NPC8 = [
   { id: 'laoda', n: 'Lão Đà', job: 'Chủ thương đội', x: 6.5, z: -19.5, yaw: -0.4, prop: 'hat', q1: 1, look: { robe: 0xc8854a, robe2: 0x4a6a7a, hair: 0xe8e0d0, hs: 3 }, say: ['Lạc đà khôn hơn người. Nó nằm xuống là bão sắp tới.', 'Ở đây nước quý hơn bạc. Mà bạc thì ta cũng thiếu.'] },
@@ -11,7 +10,6 @@ export const NPC8 = [
   { id: 'aoco', n: 'Ảo Cơ', job: 'Bóng hình trong nắng', x: 8, z: -156, yaw: -0.5, prop: 'gourd', q1: 1, look: { robe: 0xf8e0a0, robe2: 0xe88a4a, sex: 1, hs: 4, eye: 0xffc040, mark: 0xffc040 }, say: ['Ngươi nhìn thấy ta à? Vậy là ngươi khát lắm rồi đấy.', 'Ta nhảy cho cả thành xem. Giờ chỉ còn cát vỗ tay.'] },
 ];
 export const GATE_Q8 = [4, 10]; // việc nào phá bức tường cát nào (tính từ 0)
-export const openN8 = () => { const q = S?.q8; return q ? Math.max(q.g || 0, GATE_Q8.filter(k => q.i > k).length) : 2; };
 
 const H = 'sahat', L = 'satich', D = 'dungbinh';
 // chỗ nấp gió trên hai đường vượt bão, xếp theo thứ tự phải chạy tới

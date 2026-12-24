@@ -7,8 +7,12 @@ import { mergeByMat } from './npc.js';
 import { buildVillage } from './village.js';
 import { V, mix, sm, vn, fbm, tm, grass, noiseTex } from './map1.js';
 import { kit } from './map5.js';
-import { openN8 as openN, CLEAR8, RUN8, MIR8, SUN8, DOOR8 } from './quest8.js';
+import { S } from './state.js';
+import { GATE_Q8, CLEAR8, RUN8, MIR8, SUN8, DOOR8 } from './quest8.js';
 import { STORM, resetStorm, stormTick, pitTick, mirrorYaw } from './samac.js';
+
+// số cổng đã mở; để ở đây vì state.js nạp quest8.js, tệp nhiệm vụ không được nạp ngược lại state.js
+const openN = () => { const q = S?.q8; return q ? Math.max(q.g || 0, GATE_Q8.filter(k => q.i > k).length) : 2; };
 
 // ---------- bố cục ----------
 const TAU = Math.PI * 2, OASIS = [-48, -46], CUT = [-42.6, -43.2], BONES = [46, -52], CITY = [0, -100], CAVE = [-74, -119], TERR = [0, -168], ARENA = [0, -222], WATER = -0.5;
