@@ -1051,7 +1051,8 @@ function bindAcct(pb) {
 function pSet(pb) {
   const s = S.set;
   pb.innerHTML = `<div class="set"><label for="sName">Đạo hiệu</label><input type="text" id="sName" maxlength="16" value="${esc(S.name)}" style="width:180px"></div>
-    <div class="set"><label for="sQ">Đồ họa</label><select id="sQ"><option value="auto">Tự động (khuyên dùng)</option><option value="high">Cao</option><option value="med">Vừa</option><option value="low">Thấp (không bóng đổ, không hậu kỳ)</option></select></div>
+    <div class="set"><label for="sQ">Đồ họa</label><select id="sQ"><option value="auto">Tự động (khuyên dùng)</option><option value="high">Cao</option><option value="med">Vừa</option><option value="low">Thấp (không bóng đổ, không hậu kỳ)</option><option value="ultra">Siêu nhẹ (cho máy yếu)</option></select></div>
+    <div class="set"><label for="sFps">Khung hình</label><select id="sFps"><option value="0">Tối đa máy chạy được</option><option value="30">30 khung hình/giây (mát máy, đỡ pin)</option></select></div>
     <div class="set"><label for="sSty">Phong cách hình ảnh</label><select id="sSty"><option value="vivid">Tiên cảnh rực rỡ</option><option value="ink">Thủy mặc</option></select></div>
     <div class="set"><label for="sPot">Tự dùng Hồi Huyết Đan khi dưới 35% sinh lực</label><input type="checkbox" id="sPot" ${s.autoPotion ? 'checked' : ''}></div>
     <div class="set"><label for="sAQ">Tự động làm cả nhiệm vụ Thanh Vân Cốc</label><input type="checkbox" id="sAQ" ${s.autoQ !== false ? 'checked' : ''}></div>
@@ -1067,10 +1068,11 @@ function pSet(pb) {
     <h3>Dữ liệu</h3><div class="card"><p class="muted" style="margin-top:0">Tiến trình lưu trong trình duyệt này${N.acct?.acct.on ? ' và online theo tài khoản' : N.uid ? ' và trên đám mây của artifact' : ''}. Sao chép mã lưu để chuyển sang máy khác.</p>
       <div class="row" style="flex-wrap:wrap"><button class="btn sm" id="exp">Sao chép mã lưu</button><button class="btn sm ghost" id="imp">Nhập mã lưu</button><button class="btn sm red" id="rst">Chơi lại từ đầu</button></div></div>
     <p class="tip">Vân Kiếm Lục bản ${VERSION}</p>`;
-  pb.querySelector('#sQ').value = s.quality; pb.querySelector('#sSalv').value = s.autoSalvage; pb.querySelector('#sSty').value = s.style || 'vivid';
+  pb.querySelector('#sQ').value = s.quality; pb.querySelector('#sFps').value = s.fps === 30 ? '30' : '0'; pb.querySelector('#sSalv').value = s.autoSalvage; pb.querySelector('#sSty').value = s.style || 'vivid';
   pb.querySelector('#sSty').onchange = e => { s.style = e.target.value; G.post.setStyle(s.style); saveLocal(); };
   pb.querySelector('#sName').onchange = e => { const v = e.target.value.trim().slice(0, 16); if (v) { S.name = v; saveLocal(); toast('Đã đổi đạo hiệu'); } };
-  pb.querySelector('#sQ').onchange = e => { s.quality = e.target.value; G.qNow = null; G.setQuality(s.quality); saveLocal(); };
+  pb.querySelector('#sQ').onchange = e => { s.quality = e.target.value; G.qNow = null; try { localStorage.removeItem('vankiem_q'); } catch (_) { } G.setQuality(s.quality); saveLocal(); };
+  pb.querySelector('#sFps').onchange = e => { s.fps = +e.target.value; G.fpsAcc = G.fpsN = 0; G.fpsWait = 3; saveLocal(); };
   pb.querySelector('#sAQ').onchange = e => { s.autoQ = e.target.checked; saveLocal(); };
   pb.querySelector('#sPot').onchange = e => { s.autoPotion = e.target.checked; saveLocal(); };
   pb.querySelector('#sSalv').onchange = e => { s.autoSalvage = +e.target.value; saveLocal(); };

@@ -175,7 +175,7 @@ export function grass(world, G, shared, r, GLSL, tag, last = 'vec3(0.62, 0.52, 1
     mat.customProgramCacheKey = () => tag + 'grass' + fl; const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.receiveShadow = true; G.add(m); return { g, n };
   };
   const L = [make(blade, 15000, 64, 0), make(flower, 1300, 58, 1)];
-  world.anim.push({ o: L, f: (o, t) => { const k = { high: 1, med: 0.55, low: 0.22 }[world.q || 'high']; if (o.k !== k) { o.k = k; for (const { g, n } of o) g.instanceCount = Math.floor(n * k); } } });
+  world.anim.push({ o: L, f: (o, t) => { const k = { high: 1, med: 0.55, low: 0.22, ultra: 0.1 }[world.q || 'high']; if (o.k !== k) { o.k = k; for (const { g, n } of o) g.instanceCount = Math.floor(n * k); } } });
 }
 
 // ---------- nước ----------
