@@ -39,14 +39,15 @@ $&`],
       ["['soul', 'seal', 'glide', 'rod'].includes(s.t)", "['soul', 'seal', 'glide', 'rod', 'bao', 'guong'].includes(s.t)"],
     ],
     'world.js': [
-      ["import { buildMap6, field as field6, M6 } from './map6.js';", "$&\nimport { buildMap8, field as field8, M8 } from './map8.js';"],
+      ["6: () => import('./map6.js')", "$&, 8: () => import('./map8.js')"],
+      ['[1, 2, 3, 4, 5].map(loadMap)', '[1, 2, 3, 4, 5, 7].map(loadMap)'],
       ['[1, 0.35, 0, 0.4, 0, 0.18][zi]', '[1, 0.35, 0, 0.4, 0, 0.18, 0, 0.2][zi]'],
       ['    if (zi === 5) return this.buildSixth(pal, rand);\n', '$&    if (zi === 7) return this.buildEighth(pal, rand);\n'],
       ['  buildFirst(pal, rand) {', `  buildEighth(pal, rand) {
-    const G = this.group; field = field8; this.map = M8; this.pathB = null; this.lava = []; pools = [];
+    const G = this.group; field = MAPS[8].field; this.map = MAPS[8].M8; this.pathB = null; this.lava = []; pools = [];
     this.scene.fog.near = 70; this.scene.fog.far = 380; this.sun.color.set(0xffe8c4); this.skyMat.uniforms.sunC.value.set(0xffdc90); this.skyMat.uniforms.sunK.value = 1.1; this.skyMat.uniforms.cloudK.value = 0.18; this.lit();
-    buildMap8(this, G, pal, { decor: () => { this.embers(G, 0xffd890, 3, 1.3, 60); } });
-    this.pavilion(G, pal); this.portal = this.circle(G, 0, 6, 0xffe08a); return G;
+    MAPS[8].buildMap8(this, G, pal, { decor: () => { this.embers(G, 0xffd890, 3, 1.3, 60); } });
+    this.pavilion(G, pal); MAPS[8].packPavilion(G.children[G.children.length - 1]); this.portal = this.circle(G, 0, 6, 0xffe08a); return G;
   }
 $&`],
     ],
