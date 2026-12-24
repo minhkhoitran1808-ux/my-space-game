@@ -33,9 +33,11 @@ export const Q7 = [
 export const CLEAR7 = []; // chỗ làm việc phải quang: [x, z, bán kính]
 export function place7(places) {
   const P = Object.fromEntries(places.map(p => [p.id, p])), at = ([k, x, z]) => { if (!P[k]) throw new Error('Map 7 thiếu nơi ' + k); return [P[k].x + x, P[k].z + z]; };
+  for (const p of places) if (p.id !== 'longcung') QS7.at[p.id] = [p.x, p.z];
   CLEAR7.length = 0; for (const n of NPC7) { [n.x, n.z] = at(n.r); CLEAR7.push([n.x, n.z, 3]); }
   for (const q of Q7) for (const s of q.s) { if (s.atR) { s.at = at(s.atR); CLEAR7.push([...s.at, s.t === 'ebb' ? s.r + 1 : s.t === 'kenh' ? 9 : 6.5]); } if (s.pR) { s.p = s.pR.map(at); for (const p of s.p) CLEAR7.push([...p, 3]); } }
 }
-// mục thứ bảy của QSET trong quest2.js
-export const SET7 = places => ({ k: 'q7', z: 6, Q: Q7, N: NPC7, name: 'Thương Hải Long Cung', cap: 70, brd: 'cổng trấn', at: Object.fromEntries(places.filter(p => p.id !== 'longcung').map(p => [p.id, [p.x, p.z]])),
-  it: { cuada: ['càng đá', 0xd88a5a], suadien: ['túi điện', 0x8ae8ff], nguyen: ['mảnh giáp cũ', 0x7ac8ff] } });
+// mục thứ bảy của QSET trong quest2.js; phần at do place7 điền
+export const QS7 = { k: 'q7', z: 6, Q: Q7, N: NPC7, name: 'Thương Hải Long Cung', cap: 70, brd: 'cổng trấn', at: {},
+  it: { cuada: ['càng đá', 0xd88a5a], suadien: ['túi điện', 0x8ae8ff], nguyen: ['mảnh giáp cũ', 0x7ac8ff] } };
+export const SET7 = () => QS7; // thu-map7.html còn gọi tên này

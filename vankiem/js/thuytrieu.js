@@ -32,7 +32,7 @@ export class Ebb {
     geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); geo.setAttribute('color', new THREE.BufferAttribute(C, 4)); geo.setIndex(ix); this.sea = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })); this.sea.frustumCulled = false; this.sea.renderOrder = 3; this.sea.visible = false; G.add(this.sea);
   }
   get calm() { return this.st !== 'off'; }
-  get tide() { return Math.max(0, Math.min(1, 1 - (this.W - SAFE) / (this.R + 2 - SAFE))); }
+  get tide() { return 0.72 * Math.max(0, Math.min(1, 1 - (this.W - SAFE) / (this.R + 2 - SAFE))); } // không cho mặt biển chung phủ lên mỏm đá
   get left() { return this.st === 'low' ? this.T + (this.R - SAFE) / this.s.spd : this.st === 'back' ? Math.max(0, this.W - SAFE) / this.s.spd : 0; }
   re() { this.Q.goal = null; this.Q.T = 0; this.Q.path = null; }
   far(p) { return Math.hypot(p.x - this.s.at[0], p.z - this.s.at[1]); }
