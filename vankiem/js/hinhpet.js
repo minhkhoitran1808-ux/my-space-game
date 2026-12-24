@@ -8,10 +8,10 @@ import { HINH as D } from './hinh-la.js';
 
 /** HINH[id] = [cam, đỏ, vàng], mỗi mục { n: tên, look: { body, acc, glow }, co, goc, dung(L, K) } */
 export const HINH = { ...A, ...B, ...C, ...D };
-/** hình của loài b ở chặng c 0..3: { n, arch, look }. Chưa vẽ hình riêng thì dùng hình gốc gắn thêm sừng giáp */
+/** hình của loài b ở chặng c 0..3: { n, arch, look }. */
 export function hinhOf(b, c) {
   const F = c && HINH[b.id]?.[c - 1];
-  return F ? { n: F.n, arch: 'hinh', co: F.co || 1, goc: F.goc, look: { ...F.look, size: 1, khoa: b.id + c, dung: F.dung } } : { n: b.n, arch: b.arch, co: 1, look: { ...b.look, bac: [0, 3, 6, 8][c] } };
+  return F ? { n: F.n, arch: 'hinh', co: F.co || 1, goc: F.goc, look: { ...F.look, size: 1, khoa: b.id + c, dung: F.dung } } : { n: b.n, arch: b.arch, co: 1, look: b.look };
 }
 const TI = b => b.arch === 'serpent' ? 0.55 : 0.85, GOC = new Map();
 /** chiều cao lúc chưa có sao (mét), làm mốc cho mọi chặng */
@@ -28,7 +28,7 @@ function khoHinh(b, c, model) {
 /** chiều cao trong cảnh ở cấp sao t (mét) */
 export function caoPet(b, t, model) {
   const h0 = caoGoc(b), c = changOf(t); if (!c) return h0 * toOf(t, h0);
-  const [lo, hi, W, L] = CO[c], e = toOf(c * SAO + SAO, h0), K = khoHinh(b, c, model), h = Math.min(hi, Math.max(lo, h0 * e)) * hinhOf(b, c).co;
+  const [lo, hi, W, L] = CO[c], e = toOf(c * SAO + SAO, h0), K = khoHinh(b, c, model), h = Math.min(hi, Math.max(lo, h0 * e) * hinhOf(b, c).co);
   return Math.min(h, W / K.w, L / K.l) * toOf(t, h0) / e;
 }
 /** dựng linh thú đúng cỡ: { model, to: tỉ lệ đã phóng cho model.root, h: chiều cao, w: nửa bề ngang } */

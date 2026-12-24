@@ -20,7 +20,7 @@ Nhánh chung: `claude/pet-tien-hoa` (tách từ 0.45.0). Mỗi phần làm trên
 | D. Rồng, rắn, nhện, cóc, tinh linh | `claude/pet-hinh-la` | `js/hinh-la.js` | thuylinh ngocthiem luctrichu kimthiem uhonphach thanhxa nhamtri hoatinh banggiao cotlong thanhlong |
 | Khung, luật, hiệu ứng, giao diện, cân bằng, ghép | `claude/pet-tien-hoa` | mọi tệp còn lại | |
 
-Loài chưa vẽ thì `hinhpet.js` tự dùng hình gốc gắn thêm sừng giáp, nên ghép từng phần vẫn chạy.
+Bốn phần đã ghép đủ 138 hình (0.46.0). Loài mới chưa vẽ thì `hinhpet.js` dùng hình gốc. Cỡ thấp nhất, cao nhất và bề ngang của từng chặng nằm ở `CO` trong `hinhpet.js`.
 
 ## Yêu cầu của hình
 
@@ -36,7 +36,7 @@ Mỗi loài ba hình mới. Người dùng nói rõ: ngoại hình phải khác 
 ## Giao kèo mã
 
 ```js
-import { TO, thanSan } from './linhthu.js';
+import { TO } from './linhthu.js';
 export const HINH = {
   tieuho: [cam, do, vang],
 };
@@ -45,8 +45,7 @@ export const HINH = {
 ```
 
 - `look` là màu, đưa lại cho `dung` làm `L`. `co` nhân thêm vào chiều cao (0,85 tới 1,2; bình thường bỏ trống). `goc` là góc xoay khi chụp ảnh đại diện.
-- `K` là bộ dựng `Kit` trong `linhthu.js`: `K.bone(cha, [x, y, z])` tạo xương, `K.add(xương, () => khối, màu, { k: chất liệu, gl: tự sáng, p, r, s, w })` thêm khối. Xem `biped`, `quad`, `flyer` làm mẫu. `TO` có sẵn `loft`, `feather`, `headG`, `eye`, `tuft`, `flame`, `sung`, `ngoc`, `tinh`, `giap`, `vong`, `canh`, `mien`, `sac`. Mặt con vật quay về +Z, chân ở y = 0.
-- `thanSan(dáng, look, K, nac)` dựng bằng thân có sẵn. Chỉ dùng khi dáng đó khác hẳn các chặng kia của loài.
+- `K` là bộ dựng `Kit` trong `linhthu.js`: `K.bone(cha, [x, y, z])` tạo xương, `K.add(xương, () => khối, màu, { k: chất liệu, gl: tự sáng, p, r, s, w })` thêm khối. Xem `biped`, `quad`, `flyer` làm mẫu. `TO` có sẵn `loft`, `feather`, `headG`, `plate`, `eye`, `tuft`, `flame`, `sac` và các hàm hướng. Mặt con vật quay về +Z, chân ở y = 0.
 - Vẫn **một lưới có xương, một lệnh vẽ** mỗi con. Khối hình được nhớ lại theo loài và chặng, nên `dung` phải ra cùng một hình mỗi lần gọi (không `Math.random`), và xương phải tạo như nhau cả khi `K.geo` đã có.
 - `height`: chiều cao thân thật, tính cả đầu, không tính sừng hay cánh giương; game phóng theo số này cho đúng cỡ. `radius` không quá 0,7 lần `height`, trừ thân dài và loài bay. `flyer: true` thì game cho bay.
 - `anim` phải có: đứng thở, đi và chạy theo `sp` (m/giây), `st.mode === 'atk'` theo `st.p` 0..1 (đòn chạm ở khoảng 0,4), `st.mode === 'cast'`. Dáng đứng hai chân đi bằng hai chân, dáng lơ lửng thì trôi.

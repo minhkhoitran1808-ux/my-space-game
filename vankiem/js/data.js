@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — dữ liệu game (cảnh giới, vùng đất, yêu thú, trang bị, linh thú, thần binh)
 
-export const VERSION = '0.45.0';
+export const VERSION = '0.46.0';
 
 // ---------- Cảnh giới tu luyện: mỗi cảnh giới 10 tầng (10 cấp) ----------
 export const REALMS = [
@@ -119,9 +119,9 @@ export const CRAR = [
   { n: 'B', c: '#5aa9f0', b: 0.08, d: 0.2, h: 0.037, dup: 15, p: 19 },
   { n: 'A', c: '#b07cff', b: 0.09, d: 0.22, h: 0.038, dup: 15, p: 12 },
   { n: 'S', c: '#f0a23c', b: 0.14, d: 0.3, h: 0.049, dup: 50, p: 5 },
-  { n: 'SR', c: '#ff7a4a', b: 0.16, d: 0.33, h: 0.051, dup: 50, p: 3 },
+  { n: 'SR', c: '#ff7a4a', b: 0.15, d: 0.315, h: 0.051, dup: 50, p: 3 },
   { n: 'SSR', c: '#ff5a8a', b: 0.22, d: 0.45, h: 0.061, dup: 150, p: 0.7 },
-  { n: 'UR', c: '#ffe27a', b: 0.24, d: 0.48, h: 0.063, dup: 150, p: 0.3 },
+  { n: 'UR', c: '#ffe27a', b: 0.23, d: 0.46, h: 0.063, dup: 150, p: 0.3 },
 ];
 // arch: kiểu dáng 3D (quad/flyer/blob/serpent/biped). st: chỉ số tăng. ro: vai trò khi chiến đấu
 export const BEASTS = [

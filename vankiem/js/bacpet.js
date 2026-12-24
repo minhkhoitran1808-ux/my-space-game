@@ -33,7 +33,7 @@ export function docSao(x) {
 }
 /** sức của một linh thú: b là phần chỉ số cộng cho chủ, d là sát thương mỗi đòn theo Công của chủ. C: độ hiếm (một mục của CRAR).
  * Sức gốc theo độ hiếm, còn phần lớn lên theo sao gần như nhau ở mọi loài: nuôi bằng đồ cày thì ai cũng được, tỉ trọng gacha không phình theo sao */
-export const suc = (C, t) => { const e = EQ[t] - 1; return { b: C.b + Math.max(0.25 * C.b, 0.035) * e, d: C.d + Math.max(0.25 * C.d, 0.075) * e }; };
+export const suc = (C, t) => { const e = EQ[t] - 1; return { b: C.b + Math.max(0.25 * C.b, 0.05) * e, d: C.d + Math.max(0.25 * C.d, 0.11) * e }; };
 /** hệ số nhân lượng trị thương */
 export const multOf = t => 1 + 0.25 * (EQ[t] - 1);
 /** độ lớn so với lúc chưa có sao; h0: chiều cao lúc chưa có sao (mét). Con vốn đã to thì lớn chậm lại nhưng sao nào cũng to thêm */

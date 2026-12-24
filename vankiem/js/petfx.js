@@ -213,7 +213,7 @@ export function tick(g, pt, dt) {
   }
   if (F.gap) op *= 0.45; // đang áp sát địch: nhường chỗ cho con quái và đòn đánh
   for (const t of g.teles) if (Math.hypot((t.x ?? 1e9) - p.x, (t.z ?? 1e9) - p.z) < (t.r || 3) + N.uR.value) { nen = 0.3; break; }
-  const e = Math.min(1, dt * 8); F.op += (op - F.op) * e; F.nen += (nen - F.nen) * e; N.uTheo.value = F.op; N.uNen.value = F.nen;
+  const e = Math.min(1, dt * 8); F.op += (op - F.op) * e; F.nen += (nen - F.nen) * e; N.uTheo.value = F.op * (pt.c === 3 ? 0.72 : 1); N.uNen.value = F.nen;
   // vòng chân nằm theo dốc
   if ((F.doc -= dt) <= 0) { F.doc = 0.12; F.gap = g.units.some(u => !u.dead && u.team !== pt.owner.team && Math.hypot(u.pos.x - p.x, u.pos.z - p.z) < u.r + N.uR.value + 1); const r = N.uR.value * 0.7, q = N.uDoc.value; q.set(kep((g.ground(p.x + r, p.z) - g.ground(p.x - r, p.z)) / (2 * r), -0.7, 0.7), kep((g.ground(p.x, p.z + r) - g.ground(p.x, p.z - r)) / (2 * r), -0.7, 0.7)); }
   if (!F.vet || dt <= 0) return;
