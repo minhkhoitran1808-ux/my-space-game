@@ -16,7 +16,7 @@ const flat = (x, z) => { const l = Math.hypot(x, z) || 1; return new V3(x / l, 0
 export const BAY = {
   hit: 0.1,                                             // một cú trúng bẫy mất ngần này máu tối đa
   giu: { r: 4.8, need: 42, tranh: 0.75, moi: 6.5 },      // bán kính trận nhãn, số giây phải giữ, tốc độ khi có yêu thú tranh, nhịp gọi thêm
-  ho: { dot: 5, gian: 14, can: 1.1, canTA: 2.2, nhip: 1.4, r: 1.3 }, // số đợt, giây giữa hai đợt, linh thạch mất mỗi nhát (trên 100), nhịp chém
+  ho: { dot: 5, gian: 14, can: 0.9, canTA: 1.8, nhip: 1.4, r: 1.3 }, // số đợt, giây giữa hai đợt, linh thạch mất mỗi nhát (trên 100), nhịp chém
   san: { tru: 5, r: 8.5, gan: 2.3, nap: 1.5, set: 2.5, tia: 6.5 }, // số lôi trụ, khoảng cách tới tâm, tầm dẫn lôi, giây nạp, nhịp sét đuổi, nhịp tia quét
   tinhanh: { hp: 4, hp0: 8, nua: 0.5, cho: 25, nhip: 7 },              // nhân máu so với tinh anh thường (hp0 cho khu đầu); con thứ hai ra khi con đầu còn nửa máu hoặc sau ngần này giây; nhịp dùng ấn
   chuong: 10, chuongMat: 0.03,                          // Chướng Khí: bán kính còn sạch, máu mất mỗi giây khi đứng ngoài
