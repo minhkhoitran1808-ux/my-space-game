@@ -129,7 +129,7 @@ export function buildVillage(world, G, kind, heightAt, tmat) {
     const top = new THREE.Group(); top.position.copy(g.position); G.add(top); world.anim.push({ o: top, f: o => { const c = world.camPos; o.visible = !(c && Math.abs(c.x) < 5 && Math.abs(c.z - z) < 2.6 && c.y > groundY + 1.6); } });
     const beam1 = box(6.8, 0.36, 0.4, M.red); beam1.position.y = 3.7; top.add(beam1);
     const beam2 = box(7.4, 0.28, 0.46, M.wood); beam2.position.y = 4.45; top.add(beam2);
-    const smat = new THREE.MeshBasicMaterial({ map: signTex(['Tân Thủ Thôn', 'Phong Diệp Trấn', 'Tuyết Nguyên Trấn', 'Hỏa Vân Trấn', 'Thủ Mộ Thôn', 'Vân Cảng Trấn', 'Vọng Hải Trấn'][world.map?.qs || 0]) });
+    const smat = new THREE.MeshBasicMaterial({ map: signTex(['Tân Thủ Thôn', 'Phong Diệp Trấn', 'Tuyết Nguyên Trấn', 'Hỏa Vân Trấn', 'Thủ Mộ Thôn', 'Vân Cảng Trấn', 'Vọng Hải Trấn', 'Đà Linh Trấn'][world.map?.qs || 0]) });
     for (const sz of [-1, 1]) { const sg = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.7), smat); sg.position.set(0, 4.08, sz * 0.23); sg.rotation.y = sz > 0 ? 0 : Math.PI; top.add(sg); }
     const roof = new THREE.Mesh(roofGeo(8.2, 1.9, 0.9), M.roof); roof.position.y = 4.55; roof.castShadow = true; top.add(roof);
     const rd = box(7.6, 0.22, 0.26, M.ridge); rd.position.y = 5.38; top.add(rd);

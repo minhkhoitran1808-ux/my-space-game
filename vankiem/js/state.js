@@ -11,6 +11,7 @@ import { Q4 } from './quest4.js';
 import { Q5 } from './quest5.js';
 import { Q6 } from './quest6.js';
 import { Q7 } from './quest7.js';
+import { Q8 } from './quest8.js';
 
 const KEY = 'vankiem_save_v1';
 export const rnd = (a, b) => a + Math.random() * (b - a);
@@ -43,7 +44,7 @@ export function newSave() {
     set: { autoSalvage: 0, autoPotion: true, quality: 'auto', qv: 1, fps: 0, camShake: true, autoQ: true, style: 'vivid', sfx: 0.8, mus: 0.5, vib: true },
     tutorial: 0, guide: {}, // hướng dẫn: 1 là xong hết, guide giữ các mẹo đã xem
     dun: { date: '', n: 0, clear: {} }, // Bí Cảnh: lượt nhận thưởng trong ngày & số lần thông quan
-    q1: { i: 0, cur: null, n: 0 }, q2: { i: 0, cur: null, n: 0, map: 0, fog: [] }, q3: { i: 0, cur: null, n: 0 }, q4: { i: 0, cur: null, n: 0 }, q5: { i: 0, cur: null, n: 0, g: 0 }, q6: { i: 0, cur: null, n: 0, g: 0 }, q7: { i: 0, cur: null, n: 0, g: 0 }, // nhiệm vụ map 1: đã xong tới đâu, việc đang làm, số cáo thị đã xong
+    q1: { i: 0, cur: null, n: 0 }, q2: { i: 0, cur: null, n: 0, map: 0, fog: [] }, q3: { i: 0, cur: null, n: 0 }, q4: { i: 0, cur: null, n: 0 }, q5: { i: 0, cur: null, n: 0, g: 0 }, q6: { i: 0, cur: null, n: 0, g: 0 }, q7: { i: 0, cur: null, n: 0, g: 0 }, q8: { i: 0, cur: null, n: 0, g: 0 }, // nhiệm vụ map 1: đã xong tới đâu, việc đang làm, số cáo thị đã xong
     seen: {}, // nơi đã khám phá trên map
     ne: { n: 0, x: 0 }, // Né Đòn: bậc & điểm luyện
     kiep: 0, // số lần vượt kiếp hụt liên tiếp, bồi thêm Căn Cơ
@@ -92,6 +93,7 @@ function migrate(o) {
   if (!o.q5 || !(o.q5.i >= 0)) o.q5 = d.q5; if (o.q5.cur && !(o.q5.cur.b?.s || Q5[o.q5.cur.k])) o.q5.cur = null;
   if (!o.q6 || !(o.q6.i >= 0)) o.q6 = d.q6; if (o.q6.cur && !(o.q6.cur.b?.s || Q6[o.q6.cur.k])) o.q6.cur = null;
   if (!o.q7 || !(o.q7.i >= 0)) o.q7 = d.q7; if (o.q7.cur && !(o.q7.cur.b?.s || Q7[o.q7.cur.k])) o.q7.cur = null;
+  if (!o.q8 || !(o.q8.i >= 0)) o.q8 = d.q8; if (o.q8.cur && !(o.q8.cur.b?.s || Q8[o.q8.cur.k])) o.q8.cur = null;
   // hạ yêu vương vùng cuối của bản cũ thì vùng mới mở luôn
   if (!Array.isArray(o.bossKilled)) o.bossKilled = [];
   ZONES.forEach((_, i) => { if (o.bossKilled[i] && i + 1 < ZONES.length) o.unlocked = Math.max(o.unlocked, i + 2); });
