@@ -111,11 +111,12 @@ export const DIVINE = [
 export const DIVINE_BY = Object.fromEntries(DIVINE.map(d => [d.id, d]));
 
 // ---------- Linh thú (gacha Linh Thú Các) ----------
+// n: tư chất, sức gốc của loài (bậc E đến UR nằm ở bacpet.js)
 export const CRAR = [
-  { n: 'R', c: '#6fcf7b', b: 0.04, d: 0.14, dup: 5 },
-  { n: 'SR', c: '#5aa9f0', b: 0.08, d: 0.2, dup: 15 },
-  { n: 'SSR', c: '#f0a23c', b: 0.14, d: 0.3, dup: 50 },
-  { n: 'UR', c: '#f2545b', b: 0.22, d: 0.45, dup: 150 },
+  { n: 'Phàm', c: '#6fcf7b', b: 0.04, d: 0.14, dup: 5 },
+  { n: 'Linh', c: '#5aa9f0', b: 0.08, d: 0.2, dup: 15 },
+  { n: 'Thánh', c: '#f0a23c', b: 0.14, d: 0.3, dup: 50 },
+  { n: 'Thần', c: '#f2545b', b: 0.22, d: 0.45, dup: 150 },
 ];
 // arch: kiểu dáng 3D (quad/flyer/blob/serpent/biped). st: chỉ số tăng. ro: vai trò khi chiến đấu
 export const BEASTS = [
@@ -497,7 +498,7 @@ export const NPCS = [
 export const STORY = [
   { n: 'Kiếm khách mới đến', t: 'Nói chuyện với Trưởng thôn Lão Mộc', g: ['talk', 1], d: 'Lại gần ông lão có dấu chấm than cạnh cổng làng rồi bấm nút Nói chuyện.', r: { stones: 100, potions: 3 } },
   { n: 'Dọn đường vào thôn', t: 'Hạ 10 yêu thú tại Thanh Vân Cốc', g: ['kills', 10, 0], d: 'Yêu thú đã mò tới sát cổng thôn. Ngươi ra ngoài dọn bớt giúp ta.', r: { silver: 300, iron: 10 } },
-  { n: 'Bạn đường', t: 'Cho 1 linh thú xuất chiến', g: ['team', 1], go: ['beast'], d: 'Đi một mình dễ gặp nạn. Tới chỗ Vân Nhi, triệu hồi một linh thú rồi cho nó xuất chiến.', r: { beast: 5 } },
+  { n: 'Bạn đường', t: 'Cho 1 linh thú xuất chiến', g: ['team', 1], go: ['beast'], d: 'Đi một mình dễ gặp nạn. Tới chỗ Vân Nhi nhận linh thú nàng tặng rồi cho nó xuất chiến.', r: { beast: 5 } },
   { n: 'Mài kiếm', t: 'Cường hóa trang bị 3 lần', g: ['enh', 3], go: ['char', 'eq'], d: 'Thiết Ngưu rèn đồ khá nhất vùng này. Nhờ hắn cường hóa trang bị của ngươi.', r: { iron: 25, silver: 500 } },
   { n: 'Hai hệ hội tụ', t: 'Gắn 2 chiêu vào bộ chiêu', g: ['slots', 2], go: ['skill', 'kit'], d: 'Một chiêu thì khó thành trận. Cứ lên cấp và nhặt tàn trang, sẽ lĩnh ngộ thêm chiêu mới.', r: { stones: 150 } },
   { n: 'Hắc Hùng Vương', t: 'Hạ yêu vương Thanh Vân Cốc', g: ['boss', 1, 0], d: 'Hạ đủ yêu thú, sát khí sẽ dẫn dụ Hắc Hùng Vương. Trừ được nó, đường sang phía tây sẽ mở.', r: { stones: 300, weapon: 5 } },
@@ -558,7 +559,7 @@ export const DAO_NAMES = ['Lăng Vân Tử', 'Thanh Dương Chân Nhân', 'Mộ 
 
 // ---------- Gacha ----------
 export const GACHA = {
-  star: 0.3, // mỗi sao linh thú trong bộ sưu tập: +% Công và Sinh lực
+  star: 0.3, // mỗi dấu sưu tập trong bộ sưu tập: +% Công và Sinh lực
   beast: { cost: 160, rates: [0.60, 0.31, 0.08, 0.01], pitySSR: 50, pityUR: 160 },
   weapon: { cost: 120, rates: [0.60, 0.30, 0.085, 0.015], pityHi: 30, pityTop: 120 }, // Huyền, Địa, Thiên, Tiên
 };

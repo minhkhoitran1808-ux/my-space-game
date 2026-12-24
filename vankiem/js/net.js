@@ -1,7 +1,8 @@
 // Vân Kiếm Lục — mạng: PvP 1v1 trực tiếp (room), lưu đám mây & bảng xếp hạng (db)
 // Mọi dữ liệu nhận được từ người khác đều là dữ liệu không tin cậy: được kiểm tra và giới hạn trước khi dùng.
 import { isFit } from './fits.js';
-import { S, emit, calcStats, power, saveLocal, setState } from './state.js';
+import { S, emit, calcStats, power, saveLocal, setState, teamList } from './state.js';
+import { docBac, eqOf } from './bacpet.js';
 import { BEAST_BY } from './data.js';
 import { lookKey, okLook } from './weapon.js';
 
@@ -50,7 +51,7 @@ export class Net {
     const st = calcStats();
     const s = {};
     for (const k of ['atk', 'hp', 'def', 'crit', 'cdmg', 'aspd', 'ls', 'skill', 'cdr', 'team']) s[k] = Math.round(st[k] * 10) / 10;
-    return { ...this.profile(), st: s, fx: st.fx, glow: this.game.weaponGlow(), w: S.eq.wpn ? lookKey(S.eq.wpn) : '', look: S.look || null, b: S.team.map(id => [id, S.beasts[id]?.s || 1]) };
+    return { ...this.profile(), st: s, fx: st.fx, glow: this.game.weaponGlow(), w: S.eq.wpn ? lookKey(S.eq.wpn) : '', look: S.look || null, b: teamList().map(([id, b]) => [id, Math.min(6, Math.floor(eqOf(b.k, b.s))), b.k, b.s]) };
   }
   setupLobby() {
     const R = this.room;
@@ -144,7 +145,7 @@ export class Net {
     };
     const fx = f.fx || {};
     if (fx.thunder) st.fx.thunder = num(fx.thunder, 0, 30); if (fx.wave) st.fx.wave = 1;
-    const beasts = Array.isArray(f.b) ? f.b.slice(0, 3).filter(x => Array.isArray(x) && BEAST_BY[x[0]]).map(x => [String(x[0]), num(x[1], 1, 6, 1)]) : [];
+    const beasts = Array.isArray(f.b) ? f.b.slice(0, 3).filter(x => Array.isArray(x) && BEAST_BY[x[0]]).map(x => [String(x[0]), docBac(x.length > 2 ? { k: x[2], s: x[3] } : num(x[1], 1, 6, 1))]) : [];
     const look = {};
     if (f.look && typeof f.look === 'object') {
       for (const k of ['robe', 'robe2', 'hair', 'eye', 'skin', 'mark']) if (Number.isInteger(f.look[k])) look[k] = num(f.look[k], 0, 0xffffff);

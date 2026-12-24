@@ -14,7 +14,7 @@ export class Blobs {
     // bóng hơi lệch về phía khuất nắng, nhảy càng cao càng nhỏ
     const put = (p, y, r) => { if (n >= MAX || (p.x - c.x) ** 2 + (p.z - c.z) ** 2 > 2500) return; const h = Math.max(0, p.y - y), k = r / (1 + h * 0.35); D.position.set(p.x + 0.16 * k, y + 0.06, p.z - 0.12 * k); D.scale.set(k * 1.12, 1, k); D.updateMatrix(); this.m.setMatrixAt(n++, D.matrix); };
     for (const u of g.units) if (!u.dead && u.root?.visible) put(u.pos, g.ground(u.pos.x, u.pos.z), Math.max(0.85, (u.r || 0.5) * 1.8));
-    for (const u of g.pets) if (u.root?.visible) put(u.root.position, g.ground(u.root.position.x, u.root.position.z), 0.6);
+    for (const u of g.pets) if (u.root?.visible) put(u.root.position, g.ground(u.root.position.x, u.root.position.z), 0.6 * u.to);
     if (g.mode === 'zone') for (const u of g.world.npcs) if (!u.D.hide) put(u.pos, g.ground(u.pos.x, u.pos.z), 0.8);
     this.m.count = n; this.m.instanceMatrix.needsUpdate = true;
   }

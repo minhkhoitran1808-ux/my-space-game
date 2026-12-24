@@ -4,7 +4,8 @@ import { loadMap } from './world.js';
 import { Game } from './game.js';
 import { Net } from './net.js';
 import { initUI, hudTick, toast, modal, closeModal, fmt } from './ui.js';
-import { S, on, loadLocal, setState, saveLocal, gainExp, ensureDaily, gainMed } from './state.js';
+import { S, on, loadLocal, setState, saveLocal, gainExp, ensureDaily, gainMed, addPetMat } from './state.js';
+import { NGUON } from './bacpet.js';
 import { ZONES, MED } from './data.js';
 import { initAudio, tick as audioTick } from './audio.js';
 import { initGuide, guideTick } from './guide.js';
@@ -29,12 +30,12 @@ function accrue() {
   S.away = { mins: mins + (old?.mins || 0), z: S.zone, exp: exp + (old?.exp || 0), silver: silver + (old?.silver || 0), iron: iron + (old?.iron || 0), qi: qi + (old?.qi || 0) }; saveLocal();
 }
 function offline(game) {
-  accrue(); const a = S.away; if (!a || !S.name) return; const { mins, exp, silver, iron, qi } = a, t = Math.round(mins), h = Math.floor(t / 60), m = t % 60;
+  accrue(); const a = S.away; if (!a || !S.name) return; const { mins, exp, silver, iron, qi } = a, pet = NGUON.bequan(mins), t = Math.round(mins), h = Math.floor(t / 60), m = t % 60;
   modal(`<h2>Bế quan tu luyện</h2><p>Bạn đã bế quan ${h ? h + ' giờ ' : ''}${m} phút tại ${(ZONES[a.z] || ZONES[0]).n}.</p>
-    <div class="card"><div>Tu vi +${fmt(exp)}</div><div>Bạc +${fmt(silver)}</div><div>Tinh thiết +${iron}</div><div>Chân nguyên +${fmt(qi)} (tọa thiền)</div></div>
+    <div class="card"><div>Tu vi +${fmt(exp)}</div><div>Bạc +${fmt(silver)}</div><div>Tinh thiết +${iron}</div>${pet.hon ? `<div>Thú Hồn +${pet.hon}</div>` : ''}${pet.da ? `<div>Hóa Hình Thạch +${pet.da}</div>` : ''}<div>Chân nguyên +${fmt(qi)} (tọa thiền)</div></div>
     <p class="tip">Bế quan tối đa 8 giờ, hiệu quả bằng 40% so với tự tay trảm yêu.</p>
     <div class="acts"><button class="btn gold" data-a="ok">Xuất quan</button></div>`, false);
-  $('mb').onclick = e => { if (e.target.dataset.a) { $('mb').onclick = null; S.away = null; gainExp(exp); S.silver += silver; S.iron += iron; const up = gainMed(qi); saveLocal(); closeModal(); game.refreshPlayer(); if (up) toast(`Sinh Lực tăng ${up} tầng, đạt tầng ${S.med.t}`); } };
+  $('mb').onclick = e => { if (e.target.dataset.a) { $('mb').onclick = null; S.away = null; gainExp(exp); S.silver += silver; S.iron += iron; addPetMat(pet); const up = gainMed(qi); saveLocal(); closeModal(); game.refreshPlayer(); if (up) toast(`Sinh Lực tăng ${up} tầng, đạt tầng ${S.med.t}`); } };
 }
 
 async function boot(data) {

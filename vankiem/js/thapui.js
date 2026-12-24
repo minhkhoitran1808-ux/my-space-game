@@ -206,7 +206,7 @@ function endless() {
 function pGift() {
   const t = thapState(), b = bestFloor(), r = tribute(), got = t.day === dayKey(), st = allStars(), ready = MILE.filter((m, i) => i >= t.mc && st >= m.n).length, wk = Math.floor(t.wb / 5), top = topFloor();
   return `<div class="tp-sc tp-page"><section class="tp-box"><h3>Cống phẩm mỗi ngày</h3><p>Tính theo tầng cao nhất từng qua. Không cần leo lại.</p>
-    ${b ? `<div class="tp-loot"><span>${X.fmt(r.silver)} Bạc</span><span>${r.iron} Tinh thiết</span><span style="color:#e6c3ff">${r.an} Tháp Ấn</span></div>` : ''}
+    ${b ? `<div class="tp-loot"><span>${X.fmt(r.silver)} Bạc</span><span>${r.iron} Tinh thiết</span><span style="color:#e6c3ff">${r.an} Tháp Ấn</span><span style="color:#a8f0d8">${r.hon} Thú Hồn</span><span style="color:#ffb3e6">${r.da} Hóa Hình Thạch</span></div>` : ''}
     <button class="btn ${got || !b ? '' : 'gold'}" data-a="day" ${got || !b ? 'disabled' : ''}>${!b ? 'Qua tầng 1 để mở' : got ? 'Đã nhận hôm nay' : 'Nhận cống phẩm'}</button></section>
     <section class="tp-box"><h3>Vô Tận tuần này</h3><p>${b >= top ? `Mỗi 5 tầng vượt đỉnh được ${WEEK.an} Tháp Ấn và ${WEEK.iron} Tinh thiết. Mốc kế ở +${(wk + 1) * 5}.` : `Mở khi thông tầng ${top}.`}</p>
     ${b < top ? '' : `<div class="tp-bar"><i style="width:${pc((t.wb - wk * 5) / 5)}"></i><span>+${t.wb}/+${(wk + 1) * 5}</span></div>`}
@@ -230,7 +230,7 @@ function click(e) {
   if (a === 'tab') { page = v; msg = ''; return draw(v === 'thap'); }
   if (a === 'floor') selF = +v;
   if (a === 'zone') { const f0 = v * THAP.per + 1; selF = +v === ZONES.length ? top + 1 : Math.max(f0, Math.min(f0 + THAP.per - 1, bestFloor() + 1)); }
-  if (a === 'day') { const r = claimTribute(); if (r) got(`Nhận ${X.fmt(r.silver)} Bạc, ${r.iron} Tinh thiết, ${r.an} Tháp Ấn`); }
+  if (a === 'day') { const r = claimTribute(); if (r) got(`Nhận ${X.fmt(r.silver)} Bạc, ${r.iron} Tinh thiết, ${r.an} Tháp Ấn, ${r.hon} Thú Hồn, ${r.da} Hóa Hình Thạch`); }
   if (a === 'week') { const r = claimWeek(); if (r) got(`Nhận ${r.an} Tháp Ấn, ${r.iron} Tinh thiết`); }
   if (a === 'mile') { let m, ls = 0, pg = 0; while (m = claimMile()) { ls += m.stones; pg += m.pages; } if (ls) got(`Nhận ${X.fmt(ls)} Linh thạch, ${pg} tàn trang`); }
   if (a === 'buy') { const r = shopBuy(v); if (r) got(`Đã đổi: ${lootText(r)}`); }

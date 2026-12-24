@@ -12,8 +12,10 @@ import { ZONES, MOBS, SKILL_BY, BEAST_BY, CRAR, GRADES, PILLS, LEVEL_CAP, WPN_EL
 import { THAP, floorOf, newRun, thapEnter, thapTick, thapMob, thapAuto, thapClean, thapReward, rollDoors } from './thap.js';
 import { buildThap } from './thapcanh.js';
 import {
-  S, emit, on, rnd, ri, pick, calcStats, gainExp, rollDrop, addItem, track, itemName, beastMult, saveLocal, addPages, rollPiece, addPiece, storyState, dunLeft, rollSet, power,
+  S, emit, on, rnd, ri, pick, calcStats, gainExp, rollDrop, addItem, track, itemName, saveLocal, addPages, rollPiece, addPiece, storyState, dunLeft, rollSet, power, teamList, addPetMat,
 } from './state.js';
+import { docBac, multOf, toOf, NGUON } from './bacpet.js';
+import * as PFX from './petfx.js';
 import * as SK from './skills.js';
 import * as LUC from './luc.js';
 import * as VET from './vetdanh.js';
@@ -132,7 +134,11 @@ export class Game {
     addEventListener('resize', () => this.resize());
     this.bindInput();
     on('equip', () => this.refreshPlayer());
-    on('team', () => this.player && this.attachPets(this.player, S.team.map(id => [id, S.beasts[id]?.s || 1])));
+    on('team', () => this.player && this.attachPets(this.player, teamList()));
+    on('pet', e => { // vừa thăng sao, đột phá hoặc hoàn nguyên
+      const p = this.player, i = S.team.indexOf(e.id); if (!p || i < 0) return; this.refreshPlayer(); this.attachPets(p, teamList());
+      const pt = p.pets.find(q => q.b.id === e.id); if (pt) PFX.mung(this, pt, e);
+    });
     on('levelup', () => this.onLevel());
   }
 
@@ -393,17 +399,19 @@ export class Game {
     this.trail.mat.uniforms.col.value.set(this.weaponGlow());
   }
   attachPets(owner, list) {
-    for (const pt of owner.pets) { this.scene.remove(pt.root); pt.model.M.dispose(); this.pets = this.pets.filter(x => x !== pt); }
+    const old = new Map(owner.pets.map(p => [p.b.id, p])); // giữ chỗ đứng khi chỉ đổi bậc
+    for (const pt of owner.pets) { this.dropPet(pt); this.pets = this.pets.filter(x => x !== pt); }
     owner.pets = [];
-    list.forEach(([id, star], i) => {
+    list.forEach(([id, cap], i) => {
       const b = BEAST_BY[id]; if (!b) return;
-      const m = buildCreature(b.arch, b.look, b.arch === 'serpent' ? 0.55 : 0.85);
-      const pt = { kind: 'pet', b, star, owner, model: m, root: m.root, pos: owner.pos.clone().add(new V3(i - 1, 0, -1.5)), yaw: 0, cd: rnd(0.2, 1), bcd: rnd(2, 5), hcd: 3, state: { mode: 'idle', p: 0 }, spd: 0, slot: i, target: null };
-      pt.mult = 1 + 0.25 * ((star || 1) - 1);
-      this.scene.add(pt.root);
+      const { k, s } = docBac(cap), m = buildCreature(b.arch, { ...b.look, bac: k }, b.arch === 'serpent' ? 0.55 : 0.85), to = toOf(k, m.height), was = old.get(id); m.root.scale.setScalar(to);
+      const pt = { kind: 'pet', b, k, s, to, h: m.height * to, r: Math.max(0.3, m.radius * to), owner, model: m, root: m.root, pos: was ? was.pos.clone() : owner.pos.clone().add(new V3(i - 1, 0, -1.5)), yaw: was?.yaw || 0, cd: rnd(0.2, 1), bcd: rnd(2, 5), hcd: 3, state: { mode: 'idle', p: 0 }, spd: 0, slot: i, target: null };
+      pt.mult = multOf(k, s);
+      this.scene.add(pt.root); pt.root.position.copy(pt.pos); PFX.gan(this, pt);
       owner.pets.push(pt); this.pets.push(pt);
     });
   }
+  dropPet(pt) { PFX.go(this, pt); this.scene.remove(pt.root); pt.model.M.dispose(); }
   addMob(key, lv, x, z, o = {}) {
     const D = MOBS[key];
     const elite = !!o.elite, boss = !!D.boss;
@@ -430,7 +438,7 @@ export class Game {
   }
   removeUnit(u) {
     this.scene.remove(u.root); u.model.skel?.dispose(); u.model.joined?.geometry.dispose(); u.model.joined?.skeleton.dispose(); u.model.M.dispose();
-    for (const pt of u.pets || []) { this.scene.remove(pt.root); pt.model.M.dispose(); }
+    for (const pt of u.pets || []) this.dropPet(pt);
     this.pets = this.pets.filter(p => p.owner !== u);
     this.units = this.units.filter(x => x !== u);
   }
@@ -459,7 +467,7 @@ export class Game {
     this.world.build(zi);
     this.zoneKills = 0;
     const st = calcStats();
-    this.player = this.addHero({ isPlayer: true, team: 0, st, lv: S.lv, name: S.name, x: 0, z: -6, yaw: Math.PI, look: this.heroLook(S), beasts: S.team.map(id => [id, S.beasts[id].s]) });
+    this.player = this.addHero({ isPlayer: true, team: 0, st, lv: S.lv, name: S.name, x: 0, z: -6, yaw: Math.PI, look: this.heroLook(S), beasts: teamList() });
     this.player.model.setGlow(this.weaponGlow());
     this.trail.mat.uniforms.col.value.set(this.weaponGlow());
     this.cam.yaw = Math.PI; this.cam.init = false; // nhìn ra cánh đồng, đình nằm sau lưng
@@ -514,7 +522,7 @@ export class Game {
     this.mode = 'duel'; this.duel = { ...o, t: 90, over: false, start: 2.5 };
     this.world.buildArena();
     const st = calcStats();
-    this.player = this.addHero({ isPlayer: true, team: 0, st, lv: S.lv, name: S.name, x: 0, z: -7, yaw: 0, look: this.heroLook(S), beasts: S.team.map(id => [id, S.beasts[id].s]), hpMul: DUEL_HP, glow: this.weaponGlow() });
+    this.player = this.addHero({ isPlayer: true, team: 0, st, lv: S.lv, name: S.name, x: 0, z: -7, yaw: 0, look: this.heroLook(S), beasts: teamList(), hpMul: DUEL_HP, glow: this.weaponGlow() });
     this.trail.mat.uniforms.col.value.set(this.weaponGlow());
     const e = o.opp;
     this.enemyHero = this.addHero({ team: 1, st: e.st, lv: e.lv, name: e.name, x: 0, z: 7, yaw: Math.PI, look: e.look, beasts: e.beasts || [], hpMul: DUEL_HP, ai: !o.online, remote: !!o.online, glow: e.glow, wpn: e.w, kit: e.kit ? { ...e.kit, tier: () => 1 } : null, wel: e.wel });
@@ -544,7 +552,7 @@ export class Game {
     this.tower = { f: F.f, F, t: F.time, wave: 0, over: false, start: 2.2, kills: 0, bless: [], choose: null, run };
     if (!F.thap || !buildThap(this.world, F)) this.world.buildArena(arena);
     const st = calcStats();
-    this.player = this.addHero({ isPlayer: true, team: 0, st, lv: S.lv, name: S.name, x: 0, z: -6, yaw: 0, look: this.heroLook(S), beasts: S.team.map(id => [id, S.beasts[id].s]) });
+    this.player = this.addHero({ isPlayer: true, team: 0, st, lv: S.lv, name: S.name, x: 0, z: -6, yaw: 0, look: this.heroLook(S), beasts: teamList() });
     this.player.model.setGlow(this.weaponGlow());
     this.trail.mat.uniforms.col.value.set(this.weaponGlow());
     this.cam.yaw = 0; this.cam.init = false;
@@ -642,6 +650,7 @@ export class Game {
         S.dun.n++;
         for (let k = first || Math.random() < 0.35 ? 2 : 1; k > 0; k--) { const it = rollSet(i, F.lv); loot.push(...got(it, addItem(it))); }
         const ls = first ? 300 : 60; S.stones += ls; add(`${ls} Linh thạch`, '#9fe8ff');
+        loot.push(...addPetMat(NGUON.bicanh(i)));
         const ir = 15 + i * 15; S.iron += ir; add(`${ir} Tinh thiết`, '#c9d4dc');
         const id = pick(BOOK_DROPS[F.zi]), n = ri(3, 5); addPages(id, n); add(`Tàn trang ${SKILL_BY[id].n} ×${n}`, '#e6c068');
       }
@@ -760,8 +769,8 @@ export class Game {
   petShot(pt, target, o = {}) {
     const col = pt.b.look.glow || pt.b.look.acc;
     const mesh = new THREE.Mesh(fxg('porb', () => new THREE.SphereGeometry(0.18, 8, 6)), addMat(col, 0.95));
-    mesh.position.copy(pt.root.position); mesh.position.y += pt.model.flyer ? 1.3 : 0.8;
-    this.scene.add(mesh);
+    mesh.position.copy(pt.root.position); mesh.position.y += (pt.model.flyer ? 1.3 : 0.8) * pt.to;
+    this.scene.add(mesh); PFX.dan(this, pt, mesh);
     this.projs.push({ kind: 'porb', src: pt, team: pt.owner.team, mesh, vel: new V3(), home: target, life: 1.6, r: 0.6, mul: o.mul ?? 1, hit: new Set(), slow: o.slow, col, el: pt.b.el });
   }
 
@@ -869,12 +878,11 @@ export class Game {
     track('kills'); track('kz' + zi);
     if (u.elite) track('elite');
     this.text(u.root.position, `+${Math.round(exp)} tu vi`, 'exp', u.h + 0.6);
-    const loot = [];
+    const loot = [], first = u.boss && !S.bossKilled[zi];
     const give = (it, kind) => { const r = addItem(it); loot.push(...got(it, r)); this.lootFx(u.pos, GRADES[it.g].c); };
     const pages = n => { const id = pick(BOOK_DROPS[zi] || BOOK_DROPS[0]); addPages(id, n); loot.push({ txt: `Tàn trang ${SKILL_BY[id].n} ×${n}`, c: '#e6c068' }); this.lootFx(u.pos, 0xe6c068); };
     if (u.boss) {
       track('boss');
-      const first = !S.bossKilled[zi];
       for (let i = 0; i < 3; i++) give(rollDrop(u.lv, 'boss'));
       const ls = first ? 300 : 40; S.stones += ls; loot.push({ txt: `${ls} Linh thạch`, c: '#9fe8ff' });
       if (first || Math.random() < 0.6) { S.pills[zi]++; loot.push({ txt: PILLS[zi], c: '#ffd76a' }); }
@@ -903,6 +911,7 @@ export class Game {
       if (!this.boss) this.zoneKills = Math.min(BOSS_KILLS, this.zoneKills + (u.elite ? 3 : 1));
     }
     if (S.lv >= DAN.lv) for (let i = u.boss ? 2 : 1, d = DAN.drop[u.boss ? 'boss' : u.elite ? 'elite' : 'normal']; i--;) if (Math.random() < d[0]) { const q = rollPiece(d[1]), kept = addPiece(q); loot.push({ txt: `Linh Ấn ${ELEM[q.e].n} · ${DAN.q[q.q][0]}${kept ? '' : ' (lò đầy, đã phân giải)'}`, c: DAN.q[q.q][1] }); if (q.q > 1) this.lootFx(u.pos, DAN.q[q.q][1]); }
+    loot.push(...addPetMat(u.boss ? NGUON.boss(zi, first) : u.elite ? NGUON.tinhanh() : NGUON.thuong()));
     if (loot.length) emit('loot', loot);
     this.q1.kill(u);
     emit('kill', u);
@@ -1596,27 +1605,27 @@ export class Game {
     const role = pt.b.ro;
     let goal;
     if (tgt && !(this.duel && (this.duel.start > 0 || this.duel.over))) {
-      const want = role === 'melee' ? tgt.r + 0.8 : 5;
+      const want = role === 'melee' ? tgt.r + 0.8 * pt.to : 5;
       const dd = d2(tgt.pos, pt.pos);
       goal = dd > want ? tgt.pos : null;
       pt.yaw += angDiff(pt.yaw, Math.atan2(tgt.pos.x - pt.pos.x, tgt.pos.z - pt.pos.z)) * Math.min(1, dt * 8);
       if (pt.cd <= 0 && dd < want + 1.2) {
         pt.cd = role === 'melee' ? 1.0 : 1.3;
         pt.state.mode = 'atk'; pt.atkT = 0;
-        if (role === 'melee') { if (!o.remote) this.damage(pt, tgt, 1, { kb: new V3(tgt.pos.x - pt.pos.x, 0, tgt.pos.z - pt.pos.z).normalize().multiplyScalar(1.5), el: pt.b.el }); }
+        if (role === 'melee') { if (!o.remote) this.damage(pt, tgt, 1, { kb: new V3(tgt.pos.x - pt.pos.x, 0, tgt.pos.z - pt.pos.z).normalize().multiplyScalar(1.5), el: pt.b.el }); PFX.trung(this, pt, tgt.pos, false); }
         else if (!o.remote) this.petShot(pt, tgt, { slow: role === 'slow' });
       }
       if (role === 'burst' && pt.bcd <= 0 && !o.remote) {
         pt.bcd = 6;
         const c = tgt.pos.clone(), col = pt.b.look.glow || pt.b.look.acc;
-        this.ring(c, col, 3.5, 0.5);
+        this.ring(c, col, 3.5, 0.5); PFX.trung(this, pt, c, true);
         this.parts.emit(c.x, c.y + 0.5, c.z, { n: 30, col, col2: 0xffffff, spd: 7, life: 0.6, size: 0.35 });
         for (const f of this.foes(o)) if (d2(f.pos, c) < 3.5 + f.r) this.damage(pt, f, 2.5, { el: pt.b.el });
       }
     } else {
-      // theo chủ
-      const a = o.yaw + Math.PI + (pt.slot - 1) * 0.8;
-      goal = _v.set(o.pos.x + Math.sin(a) * 1.8, 0, o.pos.z + Math.cos(a) * 1.8).clone();
+      // theo chủ, đứng chếch hai bên chứ không đứng ngay sau lưng: linh thú bậc cao to, đứng đó sẽ che màn hình
+      const a = o.yaw + [1.95, -1.95, 1.3][pt.slot], far = 1.5 + pt.r * 0.6 + (pt.slot > 1 ? 1 : 0);
+      goal = _v.set(o.pos.x + Math.sin(a) * far, 0, o.pos.z + Math.cos(a) * far).clone();
       if (d2(goal, pt.pos) < 0.6) goal = null;
       pt.yaw += angDiff(pt.yaw, o.yaw) * Math.min(1, dt * 4);
     }
@@ -1639,6 +1648,7 @@ export class Game {
     if (pt.atkT !== undefined && pt.atkT >= 0) { pt.atkT += dt; pt.state.p = pt.atkT / 0.5; if (pt.atkT > 0.5) { pt.atkT = -1; pt.state.mode = 'idle'; } }
     pt.model.anim(pt.state, this.t + pt.slot, dt, mv);
     pt.root.position.copy(pt.pos); pt.root.rotation.y = pt.yaw;
+    PFX.tick(this, pt, dt);
   }
 
   separate() {

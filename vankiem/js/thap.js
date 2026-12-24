@@ -1,7 +1,8 @@
 // Vân Kiếm Lục — Trấn Yêu Tháp: luật tầng, cửa, sao, thưởng và cân bằng (không vẽ, không đụng giao diện)
 // Cảnh: thapcanh.js · mục tiêu và dị biến: thapchieu.js · bảng và khung HUD: thapui.js
 import { ZONES, BLESS, BOOK_DROPS, SKILL_BY, DAN, GRADES, PILLS, ELEM } from './data.js';
-import { S, emit, on, ri, pick, dayKey, calcStats, gainExp, addPages, rollDrop, rollSet, addItem, addPiece, rollPiece, saveLocal, track } from './state.js';
+import { S, emit, on, ri, pick, dayKey, calcStats, gainExp, addPages, rollDrop, rollSet, addItem, addPiece, rollPiece, saveLocal, track, addPetMat } from './state.js';
+import { NGUON } from './bacpet.js';
 import { OBJ, MUT } from './thapchieu.js';
 
 export const THAP = {
@@ -92,6 +93,7 @@ export function thapReward(g) {
   const exp = Math.round((8 + 3 * F.lv) * (F.boss ? 24 : 12)), sv = Math.round((3 + 1.5 * F.lv) * 12); gainExp(exp); S.silver += sv; add(`${exp} tu vi`, '#bfe6a0'); add(`${sv} Bạc`, '#e8e8e8');
   let an = fresh * (F.boss ? 4 : 2) + (F.over ? 3 : 0); if (F.risk) an *= THAP.risk; if (an) { t.an += an; T.run.an += an; add(`${an} Tháp Ấn`, '#e6c3ff'); }
   if (first) {
+    loot.push(...addPetMat(NGUON.thap(F.f, F.boss)));
     S.tower.best = F.f; const ls = F.over ? 0 : 20 + F.f * 4 * (F.boss ? 2.5 : 1), ir = 5 + Math.min(60, F.f); if (ls) { S.stones += ls; add(`${ls} Linh thạch`, '#9fe8ff'); } S.iron += ir; add(`${ir} Tinh thiết`, '#c9d4dc');
     const id = pick(BOOK_DROPS[F.zi] || BOOK_DROPS[0]), n = F.boss ? ri(4, 6) : ri(1, 2); addPages(id, n); add(`Tàn trang ${SKILL_BY[id].n} ×${n}`, '#e6c068');
     if (F.boss) { const it = rollDrop(Math.min(F.lv, S.lv + 2), 'boss'), r = addItem(it); loot.push({ it, salv: r.salvaged, stash: r.stash }); }
@@ -104,8 +106,8 @@ export function thapReward(g) {
 export const MILE = Array.from({ length: Math.floor(ZONES.length * THAP.per * 3 / 15) }, (_, i) => ({ n: (i + 1) * 15, stones: 60 + i * 15, pages: 2 + (i >> 2) }));
 export function claimMile() { const t = thapState(), m = MILE[t.mc]; if (!m || allStars() < m.n) return null; t.mc++; S.stones += m.stones; addPages(pick(BOOK_DROPS[Math.min(ZONES.length - 1, t.mc >> 1)]), m.pages); emit('equip'); saveLocal(); return m; }
 /** cống phẩm mỗi ngày theo tầng cao nhất, cho người ít thời gian */
-export const tribute = () => { const b = Math.min(bestFloor(), topFloor()); return { silver: Math.round(b * (20 + b * 2)), iron: Math.ceil(b * 0.6), an: Math.ceil(b / 10) }; };
-export function claimTribute() { const t = thapState(), d = dayKey(); if (t.day === d || !bestFloor()) return null; const r = tribute(); t.day = d; S.silver += r.silver; S.iron += r.iron; t.an += r.an; emit('equip'); saveLocal(); return r; }
+export const tribute = () => { const b = Math.min(bestFloor(), topFloor()); return { silver: Math.round(b * (20 + b * 2)), iron: Math.ceil(b * 0.6), an: Math.ceil(b / 10), ...NGUON.cong(b) }; };
+export function claimTribute() { const t = thapState(), d = dayKey(); if (t.day === d || !bestFloor()) return null; const r = tribute(); t.day = d; S.silver += r.silver; S.iron += r.iron; t.an += r.an; addPetMat(r); emit('equip'); saveLocal(); return r; }
 /** thưởng tuần Vô Tận: mỗi 5 tầng vượt đỉnh một mốc */
 export const WEEK = { an: 15, iron: 40 }; // mỗi mốc
 export function claimWeek() { const t = thapState(), n = Math.floor(t.wb / 5); if (n <= t.wc) return null; const k = n - t.wc; t.wc = n; t.an += k * WEEK.an; S.iron += k * WEEK.iron; emit('equip'); saveLocal(); return { an: k * WEEK.an, iron: k * WEEK.iron }; }
@@ -115,6 +117,8 @@ export const SHOP = [
   { k: 'an', n: 'Linh Ấn phẩm Huyền trở lên', an: 20, max: 5, need: () => S.lv >= DAN.lv, give: () => { const q = rollPiece([0, 0, 80, 20]); addPiece(q); return { txt: `Linh Ấn ${ELEM[q.e].n} · ${DAN.q[q.q][0]}` }; } },
   { k: 'trang', n: 'Tàn trang bí kíp ×5', an: 12, max: 6, give: () => { const id = pick(Object.keys(S.skills.own)); addPages(id, 5); return { txt: `Tàn trang ${SKILL_BY[id].n} ×5` }; } },
   { k: 'dan', n: 'Đan dược đột phá sắp cần', an: 40, max: 1, give: () => { const i = Math.min(PILLS.length - 1, Math.floor((S.lv - 1) / 10)); S.pills[i]++; return { txt: PILLS[i] }; } },
+  { k: 'hoahinh', n: 'Hóa Hình Thạch ×3', an: 25, max: 5, give: () => { addPetMat({ da: 3 }); return { txt: '3 Hóa Hình Thạch' }; } },
+  { k: 'hon', n: 'Thú Hồn ×40', an: 10, max: 8, give: () => { addPetMat({ hon: 40 }); return { txt: '40 Thú Hồn' }; } },
   { k: 'thiet', n: 'Tinh thiết ×60', an: 8, max: 10, give: () => { S.iron += 60; return { txt: '60 Tinh thiết' }; } },
   { k: 'thuoc', n: 'Hồi Huyết Đan ×5', an: 5, max: 10, give: () => { S.potions += 5; return { txt: '5 Hồi Huyết Đan' }; } },
 ];

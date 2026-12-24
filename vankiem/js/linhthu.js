@@ -460,4 +460,4 @@ function serpent(L, K) {
 
 const DUNG = { quad, biped, flyer, blob, spider, serpent };
 /** Dựng một linh thú theo dáng arch và bảng màu L; M là bộ vật liệu của con vật */
-export const buildLinh = (arch, L, M) => { const { size, ...k } = L; if (size >= 0.8) k.to = 1; return DUNG[arch](L, new Kit(arch + JSON.stringify(k), M)); };
+export const buildLinh = (arch, L, M) => { const { size, bac, ...k } = L; if (size >= 0.8) k.to = 1; return DUNG[arch](L, new Kit(arch + JSON.stringify(k), M)); };

@@ -4,6 +4,7 @@ import {
   SLOTS, SLOT_BY, GRADES, SUBS, ITEM_NAMES, GRADE_PREFIX, DIVINE, DIVINE_BY, STORY, Q1, SETS, DUNGEONS, DUN_FREE, MED, medHp, medDef, BEASTS, BEAST_BY, CRAR,
   TRIB, DAN, GACHA, ZONES, LEVEL_CAP, PILLS, expNeed, ACH, DAILY, SKILLS, SKILL_BY, GUARDS, PAGES_LEARN, tierCost, TIER_MAX,
 } from './data.js';
+import { TANG, TRA, HON_DUP, multOf, dauOf, buoc, newPet, fixPets, NGUON } from './bacpet.js';
 import { FITS, fitMet, fixFits } from './fits.js';
 import { Q2 } from './quest2.js';
 import { Q3 } from './quest3.js';
@@ -35,7 +36,7 @@ export function newSave() {
     pills: PILLS.map(() => 0),
     zone: 0, unlocked: 1, bossKilled: [],
     eq: {}, bag: [], nextId: 1,
-    beasts: {}, team: [],
+    beasts: {}, team: [], hon: 0, da: 0, tang: [], // linh thú (xem bacpet.js), Thú Hồn, Hóa Hình Thạch, quà của Vân Nhi đã nhận
     pity: { bSSR: 0, bUR: 0, wHi: 0, wTop: 0 },
     cnt: { kills: 0, boss: 0, elite: 0, pulls: 0, enh: 0, duelw: 0, skills: 0, duels: 0 },
     ach: {},
@@ -71,7 +72,7 @@ function migrate(o) {
   o.bag = (o.bag || []).filter(it => it && SLOT_BY[it.s]);
   for (const k in o.eq) if (!o.eq[k] || !SLOT_BY[k]) delete o.eq[k];
   for (const id in o.beasts) if (!BEAST_BY[id]) delete o.beasts[id];
-  for (const id in o.beasts) if (o.beasts[id].s >= 6 && o.beasts[id].c > 0) spare(o, id); // đổi xong thì số dư về 0, tải lại không cộng nữa
+  fixPets(o, id => BEAST_BY[id].r);
   o.team = (o.team || []).filter(id => o.beasts[id]);
   o.stash = (Array.isArray(o.stash) ? o.stash : []).filter(it => it && SLOT_BY[it.s]);
   if (o.away && !(o.away.mins > 0)) o.away = null;
@@ -155,7 +156,7 @@ export function makeDivine(id, il) {
 }
 
 // ---------- chỉ số ----------
-export function beastMult(id) { const b = S.beasts[id]; return b ? 1 + 0.25 * (b.s - 1) : 0; }
+export function beastMult(id) { const b = S.beasts[id]; return b ? multOf(b.k, b.s) : 0; }
 
 export function setCount(eq = S.eq) {
   const c = {};
@@ -185,12 +186,15 @@ export function calcStats(o = {}) {
   if (!o.noMed) { const t = Math.min(MED.max, Math.max(0, S.med?.t | 0)); st.hpP += medHp(t); st.defP += medDef(t); }
   if (!o.noDan) { const a = danEval(lv).add; for (const k in a) st[k] += a[k]; }
   if (!o.noGacha) {
-    // bộ sưu tập: mỗi sao cộng GACHA.star % Công và Sinh lực
+    // bộ sưu tập: mỗi dấu cộng GACHA.star % Công và Sinh lực
     let stars = 0;
-    for (const id in S.beasts) stars += S.beasts[id].s;
+    for (const id in S.beasts) stars += dauOf(S.beasts[id].n);
     st.atkP += stars * GACHA.star; st.hpP += stars * GACHA.star;
-    for (const id of S.team) {
-      const b = BEAST_BY[id]; if (!b) continue;
+  }
+  // không gacha: tính như đội linh thú được tặng, nuôi tới cùng bậc, vì nguyên liệu lên bậc là đồ cày
+  if (!o.noPet) {
+    for (const [i, id] of S.team.entries()) {
+      const b = BEAST_BY[o.noGacha ? TANG[i]?.[0] : id]; if (!b) continue;
       const m = beastMult(id), v = CRAR[b.r].b * 100 * m;
       switch (b.st) {
         case 'atk': st.atkP += v; break;
@@ -431,18 +435,52 @@ export function rollSet(i, lv) {
 }
 
 // ---------- linh thú ----------
-// linh thú đủ 6 sao không cần bản sao nữa: đổi hết số dư ra Linh thạch
-function spare(o, id) { const b = o.beasts[id], v = Math.max(0, Math.floor(b.c) || 0) * CRAR[BEAST_BY[id].r].dup; b.c = 0; o.stones += v; return v; }
+/** nhận một linh thú. Trùng thì thêm bản sao: tăng dấu sưu tập, đổi thành Thú Hồn; quá 15 bản sao thì được thêm Linh thạch */
 export function addBeast(id) {
-  const b = S.beasts[id];
-  if (!b) { S.beasts[id] = { s: 1, c: 0 }; return { isNew: true }; }
-  b.c++; if (b.s >= 6) return { conv: spare(S, id) };
-  return { dup: true };
+  const b = S.beasts[id], r = BEAST_BY[id].r;
+  if (!b) { S.beasts[id] = newPet(); return { isNew: true }; }
+  const d = dauOf(b.n), hon = HON_DUP[r], conv = b.n >= 15 ? CRAR[r].dup : 0; b.n++; S.hon += hon; S.stones += conv;
+  return { dup: true, hon, conv, dau: dauOf(b.n) > d ? dauOf(b.n) : 0 };
 }
-export const canStar = id => { const b = S.beasts[id]; return b && b.s < 6 && b.c >= b.s; };
+/** cộng nguyên liệu { hon, da }, trả danh sách để hiện */
+export function addPetMat({ hon = 0, da = 0 }) {
+  S.hon += hon; S.da += da; const o = [];
+  if (hon) o.push({ txt: `${hon} Thú Hồn`, c: '#a8f0d8' }); if (da) o.push({ txt: `${da} Hóa Hình Thạch`, c: '#ffb3e6' });
+  return o;
+}
+/** việc kế tiếp của linh thú, kèm thiếu: danh sách thứ còn thiếu ('hon', 'da', 'bac', 'lv') */
+export function petNext(id) {
+  const b = S.beasts[id]; if (!b) return null; const x = buoc(b); if (x.t === 'max') return { ...x, thieu: ['max'] };
+  return { ...x, thieu: [S.hon < x.hon && 'hon', S.da < x.da && 'da', S.silver < x.bac && 'bac', S.lv < x.lv && 'lv'].filter(Boolean) };
+}
+export const canStar = id => { const x = petNext(id); return x?.t === 'sao' && !x.thieu.length; };
+export const canBac = id => { const x = petNext(id); return x?.t === 'bac' && !x.thieu.length; };
 export function starUp(id) {
   if (!canStar(id)) return false;
-  const b = S.beasts[id]; b.c -= b.s; b.s++; const conv = b.s >= 6 ? spare(S, id) : 0; emit('equip'); return { conv };
+  const b = S.beasts[id], x = buoc(b); S.hon -= x.hon; b.h += x.hon; b.s++;
+  emit('equip'); emit('pet', { id, t: 'sao', ok: true, k: b.k, s: b.s }); return { k: b.k, s: b.s };
+}
+/** đột phá bậc. Hụt thì mất Thạch và Bạc nhưng không tụt bậc, không mất sao, lần sau tỉ lệ cao hơn */
+export function bacUp(id) {
+  if (!canBac(id)) return false;
+  const b = S.beasts[id], x = buoc(b), ok = Math.random() * 100 < x.p; S.da -= x.da; S.silver -= x.bac; b.d += x.da;
+  if (ok) { b.k++; b.s = 1; b.f = 0; } else b.f++;
+  track('petbac'); emit('equip'); emit('pet', { id, t: 'bac', ok, k: b.k, s: b.s }); saveLocal(); return { ok, k: b.k, s: b.s, ke: buoc(b) };
+}
+/** hoàn nguyên trả lại bao nhiêu nguyên liệu; null là chưa nuôi gì */
+export const hoanPet = id => { const b = S.beasts[id]; return b && (b.h || b.d) ? { hon: Math.floor(b.h * TRA), da: Math.floor(b.d * TRA) } : null; };
+export function hoanNguyen(id) {
+  const r = hoanPet(id); if (!r) return false; const b = S.beasts[id], [k, s] = b.g || [0, 1];
+  S.hon += r.hon; S.da += r.da; Object.assign(b, { k, s, f: 0, h: 0, d: 0 }); emit('equip'); emit('pet', { id, t: 'hoan', ok: true, k, s }); saveLocal(); return r;
+}
+/** đội hình cho cảnh 3D: [[id, { k, s }]] */
+export const teamList = () => S.team.map(id => [id, { k: S.beasts[id].k, s: S.beasts[id].s }]);
+// ---------- quà của Vân Nhi: đủ đội mà không cần triệu hồi ----------
+export const petGift = () => TANG.find(([id, lv]) => S.lv >= lv && !S.tang.includes(id)) || null;
+export function claimPetGift() {
+  const g = petGift(); if (!g) return null; S.tang.push(g[0]); const r = addBeast(g[0]);
+  if (S.team.length < teamSlots() && !S.team.includes(g[0])) { S.team.push(g[0]); emit('team'); }
+  emit('equip'); saveLocal(); return { id: g[0], ...r };
 }
 export const teamSlots = () => (S.lv >= 30 ? 3 : S.lv >= 15 ? 2 : 1);
 export function toggleTeam(id) {
@@ -559,7 +597,7 @@ export function claimDaily(d) {
 }
 export function claimLogin() {
   ensureDaily(); if (S.daily.login) return 0;
-  S.daily.login = true; S.stones += 200; S.potions += 3; emit('equip'); return 200;
+  S.daily.login = true; addPetMat(NGUON.dangnhap()); S.stones += 200; S.potions += 3; emit('equip'); return 200;
 }
 export function readyCount() {
   ensureDaily();

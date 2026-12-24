@@ -1,4 +1,5 @@
 // Vân Kiếm Lục — tâm pháp: thi triển chiêu, dấu ngũ hành, phản ứng tổ hợp, chiêu nối, tuyệt kỹ
+import { warm as petWarm } from './petfx.js';
 import * as THREE from 'three';
 import { ELEM, SKILLS, SKILL_BY, LINKS, LINK_CD, GUARDS, ULTS, REACTIONS, QI_MAX, BREAK, SHIELD, ZONES, TIER_MUL, BURN, skillParams } from './data.js';
 import { S, emit, rnd, track, discover } from './state.js';
@@ -743,6 +744,7 @@ export function warmFx(g) {
   add(new THREE.Mesh(crescentGeo(), crescentMat(0xffffff, 0.01))); add(new THREE.Mesh(box, addMat(0xffffff, 0.01))); add(sigilMesh(0xffffff, 1));
   add(new THREE.Mesh(whirlGeo(), whirlMat(0xffffff))); add(flyingSword(0xffffff)); add(talisman()); add(new THREE.Mesh(box, shieldMat(0xffffff)));
   add(mauTrungDon());
+  for (const m of petWarm()) add(m);
   if (rich()) { add(mauNet()); add(shockMesh(0xffffff)); add(new THREE.Mesh(box, plasmaMat(0xffffff))); add(fireNeedle()); add(fireDragon()); for (const f of [loeMesh, vetMesh, tuongMesh, cotMesh, duoiMesh, vangMesh]) add(f(0xffffff)); for (let i = 1; i < 5; i++) add(sigilMesh(0xffffff, 1)).material.map = sigilTex(i); }
   const sp = add(spikeMesh()); sp.count = 1; sp.setMatrixAt(0, _m4.identity()); sp.instanceMatrix.needsUpdate = true;
   grp.scale.setScalar(0.002); let n = 0; const d = new V3();

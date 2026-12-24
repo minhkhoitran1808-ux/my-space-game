@@ -3,16 +3,17 @@ import { QI, VIEWS } from './void.js';
 import { breathe, breathR, medRate } from './med.js';
 import { initThapUi, thapCard, thapHud } from './thapui.js';
 import { thapReady } from './thap.js';
+import { initPetUi, pBeast, petDot } from './petui.js';
 import { initTribUi, openTribPrep, closeTribPrep, tribHud } from './tribui.js';
 import { DAN,
   ZONES, MOBS, SKILLS, SKILL_BY, ELEM, LINKS, LINK_WHEN, GUARDS, ULTS, REACTIONS, QI_MAX, BOOK_DROPS, PAGES_LEARN, TIER_MAX, TIER_MUL, tierCost, STORY, SLOTS, SLOT_BY, GRADES, STAT_NAMES, PCT_STATS, DIVINE, DIVINE_BY, BEASTS, BEAST_BY, CRAR,
-  ITEM_NAMES, ROLE_NAMES, BSTAT_NAMES, SHIELD, TOWER_UNLOCK, DUNGEONS, DUN_FREE, SETS, MED, medHp, medDef, GACHA, PILLS, REALMS, realmOf, ACH, DAILY, RANKS, rankOf, DAO_NAMES, LEVEL_CAP, VERSION,
+  ITEM_NAMES, SHIELD, TOWER_UNLOCK, DUNGEONS, DUN_FREE, SETS, MED, medHp, medDef, GACHA, PILLS, REALMS, realmOf, ACH, DAILY, RANKS, rankOf, DAO_NAMES, LEVEL_CAP, VERSION,
 } from './data.js';
 import {
   S, on, emit, calcStats, power, powerSplit, powerWith, itemMain, itemName, equip, unequip, bestEquip, enhance, enhCost,
-  ENH_MAX, refine, refineCost, salvage, salvageValue, pullBeast, pullWeapon, canStar, starUp, toggleTeam, teamSlots, achState, claimAch,
+  ENH_MAX, refine, refineCost, salvage, salvageValue, pullBeast, pullWeapon, teamSlots, achState, claimAch,
   claimDaily, claimLogin, readyCount, ensureDaily, canBreak, foundation, maxedRealm, pillFor, expNeed, saveLocal, wipe,
-  setState, rnd, ri, pick, track, beastMult, BAG_CAP, STASH_CAP, skillTier, canUpgrade, upgradeSkill, setSlot, setGuard, storyState, claimStory, setCount, dunLeft, medState, rewardText,
+  setState, rnd, ri, pick, track, BAG_CAP, STASH_CAP, skillTier, canUpgrade, upgradeSkill, setSlot, setGuard, storyState, claimStory, setCount, dunLeft, medState, rewardText,
 } from './state.js';
 import { itemShot } from './models.js';
 import { lookKey } from './weapon.js';
@@ -77,7 +78,7 @@ function port(key, arch, look, size = 160, ang) {
   if (!PORT[key]) { try { PORT[key] = portrait(arch, look, size, ang); } catch (e) { PORT[key] = ''; } }
   return PORT[key];
 }
-const beastImg = b => port('b_' + b.id, b.arch, b.look, 160, b.arch === 'serpent' ? 0.9 : 0.6);
+const beastImg = (b, k = S.beasts[b.id]?.k || 0) => port(`b_${b.id}_${k}`, b.arch, { ...b.look, bac: k }, 160, b.arch === 'serpent' ? 0.9 : 0.6);
 // ảnh đại diện tự chọn: chỉ nằm trong bộ nhớ máy này, không vào bản lưu nên không gửi lên mạng
 const AVA = 'vankiem_avatar';
 let ava = null; try { ava = localStorage.getItem(AVA); } catch (e) { }
@@ -133,6 +134,7 @@ export function initUI(game, net) {
   }
   $('bossBtn').onclick = () => { if (!G.summonBoss()) toast('Chưa thể khiêu chiến lúc này'); };
   $('modal').addEventListener('pointerdown', e => { if (e.target.id === 'modal' && modalDismiss) closeModal(); });
+  initPetUi({ G: game, modal, closeModal, openPanel, toast, fmt, beastImg, render: () => schedule() });
   initThapUi({ G: game, modal, closeModal, openPanel, closePanel, toast, fmt, render: () => schedule() });
   initTribUi({ G: game, openPanel, closePanel, modal, closeModal, fmt });
   initSys(); initLook({ G: game, closePanel, toast, enter }); initFit({ G: game, closePanel, toast, feed, enter });
@@ -438,7 +440,7 @@ function dots() {
   const tw = document.querySelector('#nav [data-p=map] .dot'); if (tw) { const k = S.lv >= TOWER_UNLOCK ? thapReady() : 0; tw.hidden = !k; tw.textContent = k; }
   const c = document.querySelector('#nav [data-p=char] .dot'); if (c) { const b = canBreak() || (S.lv >= DAN.lv && !S.dan.gift); c.hidden = !b; c.textContent = '!'; }
   const sd = document.querySelector('#nav [data-p=skill] .dot'); if (sd) { const k = S.skills; const n = SKILLS.some(x => canUpgrade(x.id)) || (k.slots.includes(null) && Object.keys(k.own).some(id => !k.slots.includes(id))); sd.hidden = !n; sd.textContent = '!'; }
-  const bb = document.querySelector('#nav [data-p=beast] .dot'); if (bb) { const s = Object.keys(S.beasts).some(canStar); bb.hidden = !s; bb.textContent = '!'; }
+  const bb = document.querySelector('#nav [data-p=beast] .dot'); if (bb) { const s = petDot(); bb.hidden = !s; bb.textContent = '!'; }
 }
 
 // ---------- nút chiêu ----------
@@ -626,12 +628,6 @@ function itemModal(it) {
   draw();
 }
 
-// ---------- Linh thú ----------
-function beastStat(b, star) {
-  const v = CRAR[b.r].b * 100 * (1 + 0.25 * (star - 1));
-  return { atk: `Công +${v.toFixed(1)}%`, hp: `Sinh lực +${(v * 1.4).toFixed(1)}%`, def: `Phòng +${(v * 1.6).toFixed(1)}%`, crit: `Bạo kích +${(v * 0.35).toFixed(1)}%, ST bạo +${(v * 0.8).toFixed(1)}%`,
-    mix: `Công +${(v * 0.7).toFixed(1)}%, Sinh lực +${(v * 0.7).toFixed(1)}%`, gold: `Bạc +${(v * 3).toFixed(0)}%, Phòng +${(v * 0.8).toFixed(1)}%`, all: `Công/Sinh lực/Phòng +${(v * 0.6).toFixed(1)}%, Bạo kích +${(v * 0.15).toFixed(1)}%` }[b.st];
-}
 // ---------- tâm pháp ----------
 const zonesOf = id => BOOK_DROPS.map((l, i) => l.includes(id) ? ZONES[i].n : null).filter(Boolean);
 function pSkill(pb, t) {
@@ -713,35 +709,6 @@ function equipPick(id) {
   $('mb').onclick = e => { const b = e.target.closest('[data-i],[data-a]'); if (!b) return; if (b.dataset.i) { setSlot(+b.dataset.i, id); saveLocal(); } closeModal(); };
 }
 
-function pBeast(pb) {
-  const slots = teamSlots();
-  const owned = Object.keys(S.beasts).length;
-  pb.innerHTML = `<h3>Xuất chiến (${S.team.length}/${slots})</h3>
-    <p class="muted" style="margin-top:0">Linh thú xuất chiến chiến đấu bên cạnh bạn và cộng chỉ số. Mở ô 2 ở cấp 15, ô 3 ở cấp 30.</p>
-    <div class="bst">${[0, 1, 2].map(i => { const id = S.team[i], b = id && BEAST_BY[id]; return i >= slots ? `<div class="bc no"><div style="aspect-ratio:1;display:grid;place-items:center" class="muted">Cấp ${i === 1 ? 15 : 30}</div></div>` : b ? `<button class="bc team" data-id="${b.id}" style="border-color:${CRAR[b.r].c}"><span class="r" style="color:${CRAR[b.r].c}">${CRAR[b.r].n}</span><img src="${beastImg(b)}" alt=""><div class="n">${b.n}</div><div class="st">${'★'.repeat(S.beasts[id].s)}</div></button>` : `<div class="bc"><div style="aspect-ratio:1;display:grid;place-items:center" class="muted">Trống</div></div>`; }).join('')}</div>
-    <h3>Bộ sưu tập (${owned}/${BEASTS.length})</h3>
-    <p class="muted" style="margin-top:0">Mỗi sao của mọi linh thú sở hữu: +${String(GACHA.star).replace('.', ',')}% Công và Sinh lực.</p>
-    <div class="bst">${BEASTS.slice().sort((a, b) => b.r - a.r).map(b => { const o = S.beasts[b.id]; return `<button class="bc ${o ? '' : 'no'} ${S.team.includes(b.id) ? 'team' : ''}" data-id="${b.id}" style="border-color:${o ? CRAR[b.r].c : ''}"><span class="r" style="color:${CRAR[b.r].c}">${CRAR[b.r].n}</span>${S.team.includes(b.id) ? '<span class="tm">Xuất</span>' : ''}${canStar(b.id) ? '<span class="dot" style="top:auto;bottom:6px">!</span>' : ''}<img src="${beastImg(b)}" alt=""><div class="n">${b.n}</div><div class="st">${o ? '★'.repeat(o.s) : 'Chưa có'}</div></button>`; }).join('')}</div>`;
-  pb.onclick = e => { const b = e.target.closest('[data-id]'); if (b) beastModal(BEAST_BY[b.dataset.id]); };
-}
-function beastModal(b) {
-  const o = S.beasts[b.id], r = CRAR[b.r];
-  modal(`<div class="row"><img src="${beastImg(b)}" alt="" width="130" height="130" style="flex:none"><div class="grow">
-      <div style="color:${r.c};font-weight:800">${r.n} · ${ROLE_NAMES[b.ro]}</div><h2>${b.n}</h2>
-      <div style="color:var(--gold)">${o ? '★'.repeat(o.s) + '☆'.repeat(6 - o.s) : 'Chưa sở hữu'}</div></div></div>
-    <div class="card" style="margin-top:10px"><div><b>Chỉ số khi xuất chiến:</b> ${beastStat(b, o?.s || 1)}</div>
-      <div><b>Sát thương:</b> ${Math.round(r.d * 100 * (o ? beastMult(b.id) : 1))}% Công của bạn mỗi đòn</div>
-      ${o && o.s < 6 ? `<div class="muted">Sao kế tiếp: ${beastStat(b, o.s + 1)}</div><div class="muted">Bản sao: ${o.c}/${o.s} để thăng sao</div>` : ''}
-      ${o && o.s >= 6 ? `<div class="muted">Đã tối đa sao. Bản sao trùng đổi thành ${r.dup} Linh thạch.</div>` : ''}</div>
-    <div class="acts">${o ? `<button class="btn gold" data-a="star" ${canStar(b.id) ? '' : 'disabled'}>Thăng sao</button><button class="btn" data-a="team">${S.team.includes(b.id) ? 'Cho nghỉ' : 'Xuất chiến'}</button>` : '<span class="muted grow">Triệu hồi tại Linh Thú Các.</span>'}<button class="btn ghost" data-a="close">Đóng</button></div>`, true);
-  $('mb').onclick = e => {
-    const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
-    if (a === 'close') closeModal();
-    const up = a === 'star' && starUp(b.id); if (up) { toast(`${b.n} lên ${S.beasts[b.id].s} sao!${up.conv ? ` Bản sao dư đổi thành ${up.conv} Linh thạch.` : ''}`); beastModal(b); }
-    if (a === 'team') { if (!toggleTeam(b.id)) toast('Đã đầy ô xuất chiến. Cho một linh thú nghỉ trước.'); else beastModal(b); }
-  };
-}
-
 // ---------- Triệu hồi ----------
 function pGacha(pb, t) {
   if (t === 'beast') {
@@ -750,10 +717,10 @@ function pGacha(pb, t) {
         <img src="${port('bn_tl', 'serpent', BEAST_BY.thanhlong.look, 320, 0.9)}" alt="">
         <h3 class="serif">Linh Thú Các</h3><p>Thánh thú ${ur.map(b => b.n).join(' và ')} đang chờ người hữu duyên.</p></div>
       <div class="rates">${CRAR.map((r, i) => `<div><b style="color:${r.c}">${r.n}</b>${(g.rates[i] * 100).toFixed(i === 3 ? 1 : 0)}%</div>`).join('')}</div>
-      <div class="card"><div>Bảo hiểm SSR trở lên: <b>${g.pitySSR - P.bSSR}</b> lượt nữa</div><div>Bảo hiểm UR: <b>${g.pityUR - P.bUR}</b> lượt nữa</div><div class="muted">Mười lượt chắc chắn có SR trở lên. Bản sao dùng để thăng sao.</div></div>
+      <div class="card"><div>Bảo hiểm Thánh trở lên: <b>${g.pitySSR - P.bSSR}</b> lượt nữa</div><div>Bảo hiểm Thần: <b>${g.pityUR - P.bUR}</b> lượt nữa</div><div class="muted">Mười lượt chắc chắn có tư chất Linh trở lên. Mọi linh thú bắt đầu ở bậc E; bản sao đổi thành Thú Hồn để thăng sao.</div></div>
       <p class="muted">Có ${fmt(S.stones)} Linh thạch${S.tickets.beast ? ` · ${S.tickets.beast} vé Linh Thú` : ''}</p>
       <div class="pull"><button class="btn" data-n="1">Triệu hồi 1<small>${g.cost} Linh thạch</small></button><button class="btn gold" data-n="10">Triệu hồi 10<small>${g.cost * 10} Linh thạch</small></button></div>`;
-    pb.onclick = e => { const b = e.target.closest('[data-n]'); if (!b) return; const r = pullBeast(+b.dataset.n); if (!r) return toast('Không đủ Linh thạch'); showPull(r.map(x => ({ img: beastImg(x.b), n: x.b.n, c: CRAR[x.b.r].c, r: x.b.r, hi: x.b.r >= 2, tag: x.isNew ? 'Mới' : x.conv ? `+${x.conv} LT` : 'Bản sao' }))); render(); };
+    pb.onclick = e => { const b = e.target.closest('[data-n]'); if (!b) return; const r = pullBeast(+b.dataset.n); if (!r) return toast('Không đủ Linh thạch'); showPull(r.map(x => ({ img: beastImg(x.b, 0), n: x.b.n, c: CRAR[x.b.r].c, r: x.b.r, hi: x.b.r >= 2, tag: x.isNew ? 'Mới' : `+${x.hon} Thú Hồn${x.conv ? ` · ${x.conv} LT` : ''}` }))); render(); };
   } else {
     const g = GACHA.weapon, P = S.pity;
     pb.innerHTML = `<div class="banner" style="background:radial-gradient(circle at 75% 50%,#7ad7ff44,transparent 60%),linear-gradient(135deg,#1a2a3a,#2a1a14)">
