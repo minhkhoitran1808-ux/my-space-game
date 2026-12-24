@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — dữ liệu game (cảnh giới, vùng đất, yêu thú, trang bị, linh thú, thần binh)
 
-export const VERSION = '0.34.0';
+export const VERSION = '0.36.0';
 
 // ---------- Cảnh giới tu luyện: mỗi cảnh giới 10 tầng (10 cấp) ----------
 export const REALMS = [
@@ -112,10 +112,10 @@ export const DIVINE_BY = Object.fromEntries(DIVINE.map(d => [d.id, d]));
 
 // ---------- Linh thú (gacha Linh Thú Các) ----------
 export const CRAR = [
-  { n: 'R', c: '#6fcf7b', b: 0.05, d: 0.22, dup: 5 },
-  { n: 'SR', c: '#5aa9f0', b: 0.10, d: 0.32, dup: 15 },
-  { n: 'SSR', c: '#f0a23c', b: 0.18, d: 0.50, dup: 50 },
-  { n: 'UR', c: '#f2545b', b: 0.28, d: 0.75, dup: 150 },
+  { n: 'R', c: '#6fcf7b', b: 0.04, d: 0.14, dup: 5 },
+  { n: 'SR', c: '#5aa9f0', b: 0.08, d: 0.2, dup: 15 },
+  { n: 'SSR', c: '#f0a23c', b: 0.14, d: 0.3, dup: 50 },
+  { n: 'UR', c: '#f2545b', b: 0.22, d: 0.45, dup: 150 },
 ];
 // arch: kiểu dáng 3D (quad/flyer/blob/serpent/biped). st: chỉ số tăng. ro: vai trò khi chiến đấu
 export const BEASTS = [
@@ -176,6 +176,7 @@ export const BSTAT_NAMES = { atk: 'Công', hp: 'Sinh lực', def: 'Phòng', crit
 
 // ---------- Yêu thú ----------
 // arch như linh thú; at: melee | ranged | charge. hp/atk: hệ số
+// zone: [máu, công] nhân thêm khi yêu vương xuất hiện ở vùng đất, chỉnh theo Auto để trận ngang cấp dài 50–60 giây. Trấn Yêu Tháp có giờ giới hạn nên không nhân
 export const MOBS = {
   tho: { n: 'Thỏ Yêu', arch: 'yeu', at: 'melee', spd: 3.2, hp: 0.8, atk: 0.8, yeu: 1, look: { yeu: 'tho', body: 0xd9c7a8, acc: 0xff8f8f, ear: 'long', size: 1.3, legs: 0.5, eye: 0xff3b3b } },
   moclinh: { n: 'Mộc Linh', arch: 'yeu', at: 'ranged', spd: 2.0, hp: 1.0, atk: 1.0, yeu: 1, look: { yeu: 'moc', body: 0x6e4f33, acc: 0x8fd06a, size: 1.12, leafy: 1, eye: 0xfff06a } },
@@ -184,35 +185,35 @@ export const MOBS = {
   nguyetquy: { n: 'Nguyệt Giáp Cổ Quy', arch: 'quad', at: 'charge', spd: 2.6, hp: 1.1, atk: 0.95, boss: 1, look: { body: 0x35566a, acc: 0x9ae8f0, tails: 1, size: 2.1, legs: 0.55, bulky: 1, shell: 0x1c3a52, glow: 0x7adcff, eye: 0xc8f8ff } },
   minhphuong: { n: 'Phần Thiên Minh Phượng', arch: 'flyer', at: 'ranged', spd: 3.6, hp: 0.95, atk: 1, boss: 1, look: { body: 0xb82a1e, acc: 0xffb03a, bird: 'phoenix', size: 2.0, glow: 0xff7a2a, eye: 0xfff0a0 } },
   cokimsu: { n: 'Thái Cổ Kim Sư', arch: 'quad', at: 'charge', spd: 4.4, hp: 1, atk: 1.05, boss: 1, look: { body: 0xd8a840, acc: 0xfff0c0, ear: 'round', tails: 1, size: 2.1, bulky: 1, mane: 0x9a3a1a, glow: 0xffc83a, eye: 0xff5a2a } },
-  gau: { n: 'Hắc Hùng Vương', arch: 'yeu', at: 'charge', spd: 3.4, hp: 1, atk: 1, boss: 1, yeu: 1, look: { yeu: 'hung', body: 0x2a2522, acc: 0xc9a46a, ear: 'round', tails: 0, size: 1.3, legs: 0.8, eye: 0xff4a2a, bulky: 1 } },
+  gau: { n: 'Hắc Hùng Vương', arch: 'yeu', at: 'charge', spd: 3.4, hp: 1, atk: 1, boss: 1, zone: [13, 2], yeu: 1, look: { yeu: 'hung', body: 0x2a2522, acc: 0xc9a46a, ear: 'round', tails: 0, size: 1.3, legs: 0.8, eye: 0xff4a2a, bulky: 1 } },
 
   hoyeu: { n: 'Hồ Yêu', arch: 'yeu', at: 'melee', spd: 4.0, hp: 0.9, atk: 1.1, yeu: 1, look: { yeu: 'ho', body: 0xb8432f, acc: 0xffe0c8, ear: 'fox', tails: 3, size: 1.12, eye: 0xffe14a } },
   nhendoc: { n: 'Độc Chu', arch: 'yeu', at: 'ranged', spd: 3.0, hp: 1.0, atk: 1.0, yeu: 1, look: { yeu: 'chu', body: 0x3a2340, acc: 0x9cff5a, size: 1.05, eye: 0xff3b3b } },
   mangto: { n: 'Màn tơ', arch: 'web', at: 'none', spd: 0, hp: 1, atk: 0, look: { body: 0xf2ecff } },
   mocyeu: { n: 'Mộc Yêu Già', arch: 'yeu', at: 'melee', spd: 1.9, hp: 1.6, atk: 1.2, yeu: 1, still: 1, look: { yeu: 'gia', body: 0x4a2e22, acc: 0xd2452f, size: 1.12, leafy: 1, eye: 0xff6a3a } },
-  huyetho: { n: 'Huyết Hồ Mẫu', arch: 'yeu', at: 'charge', spd: 4.6, hp: 1.5, atk: 1, boss: 1, yeu: 1, look: { yeu: 'homau', body: 0x8f1f2a, acc: 0xffd0d0, ear: 'fox', tails: 6, size: 2.0, eye: 0xffee55, glow: 0xff3355 } },
+  huyetho: { n: 'Huyết Hồ Mẫu', arch: 'yeu', at: 'charge', spd: 4.6, hp: 1.5, atk: 1, boss: 1, zone: [12, 6], yeu: 1, look: { yeu: 'homau', body: 0x8f1f2a, acc: 0xffd0d0, ear: 'fox', tails: 6, size: 2.0, eye: 0xffee55, glow: 0xff3355 } },
 
   cotbang: { n: 'Cột băng có người', arch: 'cot', at: 'melee', spd: 0, hp: 1, atk: 0, look: {} },
   tuyetlang: { n: 'Tuyết Lang', arch: 'yeu', at: 'charge', spd: 4.4, hp: 1.0, atk: 1.15, yeu: 1, look: { yeu: 'tuyet', body: 0xeef3f8, acc: 0x9cc4e8, ear: 'wolf', tails: 1, size: 1.12, eye: 0x4ad0ff } },
   bangtinh: { n: 'Băng Tinh', arch: 'yeu', at: 'ranged', spd: 2.2, hp: 0.9, atk: 1.1, yeu: 1, look: { yeu: 'tinh', body: 0x9fdcff, acc: 0xffffff, size: 1.1, crystal: 1, glow: 0xb8ecff, eye: 0x1a4a8a } },
   tuyetnhan: { n: 'Tuyết Nhân', arch: 'yeu', at: 'melee', spd: 2.0, hp: 1.8, atk: 1.3, yeu: 1, look: { yeu: 'nhan', body: 0xf2f2f2, acc: 0x9aa9b8, size: 1.12, furry: 1, eye: 0x2a6aff } },
-  banggiaoboss: { n: 'Băng Giao Vương', arch: 'yeu', at: 'ranged', spd: 3.0, hp: 1, atk: 1, boss: 1, yeu: 1, look: { yeu: 'giao', body: 0x6fb8e8, acc: 0xeaf8ff, size: 1.25, horns: 1, glow: 0x9be8ff, eye: 0xffffff } },
+  banggiaoboss: { n: 'Băng Giao Vương', arch: 'yeu', at: 'ranged', spd: 3.0, hp: 1, atk: 1, boss: 1, zone: [23, 8], yeu: 1, look: { yeu: 'giao', body: 0x6fb8e8, acc: 0xeaf8ff, size: 1.25, horns: 1, glow: 0x9be8ff, eye: 0xffffff } },
 
   dada: { n: 'Đá nung', arch: 'da', at: 'melee', spd: 0, hp: 1, atk: 0, look: {} },
   hoalinh: { n: 'Hỏa Linh', arch: 'yeu', at: 'ranged', spd: 2.8, hp: 0.8, atk: 1.2, yeu: 1, look: { yeu: 'linh', body: 0xff6a2a, acc: 0xffd24a, size: 1.05, flame: 1, glow: 0xff8a3a, eye: 0x2a0a00 } },
   dungnham: { n: 'Dung Nham Thạch Nhân', arch: 'yeu', at: 'melee', spd: 1.7, hp: 2.0, atk: 1.3, yeu: 1, look: { yeu: 'nham', body: 0x3a3030, acc: 0xff5a1a, size: 1.1, rocky: 1, eye: 0xffaa2a, glow: 0xff5a1a } },
   hoanhayeu: { n: 'Hỏa Nha Yêu', arch: 'yeu', at: 'ranged', spd: 3.6, hp: 0.8, atk: 1.1, yeu: 1, look: { yeu: 'nha', body: 0x1c1416, acc: 0xff4a1a, size: 1.15, eye: 0xffd23a, glow: 0xff6a2a, bird: 'crow' } },
-  hoakylan: { n: 'Hỏa Kỳ Lân', arch: 'yeu', at: 'charge', spd: 4.0, hp: 1, atk: 1, boss: 1, yeu: 1, look: { yeu: 'ky', body: 0xc23a1a, acc: 0xffd24a, ear: 'horse', horn: 1, tails: 1, size: 1.25, flame: 1, glow: 0xff7a2a, eye: 0xffff88 } },
+  hoakylan: { n: 'Hỏa Kỳ Lân', arch: 'yeu', at: 'charge', spd: 4.0, hp: 1, atk: 1, boss: 1, zone: [23, 8], yeu: 1, look: { yeu: 'ky', body: 0xc23a1a, acc: 0xffd24a, ear: 'horse', horn: 1, tails: 1, size: 1.25, flame: 1, glow: 0xff7a2a, eye: 0xffff88 } },
 
   oanhon: { n: 'Oan Hồn', arch: 'yeu', at: 'ranged', spd: 2.6, hp: 0.8, atk: 1.2, yeu: 1, look: { yeu: 'hon', body: 0xbfd8d0, acc: 0x7affd0, size: 1.05, ghost: 1, glow: 0x7affd0, eye: 0x0a2a20 } },
   cuongthi: { n: 'Cương Thi', arch: 'yeu', at: 'charge', spd: 2.6, hp: 1.4, atk: 1.3, yeu: 1, look: { yeu: 'cuong', body: 0x7f9a8a, acc: 0x3a2a5a, size: 1.05, hat: 1, eye: 0xff2a2a, hop: 1 } },
   cotma: { n: 'Cốt Ma', arch: 'yeu', at: 'melee', spd: 2.4, hp: 1.1, atk: 1.25, yeu: 1, look: { yeu: 'cot', body: 0xe8e2cf, acc: 0x4a4a52, size: 1.1, bony: 1, eye: 0x7affd0 } },
-  quyvuong: { n: 'U Minh Quỷ Vương', arch: 'yeu', at: 'ranged', spd: 2.6, hp: 1, atk: 1, boss: 1, yeu: 1, look: { yeu: 'quy', body: 0x2a1f3a, acc: 0x9a6aff, size: 1.2, horns: 1, eye: 0xff3a6a, glow: 0x9a6aff, robe: 1 } },
+  quyvuong: { n: 'U Minh Quỷ Vương', arch: 'yeu', at: 'ranged', spd: 2.6, hp: 1, atk: 1, boss: 1, zone: [22.5, 10], yeu: 1, look: { yeu: 'quy', body: 0x2a1f3a, acc: 0x9a6aff, size: 1.2, horns: 1, eye: 0xff3a6a, glow: 0x9a6aff, robe: 1 } },
 
   phongdieu: { n: 'Phong Điêu', arch: 'yeu', at: 'ranged', spd: 4.2, hp: 0.9, atk: 1.2, yeu: 1, look: { yeu: 'dieu', body: 0xd8e4f0, acc: 0x6a8ab0, size: 1.0, eye: 0xffd23a, bird: 'raptor' } },
   loithu: { n: 'Lôi Thú', arch: 'yeu', at: 'melee', spd: 3.8, hp: 1.2, atk: 1.25, yeu: 1, look: { yeu: 'loi', body: 0x3a4a8a, acc: 0xfff06a, ear: 'cat', tails: 1, size: 0.95, glow: 0xb8c8ff, eye: 0xfff06a, stripes: 1 } },
   khoiloi: { n: 'Thiên Binh Khôi Lỗi', arch: 'yeu', at: 'melee', spd: 2.0, hp: 1.9, atk: 1.3, yeu: 1, look: { yeu: 'khoi', body: 0xb8a070, acc: 0x4a6a9a, size: 1.05, rocky: 1, eye: 0x7ad7ff, glow: 0x7ad7ff } },
-  loilong: { n: 'Cửu Thiên Lôi Long', arch: 'yeu', at: 'ranged', spd: 3.4, hp: 1.05, atk: 1.15, boss: 1, yeu: 1, look: { yeu: 'long', body: 0x3a3fa8, acc: 0xfff06a, size: 1.15, horns: 1, whisker: 1, glow: 0xc8d0ff, eye: 0xffff88 } },
+  loilong: { n: 'Cửu Thiên Lôi Long', arch: 'yeu', at: 'ranged', spd: 3.4, hp: 1.05, atk: 1.15, boss: 1, zone: [21.5, 10], yeu: 1, look: { yeu: 'long', body: 0x3a3fa8, acc: 0xfff06a, size: 1.15, horns: 1, whisker: 1, glow: 0xc8d0ff, eye: 0xffff88 } },
 };
 
 // ---------- Vùng đất ----------
@@ -484,6 +485,7 @@ export const DAO_NAMES = ['Lăng Vân Tử', 'Thanh Dương Chân Nhân', 'Mộ 
 
 // ---------- Gacha ----------
 export const GACHA = {
+  star: 0.3, // mỗi sao linh thú trong bộ sưu tập: +% Công và Sinh lực
   beast: { cost: 160, rates: [0.60, 0.31, 0.08, 0.01], pitySSR: 50, pityUR: 160 },
   weapon: { cost: 120, rates: [0.60, 0.30, 0.085, 0.015], pityHi: 30, pityTop: 120 }, // Huyền, Địa, Thiên, Tiên
 };

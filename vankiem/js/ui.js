@@ -301,8 +301,8 @@ let q1Key = '';
 function q1Hud() {
   const el = $('q1'), show = G.q1.on && !G.duel; if (el.hidden === show) { el.hidden = !show; document.body.classList.toggle('hasq1', show); if (!show) { q1Key = ''; $('story').style.marginTop = ''; } } if (!show) return;
   const h = G.q1.hud(), k = h.b + h.t + h.d + !!G.q1.nav + $('story').hidden; if (k === q1Key) return; q1Key = k;
-  el.classList.toggle('ok', !!h.ok); el.classList.toggle('go', !!G.q1.nav); el.innerHTML = `<b>${esc(h.b)}</b><span>${esc(h.t)}${h.d ? ` <i>${h.d}</i>` : ''}</span>`;
-  $('story').style.marginTop = el.offsetHeight + 6 + 'px';
+  el.classList.toggle('ok', !!h.ok); el.classList.toggle('go', !!G.q1.nav); el.title = `${h.b}: ${h.t}`; el.innerHTML = `<b>${esc(h.b)}</b><span>${esc(h.t)}</span>${h.d ? `<i>${h.d}</i>` : ''}`;
+  $('story').style.marginTop = el.offsetHeight + 4 + 'px';
 }
 const q1Reward = q => [`${fmt(G.q1.exp(q))} Tu vi`, rewardText(q.r || {})].filter(Boolean).join(' · ');
 function q1Event(e) {
@@ -335,7 +335,7 @@ function storyHud() {
   if (!show) return;
   const k = S.quest.i + '|' + s.v + s.ready; if (k === storyKey) return; storyKey = k;
   el.classList.toggle('ok', s.ready);
-  el.innerHTML = `<b>${s.q.n}</b><span>${s.ready ? 'Hoàn thành! Bấm để nhận thưởng' : s.q.t + (s.goal > 1 ? ` (${fmt(s.v)}/${fmt(s.goal)})` : '')}</span>`;
+  el.title = `${s.q.n}: ${s.q.t}`; el.innerHTML = `<span>${s.ready ? 'Xong! Nhận thưởng' : s.q.t}</span>${!s.ready && s.goal > 1 ? `<i>${fmt(s.v)}/${fmt(s.goal)}</i>` : ''}`;
 }
 function talk(D) {
   if (!D || G.duel || $('modal').classList.contains('open')) return;
@@ -584,7 +584,7 @@ function itemModal(it) {
       <div class="card" style="margin-top:8px"><b>Cường hóa ${it.e}/${ENH_MAX}</b>
         ${it.e < ENH_MAX ? `<div class="muted">Tỉ lệ ${Math.round(c.rate * 100)}%${it.fs ? ` (đã cộng phúc duyên +${it.fs * 5}%)` : ''} · ${fmt(c.silver)} Bạc · ${c.iron} Tinh thiết (có ${fmt(S.silver)} / ${S.iron})</div><div class="muted">Mỗi cấp +10% chỉ số chính; mỗi 3 cấp một chỉ số phụ tăng. Thất bại không mất cấp, tích phúc duyên.</div>` : '<div class="muted">Đã cường hóa tối đa.</div>'}
         ${msg ? `<p style="margin:6px 0 0;font-weight:700;color:${msg.ok ? '#7aff9a' : '#ff8a7a'}">${msg.t}</p>` : ''}</div>
-      ${it.src === 'gacha' ? (() => { const rc = refineCost(it); return `<div class="card" style="margin-top:8px"><b>Tế luyện</b><div class="muted">Đồ từ Thần Binh Các có thể tế luyện để cấp đồ bằng cấp của bạn, giữ nguyên phẩm, cường hóa và thần thông.</div>${rc ? `<div class="row" style="margin-top:6px"><span class="grow muted">Cấp ${it.il} → ${S.lv} · ${fmt(rc.silver)} Bạc · ${rc.iron} Tinh thiết</span><button class="btn sm gold" data-a="ref" ${S.silver < rc.silver || S.iron < rc.iron ? 'disabled' : ''}>Tế luyện</button></div>` : '<div class="muted" style="margin-top:4px">Đã bằng cấp của bạn.</div>'}</div>`; })() : ''}
+      ${it.src === 'gacha' || it.g > 2 ? (() => { const rc = refineCost(it); return `<div class="card" style="margin-top:8px"><b>Tế luyện</b><div class="muted">Đồ từ Thần Binh Các và đồ cày từ Địa phẩm trở lên có thể tế luyện để cấp đồ bằng cấp của bạn, giữ nguyên phẩm, cường hóa và thần thông.</div>${rc ? `<div class="row" style="margin-top:6px"><span class="grow muted">Cấp ${it.il} → ${S.lv} · ${fmt(rc.silver)} Bạc · ${rc.iron} Tinh thiết</span><button class="btn sm gold" data-a="ref" ${S.silver < rc.silver || S.iron < rc.iron ? 'disabled' : ''}>Tế luyện</button></div>` : '<div class="muted" style="margin-top:4px">Đã bằng cấp của bạn.</div>'}</div>`; })() : ''}
       <div class="acts">
         <button class="btn ghost" data-a="lock">${it.lock ? 'Mở khóa' : 'Khóa'}</button>
         ${!equipped && !it.lock && !it.dv ? `<button class="btn red" data-a="salv">Phân giải (+${salvageValue(it).iron} Tinh thiết)</button>` : ''}
@@ -701,7 +701,7 @@ function pBeast(pb) {
     <p class="muted" style="margin-top:0">Linh thú xuất chiến chiến đấu bên cạnh bạn và cộng chỉ số. Mở ô 2 ở cấp 15, ô 3 ở cấp 30.</p>
     <div class="bst">${[0, 1, 2].map(i => { const id = S.team[i], b = id && BEAST_BY[id]; return i >= slots ? `<div class="bc no"><div style="aspect-ratio:1;display:grid;place-items:center" class="muted">Cấp ${i === 1 ? 15 : 30}</div></div>` : b ? `<button class="bc team" data-id="${b.id}" style="border-color:${CRAR[b.r].c}"><span class="r" style="color:${CRAR[b.r].c}">${CRAR[b.r].n}</span><img src="${beastImg(b)}" alt=""><div class="n">${b.n}</div><div class="st">${'★'.repeat(S.beasts[id].s)}</div></button>` : `<div class="bc"><div style="aspect-ratio:1;display:grid;place-items:center" class="muted">Trống</div></div>`; }).join('')}</div>
     <h3>Bộ sưu tập (${owned}/${BEASTS.length})</h3>
-    <p class="muted" style="margin-top:0">Mỗi sao của mọi linh thú sở hữu: +0,6% Công và Sinh lực.</p>
+    <p class="muted" style="margin-top:0">Mỗi sao của mọi linh thú sở hữu: +${String(GACHA.star).replace('.', ',')}% Công và Sinh lực.</p>
     <div class="bst">${BEASTS.slice().sort((a, b) => b.r - a.r).map(b => { const o = S.beasts[b.id]; return `<button class="bc ${o ? '' : 'no'} ${S.team.includes(b.id) ? 'team' : ''}" data-id="${b.id}" style="border-color:${o ? CRAR[b.r].c : ''}"><span class="r" style="color:${CRAR[b.r].c}">${CRAR[b.r].n}</span>${S.team.includes(b.id) ? '<span class="tm">Xuất</span>' : ''}${canStar(b.id) ? '<span class="dot" style="top:auto;bottom:6px">!</span>' : ''}<img src="${beastImg(b)}" alt=""><div class="n">${b.n}</div><div class="st">${o ? '★'.repeat(o.s) : 'Chưa có'}</div></button>`; }).join('')}</div>`;
   pb.onclick = e => { const b = e.target.closest('[data-id]'); if (b) beastModal(BEAST_BY[b.dataset.id]); };
 }
