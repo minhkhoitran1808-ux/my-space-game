@@ -2,6 +2,7 @@
 import { QI, VIEWS } from './void.js';
 import { breathe, breathR, medRate } from './med.js';
 import { initThapUi, thapCard, thapHud } from './thapui.js';
+import { thapReady } from './thap.js';
 import { initTribUi, openTribPrep, closeTribPrep, tribHud } from './tribui.js';
 import { DAN,
   ZONES, MOBS, SKILLS, SKILL_BY, ELEM, LINKS, LINK_WHEN, GUARDS, ULTS, REACTIONS, QI_MAX, BOOK_DROPS, PAGES_LEARN, TIER_MAX, tierCost, STORY, SLOTS, SLOT_BY, GRADES, STAT_NAMES, PCT_STATS, DIVINE, DIVINE_BY, BEASTS, BEAST_BY, CRAR,
@@ -427,6 +428,7 @@ function minimap() {
 function dots() {
   const n = readyCount();
   const d = document.querySelector('#nav [data-p=quest] .dot'); if (d) { d.hidden = !n; d.textContent = n; }
+  const tw = document.querySelector('#nav [data-p=map] .dot'); if (tw) { const k = S.lv >= TOWER_UNLOCK ? thapReady() : 0; tw.hidden = !k; tw.textContent = k; }
   const c = document.querySelector('#nav [data-p=char] .dot'); if (c) { const b = canBreak() || (S.lv >= DAN.lv && !S.dan.gift); c.hidden = !b; c.textContent = '!'; }
   const sd = document.querySelector('#nav [data-p=skill] .dot'); if (sd) { const k = S.skills; const n = SKILLS.some(x => canUpgrade(x.id)) || (k.slots.includes(null) && Object.keys(k.own).some(id => !k.slots.includes(id))); sd.hidden = !n; sd.textContent = '!'; }
   const bb = document.querySelector('#nav [data-p=beast] .dot'); if (bb) { const s = Object.keys(S.beasts).some(canStar); bb.hidden = !s; bb.textContent = '!'; }

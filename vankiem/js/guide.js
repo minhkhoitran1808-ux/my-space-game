@@ -15,6 +15,7 @@ const STEPS = [
   { k: 'goi', when: g => S.cnt.kills > 5 && !near(g, 8), done: () => S.cnt.pulls > 0, el: '[data-p=gacha]', t: ['Bạn có sẵn 10 vé Thần Binh. Mở Triệu hồi để dùng', 'Bạn có sẵn 10 vé Thần Binh. Mở Triệu hồi (G) để dùng'], max: 15 },
   { k: 'he', when: g => S.skills.slots.filter(Boolean).length > 1 && near(g, 9), done: () => S.cnt.react > 0, el: '.s2', t: ['Đánh hai chiêu khác hệ lên cùng một con để nổ phản ứng', 'Bấm 1 rồi 2: hai chiêu khác hệ lên cùng một con sẽ nổ phản ứng'], max: 15 },
   { k: 'auto', when: g => S.cnt.kills > 11 && !near(g, 8), done: g => g.auto, el: 'autoBtn', t: ['Muốn nghỉ tay thì chạm Tự động', 'Muốn nghỉ tay thì bấm T để tự động'], max: 12 },
+  { k: 'thap', when: g => S.lv >= 5 && g.mode !== 'tower' && !near(g, 8), done: g => S.tower.best > 0 || g.mode === 'tower', el: '[data-p=map]', t: ['Trấn Yêu Tháp đã mở. Vào Bản đồ để leo tháp lấy đồ và Linh thạch', 'Trấn Yêu Tháp đã mở. Mở Bản đồ (M) để leo tháp lấy đồ và Linh thạch'], max: 12 },
 ];
 
 let G, cur = null, T = 0, wait = 0, last = null, lit = null; const M = { walk: 0, dodge: false, eq: false };

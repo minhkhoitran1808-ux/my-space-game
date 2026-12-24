@@ -107,7 +107,8 @@ export function claimMile() { const t = thapState(), m = MILE[t.mc]; if (!m || a
 export const tribute = () => { const b = Math.min(bestFloor(), topFloor()); return { silver: Math.round(b * (20 + b * 2)), iron: Math.ceil(b * 0.6), an: Math.ceil(b / 10) }; };
 export function claimTribute() { const t = thapState(), d = dayKey(); if (t.day === d || !bestFloor()) return null; const r = tribute(); t.day = d; S.silver += r.silver; S.iron += r.iron; t.an += r.an; emit('equip'); saveLocal(); return r; }
 /** thưởng tuần Vô Tận: mỗi 5 tầng vượt đỉnh một mốc */
-export function claimWeek() { const t = thapState(), n = Math.floor(t.wb / 5); if (n <= t.wc) return null; const k = n - t.wc; t.wc = n; t.an += k * 15; S.iron += k * 40; emit('equip'); saveLocal(); return { an: k * 15, iron: k * 40 }; }
+export const WEEK = { an: 15, iron: 40 }; // mỗi mốc
+export function claimWeek() { const t = thapState(), n = Math.floor(t.wb / 5); if (n <= t.wc) return null; const k = n - t.wc; t.wc = n; t.an += k * WEEK.an; S.iron += k * WEEK.iron; emit('equip'); saveLocal(); return { an: k * WEEK.an, iron: k * WEEK.iron }; }
 // cửa hàng: toàn đồ cày, không có Linh thạch hay vé triệu hồi để tỉ trọng gacha không tăng
 export const SHOP = [
   { k: 'bo', n: 'Trang bị bộ ngẫu nhiên', an: 30, max: 3, give: () => { const it = rollSet(ri(0, 2), S.lv); addItem(it, false); return { it }; } },
