@@ -22,7 +22,7 @@ import { startMed, stopMed, tickMed, breathe, breathR } from './med.js';
 import { TVIEW } from './trib.js';
 import { VIEWS, VFOV } from './void.js';
 import { eye, sight, autoSees, dodged, watch, hint, fastOf } from './nedon.js';
-import { crescentGeo, crescentMat, sigilMesh, shieldMat, flyingSword, setOpacity, FXK, pooled, glowMat, warnDisc, warnLine, warnWave } from './fxlib.js';
+import { crescentGeo, crescentMat, sigilMesh, shieldMat, flyingSword, boltMesh, setOpacity, FXK, pooled, glowMat, warnDisc, warnLine, warnWave } from './fxlib.js';
 
 const V3 = THREE.Vector3;
 const _v = new V3(), _v2 = new V3();
@@ -492,7 +492,7 @@ export class Game {
     this.spawnT = 0;
     this.ruong.enter(); this.gorge.enter(); this.q1.enter();
     for (let i = 0; i < 10; i++) this.spawnMob(true);
-    this.warm(zi); emit('zone', zi);
+    this.warm(zi); SK.warmFx(this); emit('zone', zi);
   }
   // yêu thú của map này: nặn dần hình kỹ và yêu vương lúc máy rảnh để khi gặp không khựng; bỏ hình của map trước
   warm(zi) {
@@ -796,7 +796,7 @@ export class Game {
       const mesh = flyingSword(col);
       mesh.rotation.set(Math.PI + rnd(-0.12, 0.12), rnd(0, 6.28), rnd(-0.12, 0.12)); mesh.position.set(x, gy + 14, z); mesh.visible = false;
       this.scene.add(mesh);
-      this.fx.push({ kind: 'sword', mesh, col, t: -i * 0.07 - 0.25, x, z, gy, src: u, mul, cosmetic, el: o.el });
+      this.fx.push({ kind: 'sword', mesh, col, t: -i * 0.07 - 0.25, x, z, gy, src: u, mul, cosmetic, el: o.el, aim: !cosmetic && i < N * (o.aim || 0) ? { c, R } : null });
     }
     this.ring(c, col, R + 0.2, 0.9, 0.25);
   }
@@ -810,10 +810,10 @@ export class Game {
     mesh.scale.setScalar(s); mesh.renderOrder = 7; this.scene.add(mesh);
     this.fx.push({ kind: 'slash', mesh, t: 0, dur: crit ? 0.2 : 0.14, s });
   }
-  goldShield(u) {
-    const mesh = new THREE.Mesh(fxg('shield', () => new THREE.IcosahedronGeometry(1.25, 4)), shieldMat(0xffc84a));
+  goldShield(u, col = 0xffc84a) {
+    const mesh = new THREE.Mesh(fxg('shield', () => new THREE.IcosahedronGeometry(1.25, 4)), shieldMat(col));
     mesh.position.copy(u.pos); this.scene.add(mesh);
-    const sg = sigilMesh(0xffc84a, 2.2); sg.position.set(u.pos.x, this.ground(u.pos.x, u.pos.z) + 0.07, u.pos.z); this.scene.add(sg);
+    const sg = sigilMesh(col, 2.2); sg.position.set(u.pos.x, this.ground(u.pos.x, u.pos.z) + 0.07, u.pos.z); this.scene.add(sg);
     this.fx.push({ kind: 'sigil', mesh: sg, t: 0, dur: 1.1, spin: -2 });
     this.fx.push({ kind: 'shield', mesh, u, t: 0 });
   }
@@ -826,8 +826,7 @@ export class Game {
   lightning(p, col = 0xd0b8ff) {
     const pts = []; let x = p.x + rnd(-2, 2), z = p.z + rnd(-2, 2);
     for (let i = 0; i <= 8; i++) { const k = i / 8; pts.push(new V3(x + (p.x - x) * k + rnd(-0.6, 0.6) * (1 - k), p.y + 14 * (1 - k), z + (p.z - z) * k + rnd(-0.6, 0.6) * (1 - k))); }
-    const g = new THREE.BufferGeometry().setFromPoints(pts);
-    const mesh = new THREE.Line(g, pooled('line', () => new THREE.LineBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending }), m => { m.color.set(col); m.opacity = 1; }));
+    const mesh = boltMesh(pts, col, 0.13);
     this.scene.add(mesh);
     this.fx.push({ kind: 'bolt', mesh, t: 0, own: true });
     this.parts.emit(p.x, p.y + 0.3, p.z, { n: 18, col, col2: 0xffffff, spd: 6, life: 0.4, size: 0.3 });
@@ -1211,7 +1210,7 @@ export class Game {
       if (Math.random() < 0.6) this.parts.emit(u.pos.x, u.pos.y + 0.9, u.pos.z, { n: 2, col: u.isPlayer ? this.weaponGlow() : 0xffb0b0, spd: 0.5, life: 0.35, size: 0.35, grav: 0, up: 0 });
     } else if (move && u.castT <= 0 && !held) {
       if (this.mode === 'zone' && this.world.map?.wet(u.pos.x, u.pos.z)) { u.slowT = Math.max(u.slowT, 0.05); if (Math.random() < dt * 9) this.parts.emit(u.pos.x, u.pos.y + 0.75, u.pos.z, { n: 4, col: 0xdff6ff, col2: 0xffffff, spd: 1.8, up: 2.4, life: 0.4, size: 0.16 }); }
-      const sp = 6.2 * (u.atkT >= 0 ? 0.25 : 1) * (u.slowT > 0 ? 0.6 : 1) * (u.spinT > 0 ? 0.75 : 1) * (u.webbed ? 0.4 : 1);
+      const sp = 6.2 * (u.atkT >= 0 ? 0.25 : 1) * (u.slowT > 0 ? 0.6 : 1) * (u.spinT > 0 ? 0.75 : 1) * (u.webbed ? 0.4 : 1) * (u.swiftT > 0 ? u.swiftP.spd : 1);
       const ice = this.mode === 'zone' && this.world.map?.ice?.(u.pos.x, u.pos.z);
       if (ice) { (u.iv ||= new V3()).lerp(_v.copy(move).multiplyScalar(sp * 1.28), Math.min(1, dt * 2.3)); u.pos.addScaledVector(u.iv, dt); if (Math.random() < dt * 14) this.parts.emit(u.pos.x, u.pos.y + 0.08, u.pos.z, { n: 2, col: 0xeaf8ff, spd: 0.9, up: 0.7, life: 0.4, size: 0.12 }); u.icy = 1; } // mặt băng: nhanh hơn, nhưng đổi hướng phải trượt một đoạn
       else { u.pos.addScaledVector(move, sp * dt); if (u.icy) { u.icy = 0; u.iv.set(0, 0, 0); } else u.iv?.copy(move).multiplyScalar(sp); }
@@ -1801,6 +1800,7 @@ export class Game {
         done = u.shieldT <= 0 || u.dead || !this.units.includes(u);
       } else if (f.kind === 'sword') {
         if (f.t >= 0) {
+          if (f.aim) { const L = this.foes(f.src).filter(o => d2(o.pos, f.aim.c) < f.aim.R + 3), o = L.length && pick(L); f.aim = null; if (o) { f.x = o.pos.x + rnd(-0.5, 0.5); f.z = o.pos.z + rnd(-0.5, 0.5); f.gy = this.ground(f.x, f.z); f.mesh.position.set(f.x, f.gy + 14, f.z); } }
           f.mesh.visible = true;
           const k = Math.min(1, f.t / 0.22);
           f.mesh.position.y = f.gy + 14 * (1 - k * k) + 0.2;

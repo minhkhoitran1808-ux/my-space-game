@@ -1,9 +1,10 @@
 // Vân Kiếm Lục — tâm pháp: thi triển chiêu, dấu ngũ hành, phản ứng tổ hợp, chiêu nối, tuyệt kỹ
 import * as THREE from 'three';
-import { ELEM, SKILLS, SKILL_BY, LINKS, GUARDS, ULTS, REACTIONS, QI_MAX, BREAK, SHIELD, ZONES } from './data.js';
+import { ELEM, SKILLS, SKILL_BY, LINKS, LINK_CD, GUARDS, ULTS, REACTIONS, QI_MAX, BREAK, SHIELD, ZONES, TIER_MUL, BURN, skillParams } from './data.js';
 import { S, emit, rnd, track, discover } from './state.js';
 import { sfx, vib } from './audio.js';
-import { crescentGeo, crescentMat, sigilMesh, flyingSword, setOpacity, FXK, pooled, glowMat, warnDisc, warnLine } from './fxlib.js';
+import { chieuMoi } from './chieumoi.js';
+import { crescentGeo, crescentMat, sigilMesh, shieldMat, flyingSword, boltMesh, setOpacity, FXK, pooled, glowMat, warnDisc, warnLine } from './fxlib.js';
 
 const V3 = THREE.Vector3;
 const LINK_T = 2.5;
@@ -42,8 +43,20 @@ export function ultOf(slots) {
 // THI TRIỂN
 // ======================================================================
 // slot: 0..3 | 'guard' | 'ult'
+// bấm sớm một chút (đang ra chiêu khác, đang lướt, sắp hồi xong) thì chiêu được nhớ lại và tự ra ngay khi có thể
+const BUF_T = 0.35;
+function waitCd(u, slot, cd) { if (u.isPlayer && cd > 0 && cd < BUF_T) u.buf = { slot, t: BUF_T }; return false; }
+function tickBuf(g, u, dt) {
+  const b = u.buf; if (!b) return;
+  if (u.dead || g.auto || u.fly || g.med || (b.t -= dt) <= 0) { u.buf = null; return; }
+  if (!g.canAct(u) || u.wind) return;
+  const left = b.t; castSlot(g, u, b.slot);
+  if (u.buf) u.buf.t = left; // vẫn chưa ra được: giữ nguyên hạn chờ cũ
+}
 export function castSlot(g, u, slot) {
-  if (!u || !g.canAct(u)) return false;
+  if (!u) return false;
+  if (!g.canAct(u)) { if (u.isPlayer && !u.dead && !g.auto) u.buf = { slot, t: BUF_T }; return false; }
+  u.buf = null;
   const kit = kitOf(u);
   u.cds ||= {}; u.links ||= {};
   const spell = u.st.skill || 0;
@@ -62,12 +75,12 @@ export function castSlot(g, u, slot) {
   }
   if (slot === 'guard') {
     const id = kit.guard, G = GUARDS.find(x => x.id === id);
-    if (!G) { if (u.isPlayer) emit('toast', 'Kim Quang Hộ Thể mở ở cấp 12'); return false; }
-    if ((u.cds[id] || 0) > 0) return false;
+    if (!G) { if (u.isPlayer) emit('toast', `${GUARDS[0].n} mở ở cấp ${GUARDS[0].lv}`); return false; }
+    if ((u.cds[id] || 0) > 0) return waitCd(u, slot, u.cds[id]);
     if (u.mp < G.mp) { if (u.isPlayer) emit('toast', 'Không đủ linh lực'); return false; }
     u.mp -= G.mp; u.cds[id] = G.cd * (1 - (u.st.cdr || 0) / 100); u.atkT = -1;
     if (u.isPlayer) track('skills');
-    GUARD[id](g, u, mkCtx(g, u, G.mul * (1 + spell / 100), null, 4));
+    GUARD[id](g, u, mkCtx(g, u, G.mul * (1 + spell / 100), G.el || null, 4, G.p));
     if (u.isPlayer) sfx('guard');
     if (u.isPlayer) g.netFx('sk', { id: 'guard:' + id });
     return true;
@@ -78,11 +91,11 @@ export function castSlot(g, u, slot) {
   // chiêu nối đang sáng: không tốn hồi chiêu, không tốn linh lực
   if (u.links[id] > 0 && sk.link) {
     if (wind(g, u, slot, 'link:' + sk.link.to, 14)) { u.links[id] += 0.8; return true; }
-    delete u.links[id];
+    delete u.links[id]; (u.linkCd ||= {})[id] = LINK_CD[sk.link.after]; // nghỉ một lúc mới sáng lại, để chiêu nối không tự nuôi nhau
     const L = LINKS[sk.link.to];
     u.atkT = -1;
     aim(g, u, 14);
-    const ctx = mkCtx(g, u, L.mul * (1 + spell / 100) * tierMul(kit, id), L.el, 14);
+    const ctx = mkCtx(g, u, L.mul * (1 + spell / 100) * tierMul(kit, id), L.el, 14, L.p);
     LINK[sk.link.to](g, u, ctx);
     if (u.isPlayer) sfx('link', L.el);
     u.qi = Math.min(QI_MAX, (u.qi || 0) + 5);
@@ -93,20 +106,22 @@ export function castSlot(g, u, slot) {
     emit('linkCast', sk.link.to);
     return true;
   }
-  if ((u.cds[id] || 0) > 0) return false;
+  if ((u.cds[id] || 0) > 0) return waitCd(u, slot, u.cds[id]);
   if (u.mp < sk.mp) { if (u.isPlayer) emit('toast', 'Không đủ linh lực'); return false; }
   if (wind(g, u, slot, id, sk.rng + 2)) return true;
   u.mp -= sk.mp; u.cds[id] = sk.cd * (1 - (u.st.cdr || 0) / 100);
   u.atkT = -1;
   if (u.isPlayer) track('skills');
   aim(g, u, sk.rng + 2);
-  const ctx = mkCtx(g, u, sk.mul * (1 + spell / 100) * tierMul(kit, id), sk.el, sk.rng);
+  const ctx = mkCtx(g, u, sk.mul * (1 + spell / 100) * tierMul(kit, id), sk.el, sk.rng, paramsOf(g, kit, sk)); ctx.id = id;
   CAST[id](g, u, ctx);
   if (u.isPlayer) sfx('cast', sk.el);
   if (u.isPlayer) g.netFx('sk', { id, ...pos(ctx) });
   return true;
 }
-const tierMul = (kit, id) => 1 + 0.12 * ((kit.tier ? kit.tier(id) : 1) - 1);
+// luận kiếm dùng dạng gốc của chiêu, để vùng báo trước luôn đúng với chỗ trúng đòn
+const paramsOf = (g, kit, sk) => skillParams(sk, g.duel || !kit.tier ? 1 : kit.tier(sk.id));
+const tierMul = (kit, id) => 1 + TIER_MUL * ((kit.tier ? kit.tier(id) : 1) - 1);
 const pos = ctx => ({ x: +ctx.c.x.toFixed(2), z: +ctx.c.z.toFixed(2) });
 function aim(g, u, range) {
   if (u.wound) { u.yaw = u.wound.yaw; u._tgt = u.wound.tgt; return; } // đã khoá hướng lúc vận công
@@ -114,11 +129,11 @@ function aim(g, u, range) {
   if (t) u.yaw = Math.atan2(t.pos.x - u.pos.x, t.pos.z - u.pos.z);
   u._tgt = t;
 }
-function mkCtx(g, u, mul, el, range) {
+function mkCtx(g, u, mul, el, range, p = {}) {
   const t = u._tgt;
-  if (u.wound) return { mul: mul * 1.5, el, t, c: u.wound.c.clone(), cos: false, locked: true };
+  if (u.wound) return { mul: mul * 1.5, el, t, p, c: u.wound.c.clone(), cos: false, locked: true };
   const c = t ? t.pos.clone() : u.pos.clone().addScaledVector(fwd(u.yaw), Math.min(range, 7));
-  return { mul, el, t, c, cos: false };
+  return { mul, el, t, c, p, cos: false };
 }
 // đối thủ trực tuyến: chỉ vẽ hiệu ứng, không gây sát thương
 // chiêu đã báo trước thì khó trúng hơn, nên trúng được thì mạnh gấp rưỡi (mkCtx)
@@ -127,6 +142,8 @@ function mkCtx(g, u, mul, el, range) {
 const ZONES_D = {
   kiemkhi: ['line', 14, 3.2], vankiem: ['at', 3.8, 0, 0.7], tuloi: ['line', 11.5, 2], hanbang: ['self', 4.7], toanphong: ['self', 3.7, 0, 0.6], lietdiem: ['at', 3.2, 0, 0.42], loidon: ['line', 10, 4], hoalong: ['fan', 11.5, 2], phongdon: ['line', 9, 4.4], suongtoa: ['at', 4.2],
   'link:tamlien': ['fan', 14, 3.2, 0, 0.38], 'link:loidinh': ['at', 3.2, 0, 0.1], 'link:bangphong': ['self', 6.2], 'link:longviem': ['at', 4.2, 0, 0.25], 'link:phonganh': ['at', 3.4, 0, 0.3], 'link:phongthang': ['self', 4.7],
+  thienloi: ['at', 2.4, 0, 1.6], xichviem: ['fan', 7, 2.6, 1.05, 0.3], bangxuyen: ['line', 12.5, 3.6, 0.4], phongnhan: ['fan', 9.6, 2.4, 1.1, 0.35], ngukiem: ['at', 2.4, 0, 2],
+  'link:cukiem': ['at', 3.6, 0, 0.42], 'link:hoahoan': ['self', 6.6, 0, 0.5], 'link:loianh': ['at', 3], 'link:bangliet': ['at', 5.4, 0, 0.35],
   'ult:kiem': ['self', 7.4, 0, 0.8], 'ult:loi': ['at', 2.6], 'ult:bang': ['self', 8, 0, 0.6], 'ult:hoa': ['line', 17, 5.4, 0.3], 'ult:phong': ['self', 5.2, 0, 0.6], tia: ['at', 2.6],
 };
 export const windOf = id => id === 'ult:loi' ? 0.2 : id.startsWith('ult:') ? 0.6 : 0.42;
@@ -154,6 +171,7 @@ function wind(g, u, slot, id, range) {
 // lướt giữa lúc vận công thì huỷ chiêu, chiêu đó phải chờ một nhịp mới dùng lại được
 export function unwind(g, u) { const w = u.wind; if (!w) return; w.off = true; u.wind = null; u.castT = 0; if (!w.id.includes(':')) u.cds[w.id] = Math.max(u.cds[w.id] || 0, 1.2); if (u.isPlayer) g.netFx('warnoff'); }
 export function tickWind(g, u, dt, held) {
+  if (u.buf) tickBuf(g, u, dt);
   const w = u.wind; if (!w) return; if (u.dead || held || !g.duel || g.duel.over) { unwind(g, u); return; }
   u.yaw = w.yaw; if ((w.t -= dt) > 0) return; u.wind = null; u.castT = 0; u.wound = w; try { castSlot(g, u, w.slot); } finally { u.wound = null; }
 }
@@ -161,13 +179,13 @@ export function castFx(g, u, m) {
   const id = String(m.id || '');
   const c = new V3(+m.x || u.pos.x, 0, +m.z || u.pos.z);
   if (Number.isFinite(+m.x)) u.yaw = Math.atan2(c.x - u.pos.x, c.z - u.pos.z) || u.yaw;
-  const ctx = { mul: 0, el: null, t: null, c, cos: true };
+  const ctx = { mul: 0, el: null, t: null, c, p: {}, cos: true };
   const [kind, key] = id.includes(':') ? id.split(':') : ['sk', id];
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
-  if (kind === 'sk' && has(CAST, key)) { ctx.el = SKILL_BY[key].el; CAST[key](g, u, ctx); }
-  else if (kind === 'link' && has(LINK, key)) { ctx.el = LINKS[key].el; LINK[key](g, u, ctx); }
+  if (kind === 'sk' && has(CAST, key)) { ctx.el = SKILL_BY[key].el; ctx.p = skillParams(SKILL_BY[key]); CAST[key](g, u, ctx); }
+  else if (kind === 'link' && has(LINK, key)) { ctx.el = LINKS[key].el; ctx.p = LINKS[key].p || {}; LINK[key](g, u, ctx); }
   else if (kind === 'ult' && has(ULT, key)) { ctx.el = key; ULT[key](g, u, ctx); }
-  else if (kind === 'guard' && has(GUARD, key)) GUARD[key](g, u, ctx);
+  else if (kind === 'guard' && has(GUARD, key)) { const G = GUARDS.find(x => x.id === key); ctx.el = G.el || null; ctx.p = G.p; GUARD[key](g, u, ctx); }
 }
 
 // gây sát thương mang hệ (bỏ qua nếu chỉ là hiệu ứng)
@@ -191,38 +209,49 @@ function arc(g, a, b, col, dur = 0.22) {
     const k = i / n, j = i === 0 || i === n ? 0 : 0.45;
     pts.push(new V3(a.x + (b.x - a.x) * k + rnd(-j, j), a.y + (b.y - a.y) * k + rnd(-j, j), a.z + (b.z - a.z) * k + rnd(-j, j)));
   }
-  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), pooled('line', () => new THREE.LineBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending }), m => { m.color.set(col).multiplyScalar(FXK); m.opacity = 1; }));
+  const line = boltMesh(pts, col, 0.07);
   fx(g, line, (f, dt) => { f.mesh.material.opacity = 1 - f.t / dur; return f.t >= dur; }, true);
 }
 const spikeGeo = () => once('spike', () => { const c = new THREE.ConeGeometry(0.3, 1.7, 5); c.translate(0, 0.85, 0); return c; });
-const iceMat = () => pooled('ice', () => new THREE.MeshToonMaterial({ color: 0xd8f6ff, emissive: 0x2f7fa8, transparent: true }), m => { m.opacity = 0.92; });
+// gai băng: cả cụm là một lưới nhân bản, vẽ bằng một lệnh. at(i) trả về { x, z, d, s }: chỗ mọc (so với c), trễ, cỡ
+const SPIKE_N = 40, _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new V3(), _s = new V3();
+const spikePool = [];
+function spikeMesh() {
+  let m = spikePool.pop();
+  if (!m) {
+    const mat = new THREE.MeshToonMaterial({ color: 0xd8f6ff, emissive: 0x2f7fa8, transparent: true }); mat.__keep = true;
+    m = new THREE.InstancedMesh(spikeGeo(), mat, SPIKE_N); m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    m.userData.free = () => { if (m.__idle) return; m.__idle = true; if (spikePool.length < 12) spikePool.push(m); else { m.dispose(); mat.dispose(); } };
+  }
+  m.__idle = false; m.visible = true; m.material.opacity = 0.92; return m;
+}
+function spikes(g, c, n, at, hold = 0.65) {
+  n = Math.min(n, SPIKE_N);
+  const mesh = spikeMesh(), y0 = g.ground(c.x, c.z), list = []; let end = 0;
+  mesh.position.set(c.x, y0, c.z); mesh.count = n;
+  for (let i = 0; i < n; i++) {
+    const a = at(i), o = { x: a.x, z: a.z, y: g.ground(c.x + a.x, c.z + a.z) - y0 - 0.1, d: a.d || 0, s: a.s || 1, h: rnd(0.7, 1.3) * (a.s || 1), q: new THREE.Quaternion().setFromEuler(_e.set(rnd(-0.35, 0.35), rnd(0, 6), rnd(-0.35, 0.35))) };
+    list.push(o); end = Math.max(end, o.d);
+  }
+  const T = hold + 0.3 + end;
+  const lay = t0 => {
+    for (let i = 0; i < n; i++) {
+      const o = list[i], t = t0 - o.d, k = t < 0 ? 0.001 : t < 0.12 ? t / 0.12 : t < hold ? 1 : Math.max(0.001, 1 - (t - hold) / 0.3);
+      mesh.setMatrixAt(i, _m4.compose(_p.set(o.x, o.y, o.z), o.q, _s.set(t < 0 ? 0.001 : o.s, o.h * k, t < 0 ? 0.001 : o.s)));
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  };
+  lay(0);
+  fx(g, mesh, f => { lay(f.t); mesh.material.opacity = 0.92 * Math.min(1, Math.max(0, (T + 0.1 - f.t) / 0.3)); return f.t > T; });
+}
 // một vòng gai băng mọc lên rồi lún xuống
 function iceSpikes(g, c, n, r0, r1, big = 1) {
-  const grp = new THREE.Group(), m = iceMat();
-  grp.position.set(c.x, g.ground(c.x, c.z), c.z);
-  const list = [];
-  for (let i = 0; i < n; i++) {
-    const a = i / n * Math.PI * 2 + rnd(-0.2, 0.2), r = rnd(r0, r1);
-    const s = new THREE.Mesh(spikeGeo(), m);
-    s.position.set(Math.cos(a) * r, -0.1, Math.sin(a) * r);
-    s.rotation.set(rnd(-0.35, 0.35), rnd(0, 6), rnd(-0.35, 0.35));
-    s.userData.h = rnd(0.7, 1.3) * big; s.userData.d = rnd(0, 0.1); s.scale.set(big, 0.01, big);
-    grp.add(s); list.push(s);
-  }
-  fx(g, grp, (f) => {
-    for (const s of list) {
-      const t = f.t - s.userData.d;
-      const k = t < 0 ? 0.01 : t < 0.12 ? t / 0.12 : t < 0.65 ? 1 : Math.max(0.01, 1 - (t - 0.65) / 0.3);
-      s.scale.y = s.userData.h * k;
-    }
-    m.opacity = 0.92 * Math.min(1, Math.max(0, (1.05 - f.t) / 0.3));
-    return f.t > 1.05;
-  });
+  spikes(g, c, n, i => { const a = i / n * Math.PI * 2 + rnd(-0.2, 0.2), r = rnd(r0, r1); return { x: Math.cos(a) * r, z: Math.sin(a) * r, d: rnd(0, 0.1), s: big }; });
   g.parts.emit(c.x, g.ground(c.x, c.z) + 0.4, c.z, { n: 30 * big, col: 0xbfefff, col2: 0xffffff, spd: 6 * big, life: 0.6, size: 0.3, flat: true });
 }
 // lốc xoáy: hai lớp trụ xoắn quay ngược chiều
 function whirlMat(col) {
-  return new THREE.ShaderMaterial({
+  return pooled('whirl', () => new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true,
     uniforms: { uC: { value: new THREE.Color(col) }, uT: { value: 0 }, uOp: { value: 1 } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -232,7 +261,7 @@ function whirlMat(col) {
         float fade = sin(vUv.y * 3.14159) * (0.4 + 0.6 * vUv.y);
         float a = band * fade * uOp * 0.75;
         gl_FragColor = vec4(uC * ${FXK.toFixed(1)} * a, a); }`,
-  });
+  }), m => { const U = m.uniforms; U.uC.value.set(col); U.uT.value = 0; U.uOp.value = 0; });
 }
 const whirlGeo = () => once('whirl', () => { const c = new THREE.CylinderGeometry(1, 0.45, 1, 28, 4, true); c.translate(0, 0.5, 0); return c; });
 function whirl(g, follow, c, col, dur, r, h, upd) {
@@ -272,17 +301,22 @@ const talismanTex = () => once('tal', () => {
   return new THREE.CanvasTexture(c);
 });
 
+const talisman = () => new THREE.Mesh(once('talG', () => new THREE.PlaneGeometry(0.42, 0.84)), pooled('tal', () => new THREE.MeshBasicMaterial({ map: talismanTex(), side: THREE.DoubleSide, transparent: true }), m => { m.opacity = 1; }));
+
 // ======================================================================
 // CHIÊU THƯỜNG
 // ======================================================================
 const CAST = {
   kiemkhi(g, u, ctx) {
     u.castT = 0.32; u.state.mode = 'atk'; u.combo = 2; u.atkT = 0; u.atkDur = 0.32; u.hitDone = true;
-    g.wave(u, ctx.mul, 1, ctx.cos, 'kiem');
+    g.wave(u, ctx.mul, ctx.p.size, ctx.cos, 'kiem');
+    if (!ctx.p.back) return;
+    const w = g.projs[g.projs.length - 1]; // bay hết tầm thì quay đầu
+    later(g, 0.5, () => { if (!g.projs.includes(w)) return; w.vel.negate(); w.mesh.rotation.y += Math.PI; w.hit.clear(); w.mul *= ctx.p.back; w.life = 0.6; });
   },
   vankiem(g, u, ctx) {
     u.castT = 0.6;
-    g.swordRain(u, ctx.c, ctx.mul, ctx.cos, { el: 'kiem' });
+    g.swordRain(u, ctx.c, ctx.mul, ctx.cos, { el: 'kiem', n: ctx.p.n, r: ctx.p.r, aim: ctx.p.aim });
   },
   tuloi(g, u, ctx) {
     u.castT = 0.35;
@@ -291,7 +325,7 @@ const CAST = {
     orb.add(new THREE.Mesh(once('orbB', () => new THREE.SphereGeometry(0.42, 14, 10)), addMat(col, 0.75)));
     orb.add(new THREE.Mesh(once('orbS', () => new THREE.SphereGeometry(0.2, 10, 8)), addMat(0xffffff, 1)));
     orb.position.copy(u.pos).addScaledVector(dir, 1.1); orb.position.y += 1.1;
-    const vel = dir.clone().multiplyScalar(19);
+    const vel = dir.clone().multiplyScalar(19), P = ctx.p, home = ctx.cos || ctx.locked ? null : ctx.t;
     let boom = false;
     const explode = (p, tgt) => {
       boom = true;
@@ -300,14 +334,16 @@ const CAST = {
       if (!tgt) return;
       hit(g, u, tgt, ctx);
       // phóng điện sang 2 kẻ gần nhất
-      const others = g.foes(u).filter(o => o !== tgt && d2(o.pos, tgt.pos) < 6.5).sort((a, b) => d2(a.pos, tgt.pos) - d2(b.pos, tgt.pos)).slice(0, 2);
+      const others = g.foes(u).filter(o => o !== tgt && d2(o.pos, tgt.pos) < P.chainR).sort((a, b) => d2(a.pos, tgt.pos) - d2(b.pos, tgt.pos)).slice(0, P.chain);
       for (const o of others) {
         arc(g, new V3(tgt.pos.x, tgt.pos.y + tgt.h * 0.55, tgt.pos.z), new V3(o.pos.x, o.pos.y + o.h * 0.55, o.pos.z), col);
-        hit(g, u, o, ctx, ctx.mul * 0.6);
+        hit(g, u, o, ctx, ctx.mul * P.chainMul);
       }
+      if (P.echo) { const c = tgt.pos.clone(); later(g, 0.4, () => { ring(g, c, 0xffffff, P.echoR, 0.35); ring(g, c, col, P.echoR * 1.2, 0.45); g.parts.emit(c.x, g.ground(c.x, c.z) + 1, c.z, { n: 26, col, col2: 0xffffff, spd: 9, life: 0.4, size: 0.3, flat: true }); for (const o of foesNear(g, u, c, P.echoR)) hit(g, u, o, ctx, ctx.mul * P.echo); }); }
     };
     fx(g, orb, (f, dt) => {
       if (boom) return true;
+      if (home && !home.dead) { const x = home.pos.x - orb.position.x, z = home.pos.z - orb.position.z, l = Math.hypot(x, z) || 1, k = Math.min(1, dt * 7); vel.x += (x / l * 19 - vel.x) * k; vel.z += (z / l * 19 - vel.z) * k; }
       orb.position.addScaledVector(vel, dt);
       orb.rotation.y += dt * 10; orb.scale.setScalar(1 + Math.sin(f.t * 40) * 0.12);
       if (Math.random() < 0.8) g.parts.emit(orb.position.x, orb.position.y, orb.position.z, { n: 2, col, spd: 1.5, life: 0.25, size: 0.28, grav: 0, up: 0 });
@@ -321,28 +357,33 @@ const CAST = {
   hanbang(g, u, ctx) {
     u.castT = 0.4;
     const c = u.pos.clone();
-    iceSpikes(g, c, 14, 1.2, 4.2);
-    sigil(g, c, ELEM.bang.c, 2.6, 0.9, 1.5);
-    ring(g, c, ELEM.bang.c, 5, 0.5);
-    for (const o of foesNear(g, u, c, 4.5)) hit(g, u, o, ctx, ctx.mul, { st: 2, kb: new V3(o.pos.x - c.x, 0, o.pos.z - c.z).normalize().multiplyScalar(2) });
+    const P = ctx.p, bloom = k => {
+      iceSpikes(g, c, Math.round(3.1 * P.r), 1.2, P.r - 0.3);
+      ring(g, c, ELEM.bang.c, P.r + 0.5, 0.5);
+      for (const o of foesNear(g, u, c, P.r)) hit(g, u, o, ctx, ctx.mul * k, { st: P.st, kb: new V3(o.pos.x - c.x, 0, o.pos.z - c.z).normalize().multiplyScalar(2) });
+    };
+    sigil(g, c, ELEM.bang.c, 2.6, P.again ? 1.4 : 0.9, 1.5);
+    bloom(1); if (P.again) later(g, 0.5, () => bloom(P.again));
     if (u.isPlayer) g.shake = Math.max(g.shake, 0.2);
   },
   toanphong(g, u, ctx) {
     // xoáy theo người, vẫn di chuyển được
-    whirl(g, u, u.pos, ELEM.phong.c, 1.2, 2.3, 2.3, {
-      every: 0.2, fn: c => { for (const o of foesNear(g, u, c, 3.5)) hit(g, u, o, ctx, ctx.mul, { kb: new V3(c.x - o.pos.x, 0, c.z - o.pos.z).normalize().multiplyScalar(1.5) }); },
+    const P = ctx.p;
+    whirl(g, u, u.pos, ELEM.phong.c, P.dur, 2.3, 2.3, {
+      every: P.every, fn: c => { for (const o of foesNear(g, u, c, P.r)) hit(g, u, o, ctx, ctx.mul, { kb: new V3(c.x - o.pos.x, 0, c.z - o.pos.z).normalize().multiplyScalar(1.5) }); },
     });
-    u.spinT = 1.2;
+    u.spinT = P.dur;
+    if (P.end) later(g, P.dur, () => { if (u.dead) return; ring(g, u.pos, ELEM.phong.c, P.r + 1.5, 0.45); ring(g, u.pos, 0xffffff, P.r + 0.6, 0.3); g.parts.emit(u.pos.x, u.pos.y + 0.8, u.pos.z, { n: 40, col: ELEM.phong.c, col2: 0xffffff, spd: 10, life: 0.45, size: 0.35, flat: true }); for (const o of foesNear(g, u, u.pos, P.r + 1)) hit(g, u, o, ctx, ctx.mul * P.end, { kb: new V3(o.pos.x - u.pos.x, 0, o.pos.z - u.pos.z).normalize().multiplyScalar(6) }); });
   },
   lietdiem(g, u, ctx) {
     u.castT = 0.35;
-    const c = ctx.c.clone(); c.y = g.ground(c.x, c.z);
+    const P = ctx.p, throwAt = (c, dmg, big, T) => {
+    c.y = g.ground(c.x, c.z);
     const p0 = u.pos.clone(); p0.y += 1.3;
-    const card = new THREE.Mesh(once('talG', () => new THREE.PlaneGeometry(0.42, 0.84)), pooled('tal', () => new THREE.MeshBasicMaterial({ map: talismanTex(), side: THREE.DoubleSide, transparent: true }), m => { m.opacity = 1; }));
+    const card = talisman();
     const glow = new THREE.Mesh(once('talGl', () => new THREE.PlaneGeometry(0.9, 1.4)), addMat(ELEM.hoa.c, 0.5));
     card.add(glow); glow.position.z = -0.01;
-    card.position.copy(p0);
-    const T = 0.42;
+    card.position.copy(p0); card.scale.setScalar(big);
     fx(g, card, (f) => {
       const k = Math.min(1, f.t / T);
       card.position.lerpVectors(p0, c, k); card.position.y += Math.sin(k * Math.PI) * 2.4 + (1 - k) * 0.2;
@@ -350,17 +391,21 @@ const CAST = {
       g.parts.emit(card.position.x, card.position.y, card.position.z, { n: 2, col: ELEM.hoa.c, col2: 0xffe08a, spd: 1, life: 0.3, size: 0.3, grav: -1 });
       if (k < 1) return false;
       // nổ
-      sigil(g, c, 0xff5a2a, 2.4, 0.9, -2);
-      ring(g, c, ELEM.hoa.c, 3.6, 0.45);
-      g.parts.emit(c.x, c.y + 0.4, c.z, { n: 50, col: ELEM.hoa.c, col2: 0xffe08a, spd: 7, up: 4, life: 0.7, size: 0.45, grav: -1 });
-      for (const o of foesNear(g, u, c, 3)) hit(g, u, o, ctx);
+      if (big === 1) sigil(g, c, 0xff5a2a, 2.4, 0.9, -2);
+      ring(g, c, ELEM.hoa.c, P.r * big + 0.6, 0.45);
+      g.parts.emit(c.x, c.y + 0.4, c.z, { n: 50 * big, col: ELEM.hoa.c, col2: 0xffe08a, spd: 7, up: 4, life: 0.7, size: 0.45, grav: -1 });
+      for (const o of foesNear(g, u, c, P.r * big)) hit(g, u, o, ctx, ctx.mul * dmg);
+      if (big === 1 && P.pool) H.firePool(g, u, c, P.r, P.poolT, ctx, ctx.mul * P.pool);
       if (u.isPlayer) g.shake = Math.max(g.shake, 0.18);
       return true;
     });
+    };
+    throwAt(ctx.c.clone(), 1, 1, 0.42);
+    if (P.twin) for (const s of [-1, 1]) { const y = u.yaw + Math.PI / 2 * s; throwAt(ctx.c.clone().add(new V3(Math.sin(y) * 1.6, 0, Math.cos(y) * 1.6)), P.twin, 0.75, 0.42 + 0.12 * (s + 2)); }
   },
   loidon(g, u, ctx) {
     const dir = fwd(u.yaw).clone(), p0 = u.pos.clone();
-    const col = ELEM.loi.c;
+    const col = ELEM.loi.c, P = ctx.p;
     if (!ctx.cos) { u.dodgeDir.copy(dir); u.dodgeT = ctx.t ? Math.min(0.2, Math.max(0.08, (d2(ctx.t.pos, u.pos) + 1.6) / 45)) : 0.2; u.dashSpd = 45; u.invul = Math.max(u.invul, 0.3); }
     const hitSet = new Set();
     fx(g, null, (f) => {
@@ -370,14 +415,21 @@ const CAST = {
       const p1 = ctx.cos ? p0.clone().addScaledVector(dir, 9) : u.pos.clone();
       for (let i = 0; i < 3; i++) arc(g, new V3(p0.x, p0.y + 1, p0.z), new V3(p1.x, p1.y + 1, p1.z), col, 0.3);
       ring(g, p1, col, 2.2, 0.35);
+      if (P.back && hitSet.size) u.cds.loidon = (u.cds.loidon || 0) * (1 - P.back);
+      if (P.trail) later(g, 0.3, () => {
+        const dx = p1.x - p0.x, dz = p1.z - p0.z, L = Math.hypot(dx, dz) || 1;
+        for (let i = 0; i <= 3; i++) g.lightning(new V3(p0.x + dx * i / 3, g.ground(p0.x + dx * i / 3, p0.z + dz * i / 3), p0.z + dz * i / 3), 0xe0c8ff);
+        for (const o of g.foes(u)) if (H.onLine(o, p0, dx / L, dz / L, L, 1.6)) hit(g, u, o, ctx, ctx.mul * P.trail);
+      });
       return true;
     });
   },
   hoalong(g, u, ctx) {
     u.castT = 0.3;
     const col = ELEM.hoa.c, p0 = u.pos.clone(); p0.y += 1.1;
-    for (let i = -1; i <= 1; i++) {
-      const dir = fwd(u.yaw + i * 0.24);
+    const P = ctx.p;
+    for (let j = 0; j < P.n; j++) {
+      const i = j - (P.n - 1) / 2, dir = fwd(u.yaw + i * P.gap);
       const m = new THREE.Group();
       const core = new THREE.Mesh(once('needle', () => { const c = new THREE.ConeGeometry(0.22, 1.8, 6); c.rotateX(Math.PI / 2); return c; }), addMat(0xfff0a0, 1));
       const glow = new THREE.Mesh(once('needleG', () => { const c = new THREE.ConeGeometry(0.62, 2.8, 8, 1, true); c.rotateX(Math.PI / 2); return c; }), addMat(col, 0.55));
@@ -390,6 +442,7 @@ const CAST = {
         if (!ctx.cos) for (const o of g.foes(u)) if (!hitSet.has(o) && d2(o.pos, m.position) < 0.9 + o.r) {
           hitSet.add(o); hit(g, u, o, ctx);
           g.parts.emit(o.pos.x, o.pos.y + o.h * 0.5, o.pos.z, { n: 14, col, col2: 0xffe08a, spd: 5, life: 0.4, size: 0.35 });
+          if (P.boom) { ring(g, o.pos, col, P.boomR, 0.3); for (const e of foesNear(g, u, o.pos, P.boomR)) hit(g, u, e, ctx, ctx.mul * P.boom); }
           if (hitSet.size >= 2) return true;
         }
         return f.t > 0.45;
@@ -406,21 +459,26 @@ const CAST = {
       g.parts.emit(u.pos.x + Math.cos(a) * 0.8, u.pos.y + 0.6 + Math.random(), u.pos.z + Math.sin(a) * 0.8, { n: 3, col, col2: 0xffffff, spd: 1.2, life: 0.45, size: 0.35, grav: 0, up: 0.5 });
       if (f.t < 0.24) return false;
       const p1 = ctx.cos ? p0.clone().addScaledVector(dir, 8) : u.pos.clone();
-      whirl(g, null, p1, col, 0.5, 1.6, 2.6, null);
+      const P = ctx.p;
+      if (P.qi && hitSet.size) { u.dodgeCd = 0; u.qi = Math.min(QI_MAX, (u.qi || 0) + P.qi); }
+      if (P.eye) whirl(g, null, p1, col, P.eyeN * 0.3 + 0.05, P.eyeR * 0.7, 3, { every: 0.3, fn: c => { for (const o of foesNear(g, u, c, P.eyeR)) { hit(g, u, o, ctx, ctx.mul * P.eye); o.kb.add(new V3(c.x - o.pos.x, 0, c.z - o.pos.z).multiplyScalar(1.2)); } } });
+      else whirl(g, null, p1, col, 0.5, 1.6, 2.6, null);
       return true;
     });
   },
   suongtoa(g, u, ctx) {
     u.castT = 0.45;
-    const c = ctx.c.clone(), col = ELEM.bang.c;
-    sigil(g, c, col, 4.2, 3.1, 0.6);
-    ring(g, c, col, 5, 0.6);
+    const c = ctx.c.clone(), col = ELEM.bang.c, P = ctx.p;
+    sigil(g, c, col, P.r + 0.2, P.dur + 0.1, 0.6);
+    ring(g, c, col, P.r + 1, 0.6);
     let tick = 0.05;
     fx(g, null, (f, dt) => {
       tick -= dt;
-      if (Math.random() < 0.9) { const a = rnd(0, 6.28), r = rnd(0, 4); g.parts.emit(c.x + Math.cos(a) * r, g.ground(c.x, c.z) + 0.3, c.z + Math.sin(a) * r, { n: 1, col: 0xdff6ff, spd: 0.5, up: 1.2, life: 0.9, size: 0.45, grav: -0.5 }); }
-      if (tick <= 0) { tick = 0.5; for (const o of foesNear(g, u, c, 4)) hit(g, u, o, ctx); }
-      return f.t >= 3;
+      if (Math.random() < 0.9) { const a = rnd(0, 6.28), r = rnd(0, P.r); g.parts.emit(c.x + Math.cos(a) * r, g.ground(c.x, c.z) + 0.3, c.z + Math.sin(a) * r, { n: 1, col: 0xdff6ff, spd: 0.5, up: 1.2, life: 0.9, size: 0.45, grav: -0.5 }); }
+      if (tick <= 0) { tick += P.every; for (const o of foesNear(g, u, c, P.r)) hit(g, u, o, ctx); }
+      if (f.t < P.dur) return false;
+      if (P.end) { iceSpikes(g, c, 24, 0.4, P.r, 1.2); ring(g, c, 0xffffff, P.r + 1.5, 0.5); for (const o of foesNear(g, u, c, P.r)) hit(g, u, o, ctx, ctx.mul * P.end, { st: 2 }); if (u.isPlayer) g.shake = Math.max(g.shake, 0.25); }
+      return true;
     });
   },
 };
@@ -530,7 +588,7 @@ const ULT = {
   },
 };
 
-const later = (g, at, fn) => { let done = false; fx(g, null, (f) => { if (done || f.t < at) return done; done = true; fn(); return true; }); };
+function later(g, at, fn) { let done = false; fx(g, null, (f) => { if (done || f.t < at) return done; done = true; fn(); return true; }); }
 Object.assign(ULT, {
   bang(g, u, ctx) {
     u.castT = 0.6; u.invul = Math.max(u.invul, 0.6);
@@ -588,7 +646,7 @@ Object.assign(ULT, {
 const GUARD = {
   kimquang(g, u, ctx) {
     u.castT = 0.45;
-    if (!ctx.cos) { u.shieldT = 5; g.heal(u, u.mhp * 0.2); }
+    if (!ctx.cos) { u.shieldT = ctx.p.T; g.heal(u, u.mhp * ctx.p.heal); }
     g.goldShield(u);
     ring(g, u.pos, 0xffd76a, 4.5, 0.5);
     if (!ctx.cos) for (const o of g.foes(u)) {
@@ -598,6 +656,21 @@ const GUARD = {
     g.shake = Math.max(g.shake, u.isPlayer ? 0.3 : 0);
   },
 };
+
+// chiêu cao cấp, chiêu nối và hộ thân thêm sau: chieumoi.js
+const H = { fx, later, hit, foesNear, arc, spikes, iceSpikes, whirl, sigil, ring, addMat, once, fwd, d2 };
+chieuMoi(H, CAST, LINK, GUARD);
+
+// dịch sẵn shader của mọi loại hiệu ứng: đặt mỗi thứ một mẫu tí hon trước ống kính vài khung hình, để lần ra chiêu đầu không khựng
+export function warmFx(g) {
+  if (g.fxWarm === g.qNow || !g.player) return; g.fxWarm = g.qNow;
+  const grp = new THREE.Group(), add = m => { m.frustumCulled = false; grp.add(m); return m; }, box = once('needle0', () => new THREE.BoxGeometry(1, 1, 1));
+  add(new THREE.Mesh(crescentGeo(), crescentMat(0xffffff, 0.01))); add(new THREE.Mesh(box, addMat(0xffffff, 0.01))); add(sigilMesh(0xffffff, 1));
+  add(new THREE.Mesh(whirlGeo(), whirlMat(0xffffff))); add(flyingSword(0xffffff)); add(talisman()); add(new THREE.Mesh(box, shieldMat(0xffffff)));
+  const sp = add(spikeMesh()); sp.count = 1; sp.setMatrixAt(0, _m4.identity()); sp.instanceMatrix.needsUpdate = true;
+  grp.scale.setScalar(0.002); let n = 0; const d = new V3();
+  fx(g, grp, () => { grp.position.copy(g.camera.position).add(g.camera.getWorldDirection(d)); if (++n < 4) return false; sp.userData.free(); return true; });
+}
 
 // ======================================================================
 // DẤU NGŨ HÀNH & PHẢN ỨNG
@@ -628,7 +701,7 @@ function applyMark(g, u, el, n, opt) {
   const hero = u.kind === 'hero';
   if (el === 'kiem') M.kiem = { n: Math.min(3, (M.kiem?.n || 0) + n), t: 4 };
   else if (el === 'loi') M.loi = { t: 4 };
-  else if (el === 'hoa') M.hoa = { t: 4, src: opt.src || M.hoa?.src, tick: M.hoa?.tick ?? 0.5 };
+  else if (el === 'hoa') M.hoa = { t: 4, src: opt.src || M.hoa?.src, tick: M.hoa?.tick ?? BURN.every };
   else if (el === 'bang') {
     const k = Math.min(3, (M.bang?.n || 0) + n);
     // đủ 3 tầng thì đóng băng; vừa tan băng thì miễn đóng băng 2 giây (chống khóa vĩnh viễn)
@@ -679,7 +752,7 @@ function react(g, src, tgt, rid, el) {
   }
   if (rid === 'vankiempha') {
     const n = M.kiem?.n || 3; delete M.kiem;
-    hit(g, src, tgt, ctx, 1.6 * n);
+    hit(g, src, tgt, ctx, R.mul * n);
     for (let i = 0; i < n * 3; i++) {
       const sw = flyingSword(ELEM.kiem.c), a = rnd(0, 6.28), r = rnd(0, 0.8);
       const x = P.x + Math.cos(a) * r, z = P.z + Math.sin(a) * r, gy = g.ground(x, z);
@@ -691,31 +764,35 @@ function react(g, src, tgt, rid, el) {
   } else if (rid === 'vobang') {
     const crit = tgt.frozenT > 0;
     delete M.bang; delete M.loi; unfreeze(tgt);
-    hit(g, src, tgt, ctx, 3.6, { crit });
+    hit(g, src, tgt, ctx, R.mul, { crit });
     g.parts.emit(top.x, top.y, top.z, { n: 46, col: 0xcff2ff, col2: 0xffffff, spd: 10, life: 0.6, size: 0.36 });
     iceSpikes(g, P, 7, 0.3, 1.2, 0.8);
     ring(g, P, 0xbfefff, 3.2, 0.4);
   } else if (rid === 'bochoi') {
     for (const k in M) delete M[k]; unfreeze(tgt);
-    hit(g, src, tgt, ctx, 3.2);
+    hit(g, src, tgt, ctx, R.mul);
     g.parts.emit(top.x, top.y, top.z, { n: 40, col: 0xffffff, col2: 0xffe0c0, spd: 3, up: 3, life: 1.1, size: 0.7, grav: -1.5 });
     ring(g, P, 0xffffff, 3, 0.5);
   } else if (rid === 'quatai') {
     delete M.loi; delete M.hoa;
     ring(g, P, 0xffa060, 4.4, 0.45); ring(g, P, ELEM.loi.c, 3.2, 0.35);
     g.parts.emit(top.x, top.y, top.z, { n: 50, col: 0xff9a4a, col2: ELEM.loi.c, spd: 10, life: 0.55, size: 0.4 });
-    for (const o of foesNear(g, src, P, 4)) hit(g, src, o, ctx, 2.4, { kb: new V3(o.pos.x - P.x, 0, o.pos.z - P.z).normalize().multiplyScalar(7) });
+    for (const o of shown ? foesNear(g, src, P, R.p.r) : [tgt]) hit(g, src, o, ctx, R.mul, { kb: new V3(o.pos.x - P.x, 0, o.pos.z - P.z).normalize().multiplyScalar(7) });
   } else if (rid === 'hoaloc') {
     delete M.hoa; delete M.phong;
-    whirl(g, null, P, ELEM.hoa.c, 3, 2.2, 3.4, {
-      every: 0.3, fn: c => { for (const o of foesNear(g, src, c, 3.2)) { hit(g, src, o, ctx, 0.55); o.kb.add(new V3(c.x - o.pos.x, 0, c.z - o.pos.z).multiplyScalar(1.4)); } },
+    // mỗi người chỉ một lốc lửa ở một chỗ: kích thêm thì đánh ngay lên con đó
+    const L = src.locs = (src.locs || []).filter(l => g.t < l.t);
+    if (L.some(l => d2(l.p, P) < R.p.gap)) { hit(g, src, tgt, ctx, R.p.again); onEvent(src, 'react'); return; }
+    L.push({ p: P, t: g.t + R.p.dur });
+    whirl(g, null, P, ELEM.hoa.c, R.p.dur, 2.2, 3.4, {
+      every: R.p.every, fn: c => { for (const o of foesNear(g, src, c, R.p.r)) { hit(g, src, o, ctx, R.mul); o.kb.add(new V3(c.x - o.pos.x, 0, c.z - o.pos.z).multiplyScalar(1.4)); } },
     });
   } else if (rid === 'loibao') {
     delete M.loi; delete M.phong;
     const air = tgt.airT > 0;
     for (let i = 0; i < 3; i++) {
       let done = false;
-      fx(g, null, (f) => { if (done || f.t < i * 0.12) return done; done = true; if (!tgt.dead) { g.lightning(tgt.pos, 0xe0c8ff); hit(g, src, tgt, ctx, air ? 2.4 : 1.3); } return true; });
+      fx(g, null, (f) => { if (done || f.t < i * 0.12) return done; done = true; if (!tgt.dead) { g.lightning(tgt.pos, 0xe0c8ff); hit(g, src, tgt, ctx, air ? R.p.air : R.mul); } return true; });
     }
   }
   onEvent(src, 'react');
@@ -744,7 +821,7 @@ export function tickStatus(g, u, dt) {
     if (M.hoa) {
       M.hoa.tick -= dt;
       if (Math.random() < 0.35) g.parts.emit(u.pos.x + rnd(-0.3, 0.3), u.pos.y + u.h * rnd(0.3, 0.9), u.pos.z + rnd(-0.3, 0.3), { n: 1, col: ELEM.hoa.c, col2: 0xffe08a, spd: 0.6, up: 2, life: 0.45, size: 0.3, grav: -2 });
-      if (M.hoa.tick <= 0) { M.hoa.tick = 0.5; const s = M.hoa.src; if (s && !s.dead) g.damage(s, u, 0.18, { dot: true }); }
+      if (M.hoa.tick <= 0) { M.hoa.tick = BURN.every; const s = M.hoa.src; if (s && !s.dead) g.damage(s, u, BURN.mul, { dot: true }); }
     }
     if (M.loi && Math.random() < 0.12) g.parts.emit(u.pos.x, u.pos.y + u.h * 0.6, u.pos.z, { n: 2, col: ELEM.loi.c, col2: 0xffffff, spd: 3, life: 0.2, size: 0.18, grav: 0 });
     if (M.bang) u.slowT = Math.max(u.slowT || 0, 0.2);
@@ -777,12 +854,14 @@ export function markHtml(u) {
 export function onEvent(u, ev) {
   if (!u || u.kind !== 'hero') return;
   const kit = kitOf(u); u.links ||= {};
-  for (const id of kit.slots) { const s = SKILL_BY[id]; if (s?.link?.after === ev) u.links[id] = LINK_T; }
+  for (const id of kit.slots) { const s = SKILL_BY[id]; if (s?.link?.after === ev && !(u.linkCd?.[id] > 0)) u.links[id] = LINK_T; }
 }
 export function tickHero(u, dt) {
   if (u.cds) for (const k in u.cds) u.cds[k] = Math.max(0, u.cds[k] - dt);
   if (u.links) for (const k in u.links) { u.links[k] -= dt; if (u.links[k] <= 0) delete u.links[k]; }
+  if (u.linkCd) for (const k in u.linkCd) u.linkCd[k] = Math.max(0, u.linkCd[k] - dt);
   if (u.spinT > 0) u.spinT -= dt;
+  if (u.swiftT > 0) { u.swiftT -= dt; u.slowT = Math.min(u.slowT, 0); u.dodgeCd -= dt * (u.swiftP.dodge - 1); }
 }
 
 // ======================================================================
@@ -792,7 +871,7 @@ export function aiPick(g, u, tgt, d, near) {
   const kit = kitOf(u);
   u.cds ||= {}; u.links ||= {};
   if ((u.qi || 0) >= QI_MAX && d < 10 && (near >= 3 || tgt.boss || tgt.elite || tgt.kind === 'hero')) return 'ult';
-  if (kit.guard && !(u.cds[kit.guard] > 0) && u.mp >= 30 && (u.hp < u.mhp * 0.55 || near >= 3)) return 'guard';
+  if (kit.guard && !(u.cds[kit.guard] > 0) && u.mp >= (GUARDS.find(x => x.id === kit.guard)?.mp ?? 30) && (u.hp < u.mhp * 0.55 || near >= 3)) return 'guard';
   let best = -1, bs = 0;
   kit.slots.forEach((id, i) => {
     const sk = SKILL_BY[id]; if (!sk) return;
