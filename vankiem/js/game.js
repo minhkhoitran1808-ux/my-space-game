@@ -8,7 +8,9 @@ import { MapQuests } from './quest1.js';
 import { Chests } from './ruong.js';
 import { Gorge, webModel, pillarModel } from './mangto.js';
 import { rockModel } from './hoason.js';
-import { ZONES, MOBS, SKILL_BY, BEAST_BY, CRAR, GRADES, PILLS, LEVEL_CAP, WPN_EL, BOOK_DROPS, AFFINITY, SHIELD, BOSS_SIG, ELEM, towerFloor, DUNGEONS, dungeonFloor, BLESS, DAN } from './data.js';
+import { ZONES, MOBS, SKILL_BY, BEAST_BY, CRAR, GRADES, PILLS, LEVEL_CAP, WPN_EL, BOOK_DROPS, AFFINITY, SHIELD, BOSS_SIG, ELEM, DUNGEONS, dungeonFloor, BLESS, DAN } from './data.js';
+import { THAP, floorOf, newRun, thapEnter, thapTick, thapMob, thapAuto, thapClean, thapReward, rollDoors } from './thap.js';
+import { buildThap } from './thapcanh.js';
 import {
   S, emit, on, rnd, ri, pick, calcStats, gainExp, rollDrop, addItem, track, itemName, beastMult, saveLocal, addPages, rollPiece, addPiece, storyState, dunLeft, rollSet, power,
 } from './state.js';
@@ -562,18 +564,19 @@ export class Game {
   // ======================================================================
   // khắc hệ đang áp dụng: theo tầng tháp hoặc theo vùng đất
   curAff() { return this.mode === 'tower' && this.tower ? this.tower.F : ZONES[S.zone]; }
-  startTower(f) { this.enterTrial(towerFloor(f), 'tower'); }
+  startTower(f, run = newRun(f)) { this.enterTrial(floorOf(f, run.door), 'tower', run); }
   startDungeon(i) { this.enterTrial(dungeonFloor(i, S.lv), DUNGEONS[i].arena); }
-  enterTrial(F, arena) {
-    this.clearAll();
+  enterTrial(F, arena, run = null) {
+    thapClean(this); this.clearAll();
     this.mode = 'tower'; this.duel = null; this.paused = false;
-    this.tower = { f: F.f, F, t: F.time, wave: 0, over: false, start: 2.2, kills: 0, bless: [], choose: null };
-    this.world.buildArena(arena);
+    this.tower = { f: F.f, F, t: F.time, wave: 0, over: false, start: 2.2, kills: 0, bless: [], choose: null, run };
+    if (!F.thap || !buildThap(this.world, F)) this.world.buildArena(arena);
     const st = calcStats();
     this.player = this.addHero({ isPlayer: true, team: 0, st, lv: S.lv, name: S.name, x: 0, z: -6, yaw: 0, look: this.heroLook(S), beasts: S.team.map(id => [id, S.beasts[id].s]) });
     this.player.model.setGlow(this.weaponGlow());
     this.trail.mat.uniforms.col.value.set(this.weaponGlow());
     this.cam.yaw = 0; this.cam.init = false;
+    if (F.thap) thapEnter(this);
     emit('towerStart', this.tower);
   }
   towerWave() {
@@ -587,16 +590,20 @@ export class Game {
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + rnd(-0.2, 0.2), r = rnd(9, 12.5);
       const m = this.addMob(pick(F.mobs), F.lv, Math.sin(a) * r, Math.cos(a) * r + 2, { elite: Math.random() < el });
-      m.aggro = true; if (dun) this.toughen(m, 1.6 + T.wave * 0.15, 1.45);
+      m.aggro = true; if (dun) this.toughen(m, 1.6 + T.wave * 0.15, 1.45); else thapMob(this, m);
       this.ring(m.pos, 0x9a6aff, 1.8, 0.5);
     }
     if (last && F.boss) {
       this.boss = this.addMob(F.boss, F.lv + 2, 0, 9);
-      this.boss.aggro = true; if (dun) this.toughen(this.boss, 3, 1.6);
+      this.boss.aggro = true; if (dun) this.toughen(this.boss, 3, 1.6); else thapMob(this, this.boss);
       const sg = sigilMesh(ELEM[F.res].c, this.boss.r * 2.6 + 1.5); sg.position.y = 0.06; this.boss.root.add(sg); this.boss.sigil = sg;
       emit('banner', { t: this.boss.name, s: dun ? 'Cổ yêu trấn giữ Bí Cảnh' : 'Trấn tháp yêu vương' });
     } else emit('toast', dun ? `Ải ${T.wave}/${F.waves}${T.wave === 3 ? ' · Tinh anh' : ''}` : `Đợt ${T.wave}/${F.waves}`);
     this.parts.emit(0, 1, 2, { n: 60, col: 0x9a6aff, col2: 0xffffff, spd: 10, life: 0.8, size: 0.4 });
+  }
+  // mục tiêu trong tháp tự gọi yêu thú: a góc, r khoảng cách tới tâm đài, key loài, elite
+  towerSpawn({ key, elite = false, a = rnd(0, 6.28), r = rnd(9, 12.5), lv } = {}) {
+    const F = this.tower.F, m = this.addMob(key || pick(F.mobs), lv || F.lv, Math.sin(a) * r, Math.cos(a) * r, { elite }); m.aggro = true; thapMob(this, m); this.ring(m.pos, 0x9a6aff, 1.8, 0.5); return m;
   }
   // nhân máu và công: yêu vương ở vùng đất (MOBS.zone), yêu thú Bí Cảnh (người chơi có phúc duyên cộng dồn)
   toughen(u, hp, atk) { u.mhp *= hp; u.hp = u.ghp = u.mhp; u.atk *= atk; }
@@ -611,21 +618,29 @@ export class Game {
   }
   takeBless(i) {
     const T = this.tower, b = T?.choose?.opts[i], p = this.player; if (!b || T.over || !p || p.dead) return;
-    T.choose = null; T.bless.push(b); T.start = 1.2;
+    T.choose = null; T.bless.push(b); T.start = 1.2; this.applyBless(p, b);
+    this.pillar(p.pos, 0xffe08a, 1.6, 0.9); this.ring(p.pos, 0xffe08a, 4, 0.7); sfx('learn');
+    this.text(p.root.position, b.n, 'react', p.h + 0.8, '#ffe08a');
+    emit('blessed', b);
+  }
+  // qua cửa trong tháp: nhận phúc duyên, hồi một phần máu rồi lên tầng kế
+  takeDoor(i) {
+    const T = this.tower, d = T?.choose?.doors?.[i], p = this.player; if (!d || !p) return;
+    const R = T.run; T.choose = null; R.bless.push(d.bless); R.door = d; R.hp = Math.min(1, p.hp / p.mhp + THAP.heal); emit('blessed', d.bless); this.startTower(T.f + 1, R);
+  }
+  applyBless(p, b) {
     for (const k in b.mul || {}) p.st[k] *= b.mul[k];
     for (const k in b.add || {}) p.st[k] += b.add[k];
     for (const k in b.fx || {}) p.st.fx[k] = (p.st.fx[k] || 0) + b.fx[k];
     p.st.crit = Math.min(80, p.st.crit); p.st.cdr = Math.min(50, p.st.cdr); p.st.aspd = Math.min(80, p.st.aspd);
     if (b.mul?.hp) { const d = p.st.hp - p.mhp; p.mhp = p.st.hp; p.hp += d; }
-    this.pillar(p.pos, 0xffe08a, 1.6, 0.9); this.ring(p.pos, 0xffe08a, 4, 0.7); sfx('learn');
-    this.text(p.root.position, b.n, 'react', p.h + 0.8, '#ffe08a');
-    emit('blessed', b);
   }
   updateTower(dt) {
-    const T = this.tower; if (!T || T.over) return;
+    const T = this.tower; if (T?.choose?.doors && this.auto && (T.choose.t -= dt) <= 0) return this.takeDoor(0); if (!T || T.over) return;
     if (T.choose) { if (this.auto && (T.choose.t -= dt) <= 0) this.takeBless(0); return; }
-    if (T.start > 0) { T.start -= dt; if (T.start <= 0) this.towerWave(); return; }
+    if (T.start > 0) { T.start -= dt; if (T.start <= 0 && !T.obj?.own) this.towerWave(); return; }
     T.t -= dt;
+    if (T.F.thap) { const r = thapTick(this, dt); if (r !== undefined) return this.endTower(r); if (T.obj.own) { if (T.t <= 0) this.endTower(false); return; } }
     const alive = this.units.some(u => u.kind === 'mob' && !u.dead);
     if (!alive) { if (T.wave >= T.F.waves) this.endTower(true); else if (T.F.dun !== undefined) this.offerBless(); else this.towerWave(); }
     else if (T.t <= 0) this.endTower(false);
@@ -635,24 +650,13 @@ export class Game {
     T.over = true; T.win = win; T.choose = null;
     const loot = [];
     if (T.F.dun !== undefined) { this.endDungeon(win, loot); return; }
+    thapClean(this); for (const u of this.units) if (u.kind === 'mob' && !u.dead && win) { u.dead = u.silent = true; u.deadT = 0.6; }
     if (win) {
-      const F = T.F, first = T.f > (S.tower.best || 0);
-      const exp = Math.round((8 + 3 * F.lv) * (F.n * F.waves) * 0.6 * (F.boss ? 2 : 1));
-      gainExp(exp); loot.push({ txt: `${exp} tu vi`, c: '#bfe6a0' });
-      const sv = Math.round((3 + 1.5 * F.lv) * 12); S.silver += sv; loot.push({ txt: `${sv} Bạc`, c: '#e8e8e8' });
-      if (first) {
-        S.tower.best = T.f;
-        const ls = 30 + T.f * 8 * (F.boss ? 2 : 1); S.stones += ls; loot.push({ txt: `${ls} Linh thạch`, c: '#9fe8ff' });
-        const id = pick(BOOK_DROPS[F.zi]); const n = F.boss ? ri(4, 6) : ri(2, 3); addPages(id, n); loot.push({ txt: `Tàn trang ${SKILL_BY[id].n} ×${n}`, c: '#e6c068' });
-        S.iron += 5 + T.f; loot.push({ txt: `${5 + T.f} Tinh thiết`, c: '#c9d4dc' });
-        if (F.boss) { const it = rollDrop(F.lv, 'boss'); const r = addItem(it); loot.push(...got(it, r)); }
-      }
-      track('tower');
+      const res = thapReward(this); T.run.floors++; T.choose = { doors: rollDoors(T.run, T.f + 1), t: THAP.doorT };
       this.slowmo = 0.8; this.shockAt(this.player.pos, 1);
       this.text(this.player.root.position, `Tầng ${T.f} thông quan!`, 'ult', this.player.h + 1.6, '#e6c3ff');
-      saveLocal();
-    }
-    emit('towerEnd', { win, f: T.f, loot, first: win && loot.length > 2 });
+      emit('towerEnd', { win, thap: 1 }); emit('thapCua', { T, doors: T.choose.doors, res });
+    } else { emit('towerEnd', { win, thap: 1 }); emit('thapEnd', { T }); }
   }
   endDungeon(win, loot) {
     const T = this.tower, F = T.F, i = F.dun, D = DUNGEONS[i], add = (txt, c) => loot.push({ txt, c });
@@ -677,7 +681,7 @@ export class Game {
     }
     emit('towerEnd', { win, dun: i, wave: T.wave, loot, rewarded, left: dunLeft() });
   }
-  leaveTower() { this.tower = null; this.startZone(S.zone); }
+  leaveTower() { thapClean(this); this.tower = null; this.startZone(S.zone); }
 
   // ======================================================================
   // HÀNH ĐỘNG NGƯỜI CHƠI
@@ -721,7 +725,7 @@ export class Game {
   potion(u = this.player) {
     if (!u || u.dead || u.potCd > 0 || S.potions <= 0 || !u.isPlayer) return;
     if (this.duel) return emit('toast', 'Không dùng đan dược trong luận kiếm');
-    S.potions--; u.potCd = 8; sfx('potion');
+    S.potions--; u.potCd = 8; sfx('potion'); if (this.tower) this.tower.used = (this.tower.used || 0) + 1;
     this.heal(u, u.mhp * 0.4);
     this.parts.emit(u.pos.x, u.pos.y + 1, u.pos.z, { n: 30, col: 0x7aff9a, col2: 0xffffff, spd: 2, up: 3, life: 0.9, size: 0.3, grav: -1 });
   }
@@ -1300,7 +1304,7 @@ export class Game {
 
   // AI cho nhân vật (tự động & đối thủ máy)
   heroAI(u, dt) {
-    u.aiT -= dt;
+    u.aiT -= dt; if (u.isPlayer && this.mode === 'tower' && this.tower?.F.thap) { const v = thapAuto(this, u, dt); if (v !== undefined) return v; }
     // né đòn đặc trưng của yêu vương (dải thẳng, sóng chấn, vệt lửa)
     if (u.dodgeCd <= 0) for (const f of this.fx) {
       const dir = f.danger && f.danger(u);
