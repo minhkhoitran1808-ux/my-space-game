@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Thử giao diện Trấn Yêu Tháp</title>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Noto+Serif:wght@600;700;800&display=swap" rel="stylesheet">
+<script>
+/* phòng thử không được đụng vào dữ liệu chơi thật */
+{ const f = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (!/vankiem/.test(k)) f.call(this, k, v); }; }
+</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head>
+<body>
+<div id="app"><div id="hud"><div class="top" id="topZone"><div class="zn" id="zn"></div><div class="boss-g" id="bossG"><div class="bar"><u></u><i></i><span></span></div></div></div><div id="toast"></div></div>
+<section id="panel" class="open"><div class="ph"><h2>Thử giao diện tháp</h2></div><div class="pb" id="pb"></div></section>
+<div id="modal" role="dialog" aria-modal="true"><div class="mb" id="mb"></div></div></div>
+<script type="module">
+// Trang thử: lấy CSS thật từ index.html, luật thật từ thap.js, còn trận đánh thì giả lập (không cần WebGL)
+const $ = i => document.getElementById(i);
+const css = document.createElement('style'); css.textContent = (await (await fetch('./index.html')).text()).match(/<style>([\s\S]*?)<\/style>/)[1]; css.textContent += '#topZone{top:10px!important;bottom:auto!important}@media(orientation:landscape){#topZone{left:24%!important}}#panel{transition:none!important}@media(orientation:portrait){#panel{height:66vh!important}}'; document.head.prepend(css);
+const [ST, TH, UI, D, C] = await Promise.all(['state', 'thap', 'thapui', 'data', 'thapchieu'].map(f => import(`./js/${f}.js`)));
+const S = ST.S, P = new URLSearchParams(location.search);
+const setup = (best, lv) => { // bản lưu giả: đã leo tới tầng best
+  S.name = 'Thử'; S.lv = lv; S.unlocked = D.ZONES.length; S.tower.best = best; S.silver = S.stones = S.iron = 0;
+  S.thap = { st: {}, an: best * 3, mc: 0, day: '', buy: {} }; for (let f = 1; f <= Math.min(best, TH.topFloor()); f++) S.thap.st[f] = [7, 3, 7, 1, 5][f % 5]; const t = TH.thapState(); t.wb = Math.max(0, best - TH.topFloor());
+};
+const G = { mode: 'zone', auto: false, paused: false, units: [], input: {}, tower: null, player: { hp: 620, mhp: 1000, dead: false },
+  startTower(f, run = TH.newRun(f)) { const F = TH.floorOf(f, run.door); this.mode = 'tower'; this.paused = false; this.tower = { f, F, run, t: F.time, dur: 0, low: 1, used: 0, start: 0, wave: 1, over: false, bless: run.bless, data: {}, obj: C.OBJ[F.kind], choose: null }; this.units = Array.from({ length: 5 }, () => ({ kind: 'mob' })); ST.emit('towerStart', this.tower); paint(); },
+  win() { const T = this.tower; T.over = true; T.low = Math.min(T.low, this.player.hp / this.player.mhp); const res = TH.thapReward(this); T.run.floors++; T.choose = { doors: TH.rollDoors(T.run, T.f + 1), t: TH.THAP.doorT }; ST.emit('thapCua', { T, doors: T.choose.doors, res }); },
+  lose() { this.tower.over = true; this.player.hp = 0; ST.emit('thapEnd', { T: this.tower }); },
+  takeDoor(i) { const T = this.tower, d = T.choose.doors[i]; T.choose = null; T.run.bless.push(d.bless); T.run.door = d; modal.close(); this.startTower(T.f + 1, T.run); },
+  leaveTower() { this.tower = null; this.mode = 'zone'; this.player.hp = 620; ST.emit('zone'); paint(); } };
+const modal = (h, _) => { $('mb').innerHTML = '<div class="sysb">Hệ thống</div>' + h; $('modal').classList.add('open'); }; modal.close = () => { $('modal').classList.remove('open'); $('mb').innerHTML = ''; };
+const toast = t => { const d = document.createElement('div'); d.textContent = t; $('toast').append(d); setTimeout(() => d.remove(), 2600); };
+UI.initThapUi({ G, modal, closeModal: modal.close, openPanel() { }, closePanel() { }, toast, fmt: n => Math.floor(n).toLocaleString('vi-VN'), render() { } });
+const SAVES = [['Mới mở', 0, 11], ['Tầng 13', 13, 14], ['Tầng 38', 38, 36], ['Vô Tận +12', TH.topFloor() + 12, 60]];
+function paint() {
+  const T = G.tower; $('zn').innerHTML = T ? `Trấn Yêu Tháp · Tầng ${T.f}` : D.ZONES[0].n; $('bossG').hidden = !T;
+  $('pb').innerHTML = `${UI.thapCard()}<h3>Bản lưu giả</h3><div class="row" style="flex-wrap:wrap">${SAVES.map(([n], i) => `<button class="btn" data-s="${i}">${n}</button>`).join('')}</div>
+    <h3>Trong tháp</h3><div class="row" style="flex-wrap:wrap"><button class="btn" data-k="auto">Tự động: ${G.auto ? 'bật' : 'tắt'}</button>${T ? '<button class="btn gold" data-k="win">Thắng tầng</button><button class="btn red" data-k="lose">Thua tầng</button><button class="btn ghost" data-k="out">Rời tháp</button>' : ''}</div>`;
+}
+$('pb').onclick = e => { const b = e.target.closest('button'); if (!b) return; const { s, k, tw } = b.dataset;
+  if (tw) return G.startTower(+tw); if (s) { setup(SAVES[s][1], SAVES[s][2]); if (G.tower) G.leaveTower(); } else if (k === 'auto') G.auto = !G.auto; else if (k === 'win') G.win(); else if (k === 'lose') G.lose(); else if (k === 'out') G.leaveTower(); else return; paint(); };
+setInterval(() => { const T = G.tower; if (!T || G.paused) return; if (T.choose) { if (G.auto && (T.choose.t -= 0.1) <= 0) G.takeDoor(0); return; } if (T.over) return; T.t -= 0.1; T.dur += 0.1; const h = UI.thapHud(T), b = $('bossG').firstChild; b.children[1].style.width = h.v / h.m * 100 + '%'; b.children[2].textContent = h.t; }, 100);
+const s = SAVES[P.get('luu')] || SAVES[1]; setup(s[1], s[2]); paint(); window.__thu = { G, S, TH, UI, setup, paint };
+if (P.get('mo')) UI.openMap(P.get('mo'));
+</script>
+</body>
+</html>
