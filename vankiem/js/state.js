@@ -2,13 +2,15 @@
 import { CYCLE, SHAPES, openMask, maskOf, cellsOf, sizeOf, evalDan, autoDan, scoreOf } from './dan.js';
 import {
   SLOTS, SLOT_BY, GRADES, SUBS, ITEM_NAMES, GRADE_PREFIX, DIVINE, DIVINE_BY, STORY, Q1, SETS, DUNGEONS, DUN_FREE, MED, medHp, medDef, BEASTS, BEAST_BY, CRAR,
-  TRIB, DAN, GACHA, LEVEL_CAP, PILLS, expNeed, ACH, DAILY, SKILLS, SKILL_BY, GUARDS, PAGES_LEARN, tierCost, TIER_MAX,
+  TRIB, DAN, GACHA, ZONES, LEVEL_CAP, PILLS, expNeed, ACH, DAILY, SKILLS, SKILL_BY, GUARDS, PAGES_LEARN, tierCost, TIER_MAX,
 } from './data.js';
+import { FITS, fitMet, fixFits } from './fits.js';
 import { Q2 } from './quest2.js';
 import { Q3 } from './quest3.js';
 import { Q4 } from './quest4.js';
 import { Q5 } from './quest5.js';
 import { Q6 } from './quest6.js';
+import { Q7 } from './quest7.js';
 
 const KEY = 'vankiem_save_v1';
 export const rnd = (a, b) => a + Math.random() * (b - a);
@@ -41,7 +43,7 @@ export function newSave() {
     set: { autoSalvage: 0, autoPotion: true, quality: 'auto', qv: 1, fps: 0, camShake: true, autoQ: true, style: 'vivid', sfx: 0.8, mus: 0.5, vib: true },
     tutorial: 0, guide: {}, // hướng dẫn: 1 là xong hết, guide giữ các mẹo đã xem
     dun: { date: '', n: 0, clear: {} }, // Bí Cảnh: lượt nhận thưởng trong ngày & số lần thông quan
-    q1: { i: 0, cur: null, n: 0 }, q2: { i: 0, cur: null, n: 0, map: 0, fog: [] }, q3: { i: 0, cur: null, n: 0 }, q4: { i: 0, cur: null, n: 0 }, q5: { i: 0, cur: null, n: 0, g: 0 }, q6: { i: 0, cur: null, n: 0, g: 0 }, // nhiệm vụ map 1: đã xong tới đâu, việc đang làm, số cáo thị đã xong
+    q1: { i: 0, cur: null, n: 0 }, q2: { i: 0, cur: null, n: 0, map: 0, fog: [] }, q3: { i: 0, cur: null, n: 0 }, q4: { i: 0, cur: null, n: 0 }, q5: { i: 0, cur: null, n: 0, g: 0 }, q6: { i: 0, cur: null, n: 0, g: 0 }, q7: { i: 0, cur: null, n: 0, g: 0 }, // nhiệm vụ map 1: đã xong tới đâu, việc đang làm, số cáo thị đã xong
     seen: {}, // nơi đã khám phá trên map
     ne: { n: 0, x: 0 }, // Né Đòn: bậc & điểm luyện
     kiep: 0, // số lần vượt kiếp hụt liên tiếp, bồi thêm Căn Cơ
@@ -51,6 +53,7 @@ export function newSave() {
     // kỹ năng: own = { id: bậc }, pages = tàn trang bí kíp, slots = 4 ô chủ động, codex = phản ứng đã khám phá
     skills: { own: { kiemkhi: 1 }, pages: {}, slots: ['kiemkhi', null, null, null], guard: 'kimquang', codex: {} },
     stash: [], // Kho tạm: đồ quý nhận lúc túi đầy
+    fits: [], // trang phục đã mở khóa; bộ đang mặc nằm trong look.fit
     away: null, // thưởng bế quan đã tính mà chưa nhận
     savedAt: 0, lastSeen: Date.now(),
   };
@@ -88,9 +91,13 @@ function migrate(o) {
   if (!o.q4 || !(o.q4.i >= 0)) o.q4 = d.q4; if (o.q4.cur && !(o.q4.cur.b?.s || Q4[o.q4.cur.k])) o.q4.cur = null;
   if (!o.q5 || !(o.q5.i >= 0)) o.q5 = d.q5; if (o.q5.cur && !(o.q5.cur.b?.s || Q5[o.q5.cur.k])) o.q5.cur = null;
   if (!o.q6 || !(o.q6.i >= 0)) o.q6 = d.q6; if (o.q6.cur && !(o.q6.cur.b?.s || Q6[o.q6.cur.k])) o.q6.cur = null;
+  if (!o.q7 || !(o.q7.i >= 0)) o.q7 = d.q7; if (o.q7.cur && !(o.q7.cur.b?.s || Q7[o.q7.cur.k])) o.q7.cur = null;
+  // hạ yêu vương vùng cuối của bản cũ thì vùng mới mở luôn
+  if (!Array.isArray(o.bossKilled)) o.bossKilled = [];
+  ZONES.forEach((_, i) => { if (o.bossKilled[i] && i + 1 < ZONES.length) o.unlocked = Math.max(o.unlocked, i + 2); });
   // bản 0.4: chất lượng đồ họa tự động cho mọi save cũ
   if (!o.set.qv) { o.set.quality = 'auto'; o.set.qv = 1; }
-  o.dan = fixDan(o.dan);
+  o.dan = fixDan(o.dan); fixFits(o);
   learnByLevel(o);
   return o;
 }
@@ -561,6 +568,13 @@ export function readyCount() {
   return n;
 }
 export { expNeed, LEVEL_CAP };
+
+// ---------- trang phục ----------
+/** mở khóa các bộ vừa đủ điều kiện, trả về danh sách bộ mới */
+export function checkFits() {
+  const got = FITS.filter(f => !S.fits.includes(f.id) && fitMet(f, S)); if (!got.length) return got;
+  S.fits.push(...got.map(f => f.id)); emit('fit', got); return got; // không tự lưu: lúc mở game mà đổi savedAt thì tiến trình mới hơn trên đám mây sẽ bị bỏ qua
+}
 
 // ---------- tâm pháp ----------
 export const skillTier = id => S.skills.own[id] || 0;

@@ -144,6 +144,7 @@ const SCALES = [
   { root: 110.0, sc: [0, 3, 5, 7, 10], bpm: 88 },  // Hỏa Diệm Sơn: trầm, gấp
   { root: 123.5, sc: [0, 1, 5, 7, 8], bpm: 70 },   // U Minh Cổ Mộ: âm giai u tối
   { root: 174.6, sc: [0, 2, 4, 7, 9], bpm: 72 },   // Thiên Không Đảo: thoáng đãng
+  { root: 155.6, sc: [0, 2, 5, 7, 9], bpm: 68 },   // Thương Hải Long Cung: chậm, dập dềnh
 ];
 const TOWER = { root: 116.5, sc: [0, 3, 5, 6, 10], bpm: 92 };
 const M = { next: 0, step: 0, deg: 2, pad: null, key: null, mood: 'calm', moodT: 0, scanT: 0 };
@@ -205,7 +206,7 @@ export function tick(g, dt) {
     // giữ không khí chiến đấu thêm 4 giây sau trận cho khỏi chập chờn
     if (mood !== 'calm') { M.mood = mood; M.moodT = 4; } else if ((M.moodT -= 0.5) <= 0) M.mood = 'calm';
   }
-  const Z = g.mode === 'tower' ? TOWER : SCALES[Math.max(0, Math.min(5, S.zone || 0))] || SCALES[0];
+  const Z = g.mode === 'tower' ? TOWER : SCALES[Math.max(0, Math.min(SCALES.length - 1, S.zone || 0))] || SCALES[0];
   setPad(Z, M.mood === 'boss' ? 'boss' : 'calm');
   if (M.next < ctx.currentTime) M.next = ctx.currentTime + 0.05;
   schedule(Z);

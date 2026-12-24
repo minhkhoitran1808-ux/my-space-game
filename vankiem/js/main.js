@@ -65,7 +65,7 @@ async function boot(data) {
   };
   requestAnimationFrame(loop);
   $('load').style.display = 'none';
-  setTimeout(async () => { for (let i = 1; i < Math.min(6, S.unlocked); i++) await loadMap(i).catch(() => {}); }, 8000); // các map đã mở: tải mã sẵn lúc rảnh để dịch chuyển không phải chờ
+  setTimeout(async () => { for (let i = 1; i < S.unlocked; i++) await loadMap(i).catch(() => {}); }, 8000); // các map đã mở: tải mã sẵn lúc rảnh để dịch chuyển không phải chờ
 
   if (!S.name) {
     $('start').hidden = false;
