@@ -7,7 +7,7 @@ import { decorate, PONDS, pondLevel, fallers, butterflies, groundMist, ZCFG } fr
 import { buildMap1, field as field1, M1 } from './map1.js';
 import { Lite } from './nhe.js';
 import { mergeByMat } from './npc.js';
-import { buildVillage, villageDist, inVillage } from './village.js';
+import { buildVillage, villageDist, inVillage, LANG } from './village.js';
 export { inVillage };
 
 // ---------- mã của map 2 đến 6 chỉ tải khi cần (số thứ tự zi tính từ 0) ----------
@@ -533,7 +533,7 @@ export class World {
   }
 
   pavilion(G, pal) {
-    const red = tmat(0xb8352c), roof = tmat(0x2f4a48, { transparent: true }), stone = tmat(0xc9c2b2), gold = tmat(0xe6c068, { transparent: true });
+    const mau = LANG[this.map?.qs]?.dinh || [0xb8352c, 0x2f4a48, 0xc9c2b2, 0xe6c068], red = tmat(mau[0]), roof = tmat(mau[1], { transparent: true }), stone = tmat(mau[2]), gold = tmat(mau[3], { transparent: true }); // màu đình theo làng
     const p = new THREE.Group(); p.position.set(0, heightAt(0, 10), 10);
     const base = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.6, 0.6, 8), stone); base.position.y = 0.3; base.receiveShadow = true; p.add(base);
     for (let i = 0; i < 8; i++) {
