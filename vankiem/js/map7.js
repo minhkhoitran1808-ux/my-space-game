@@ -138,11 +138,12 @@ export function buildMap7(world, G, pal, H) { // H: hàm phụ { decor }
   Sc.finish();
 
   // ---------- dữ liệu cho mặt đất: độ cao, mật độ cỏ; đường mòn, rạn, đá lát, đáy Long Cung ----------
+  const bare = (x, z) => CLEAR7.reduce((k, c) => c[2] < 9 ? k : k * sm(c[2] - 0.6, c[2] + 0.6, hyp(c, x, z)), 1); // chỗ làm việc rộng (kênh nước, mò ngọc) không mọc cỏ
   const N = NX * NZ, half = THREE.DataUtils.toHalfFloat, hd = new Uint16Array(N * 4), md = new Uint8Array(N * 4);
   for (let i = 0; i < N; i++) {
     const x = X0 + (i % NX) * CS, z = Z0 + (i / NX | 0) * CS, p = pathD(x, z), q = B.I[i], d = B.D[i], pal7 = sm(1, -0.5, dryD(x, z)) * sm(CZ0 + 2, CZ0 - 1, z);
     const slab = Math.max(pal7, sm(9.6, 8.6, hyp(ISL[GATE], x, z)), sm(6.4, 5.4, hyp(TOWER, x, z)), q === 1 ? sm(0.4, -0.4, Math.max(Math.abs(x + 72) - 5, Math.abs(z + 38) - 10)) : 0);
-    hd[i * 4] = half(B.T[i]); hd[i * 4 + 1] = half(1); hd[i * 4 + 2] = half(REEF[q] ? 0 : 0.5 * sm(1.6, 3.4, p) * (1 - slab) * sm(-4.5, -7, d) * sm(0.2, 1.6, nearB(x, z)) * (hyp(HOLE, x, z) < 15 ? 0 : 1)); hd[i * 4 + 3] = half(1);
+    hd[i * 4] = half(B.T[i]); hd[i * 4 + 1] = half(1); hd[i * 4 + 2] = half(REEF[q] ? 0 : 0.5 * sm(1.6, 3.4, p) * (1 - slab) * sm(-4.5, -7, d) * sm(0.2, 1.6, nearB(x, z)) * (hyp(HOLE, x, z) < 15 ? 0 : 1) * bare(x, z)); hd[i * 4 + 3] = half(1);
     md[i * 4] = (1 - sm(1.4, 3, p)) * 255; md[i * 4 + 1] = (REEF[q] ? sm(-1, -8, d) : sm(RI + 1, RI - 3, hyp(HOLE, x, z))) * 255; md[i * 4 + 2] = slab * 255; md[i * 4 + 3] = pal7 * 255;
   }
   const lin = t => { t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; world.own.push(t); return t; }, tH = lin(new THREE.DataTexture(hd, NX, NZ, THREE.RGBAFormat, THREE.HalfFloatType)), tM = lin(new THREE.DataTexture(md, NX, NZ));
