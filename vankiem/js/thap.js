@@ -15,8 +15,8 @@ export const THAP = {
   risk: 2,                           // cửa hiểm nhân số Tháp Ấn
   // tầng thứ mấy trong khu thì chơi kiểu gì
   kinds: ['diet', 'giu', 'diet', 'tinhanh', 'boss', 'ho', 'diet', 'san', 'tinhanh', 'boss'],
-  time: { diet: 150, giu: 120, tinhanh: 150, ho: 120, san: 60, boss: 240 },
-  par: { diet: 70, giu: 75, tinhanh: 75, ho: 75, san: 45, boss: 110 },  // xong trong ngần này giây thì được sao thứ hai
+  time: { diet: 150, giu: 120, tinhanh: 180, ho: 120, san: 75, boss: 240 },
+  par: { diet: 70, giu: 75, tinhanh: 75, ho: 75, san: 50, boss: 110 },  // xong trong ngần này giây thì được sao thứ hai
   hpStar: 0.4,                       // máu chưa từng xuống dưới mức này thì được sao thứ ba
 };
 export const KIND_NAMES = { diet: 'Trảm yêu', giu: 'Giữ trận nhãn', tinhanh: 'Đấu tinh anh', ho: 'Hộ linh thạch', san: 'Vượt lôi trận', boss: 'Yêu vương' };
@@ -33,7 +33,7 @@ export function floorOf(f, door = null) {
   const top = topFloor(), over = Math.max(0, f - top), h = hash(f * 131 + (over ? weekN() : 0)), k = (f - 1) % THAP.per;
   const zi = over ? h % ZONES.length : Math.floor((f - 1) / THAP.per), Z = ZONES[zi], kind = OBJ[THAP.kinds[k]] ? THAP.kinds[k] : 'diet';
   const boss = kind === 'boss', big = boss && k === THAP.per - 1, E = ['loi', 'bang', 'hoa', 'phong', 'kiem'], lv = over ? top + 2 : f + 1;
-  const ids = Object.keys(MUT), muts = []; let n = over ? Math.min(3, 1 + Math.floor(over / 10)) : zi > 0 && k > 4 && !boss ? 1 : 0;
+  const ids = Object.keys(MUT).filter(m => !(kind === 'san' && MUT[m].yeu)), muts = []; let n = over ? Math.min(3, 1 + Math.floor(over / 10)) : zi > 0 && k > 4 && !boss ? 1 : 0;
   for (let i = 0; n > 0 && i < ids.length; i++) { const m = ids[(h + i * 7) % ids.length]; if (!muts.includes(m)) { muts.push(m); n--; } }
   if (door?.mut && !muts.includes(door.mut)) muts.push(door.mut);
   const e = 1 + over * THAP.endHp, a = 1 + over * THAP.endAtk;
@@ -80,7 +80,7 @@ export function thapClean(g) { const T = g.tower; if (!T?.obj || T.clean) return
 
 /** ba cửa: hai cửa lành (chỉ phúc duyên), một cửa hiểm (phúc duyên, thêm dị biến, nhân Tháp Ấn) */
 export function rollDoors(R, f) {
-  const pool = BLESS.filter(b => !(b.once && R.bless.includes(b))), out = [], F = floorOf(f), free = Object.keys(MUT).filter(m => !F.muts.includes(m));
+  const pool = BLESS.filter(b => !(b.once && R.bless.includes(b))), out = [], F = floorOf(f), free = Object.keys(MUT).filter(m => !F.muts.includes(m) && !(F.kind === 'san' && MUT[m].yeu));
   for (let i = 0; i < 3; i++) out.push({ bless: pool.splice(ri(0, pool.length - 1), 1)[0], mut: i === 2 && free.length ? pick(free) : null });
   return out;
 }
