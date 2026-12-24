@@ -1,5 +1,5 @@
 // Vân Kiếm Lục — mô hình 3D dựng bằng code (phong cách hoạt hình cel-shading)
-import { THE } from './thechieu.js';
+import { THE, danh, ne, dau, van } from './thechieu.js';
 import { buildYeu } from './yeuthu.js';
 import * as THREE from 'three';
 import { patch } from './look.js';
@@ -55,7 +55,6 @@ export function part(parent, g, mat, p = [0, 0, 0], s = [1, 1, 1], r) {
 }
 const grp = (parent, p = [0, 0, 0]) => { const g = new THREE.Group(); g.position.set(p[0], p[1], p[2]); parent.add(g); return g; };
 const lerp = (a, b, k) => a + (b - a) * k;
-const ease = p => p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
 
 // ======================================================================
 // NHÂN VẬT KIẾM TU
@@ -161,66 +160,52 @@ export function buildHero(o = {}) {
         T.lsx = (Math.sin(c) * 0.85 + 0.1) * a; T.lex = -0.45 - 0.85 * a - Math.sin(c) * 0.2 * a; T.lsz = 0.16; T.lsy = 0.2 * a;
         T.rsx = (0.62 - Math.sin(c) * 0.22) * a; T.rsz = -0.35; T.rex = -0.35 - Math.max(0, Math.sin(c)) * 0.15; T.swx = Math.PI / 2 + 2.1 * a; T.skirtX = 0.2 * a;
       }
-      if (s.mode === 'atk') {
-        const p = s.p, w = 0.28; // chuẩn bị -> chém -> thu
-        const k = p < w ? ease(p / w) : 1, kk = p < w ? 0 : ease(Math.min(1, (p - w) / 0.42));
-        if (s.combo === 1 || s.combo === 2) {
-          const d = s.combo === 1 ? 1 : -1;
-          T.chestY = lerp(lerp(0, 0.95 * d, k), -0.95 * d, kk);
-          T.rsx = -1.45; T.rsz = lerp(-0.2, d > 0 ? -1.1 : 0.4, k); T.rsz = lerp(T.rsz, d > 0 ? 0.3 : -1.0, kk);
-          T.rsy = lerp(0, 0.6 * d, k); T.rsy = lerp(T.rsy, -0.7 * d, kk);
-          T.rex = -0.1; T.swx = 0.3; T.swz = 0;
-          T.lsx = -0.6; T.lsz = 0.5; T.lex = -1.2;
-          T.llx = d > 0 ? -0.62 : 0.3; T.rlx = d > 0 ? 0.3 : -0.62; T.lk = d > 0 ? 0.62 : 0.28; T.rk = d > 0 ? 0.28 : 0.62; T.hipYaw = lerp(0.2 * d * k, -0.24 * d, kk); T.chestX = 0.2; T.headY = -T.chestY * 0.55;
-        } else {
-          // đâm tới: rút kiếm về sau hông -> duỗi thẳng tay, trụ chân trước, ngả người về trước
-          const ks = p < w ? 0 : Math.min(1, (p - w) / 0.16), back = p > 0.75 ? ease((p - 0.75) / 0.25) : 0;
-          T.chestY = lerp(lerp(0, -0.6, k), 0.4, ks) * (1 - back * 0.6);
-          T.rsx = lerp(lerp(-0.4, -0.75, k), -1.62, ks); T.rsz = lerp(lerp(-0.2, -0.45, k), -0.05, ks); T.rsy = 0;
-          T.rex = lerp(lerp(-0.3, -1.5, k), -0.02, ks);
-          T.swx = lerp(lerp(Math.PI / 2 - 0.25, 0.9, k), 0.06, ks); T.swz = 0;
-          T.chestX = lerp(lerp(0.05, -0.1, k), 0.42, ks) * (1 - back * 0.5);
-          T.hipsY = lerp(lerp(0.92, 0.86, k), 0.76, ks);
-          T.lsx = lerp(-0.5, 0.7, ks); T.lsz = lerp(0.5, 0.25, ks); T.lex = -0.5;
-          T.llx = lerp(lerp(0, -0.5, k), -1.02, ks); T.lk = lerp(lerp(0.06, 1.0, k), 0.98, ks); T.rlx = lerp(lerp(0, -0.2, k), 0.72, ks); T.rk = lerp(lerp(0.06, 0.5, k), 0.12, ks); T.rf = 0.35 * ks; T.skirtX = 0.2 * ks; T.headY = -T.chestY * 0.6;
-        }
-      }
-      if (s.mode === 'cast') {
-        const k = ease(Math.min(1, s.p * 3));
-        T.rsx = -2.2 * k; T.lsx = -1.6 * k; T.lsz = 0.35; T.rex = -0.1; T.lex = -0.6; T.swx = Math.PI / 2 - 0.1;
-        T.chestX = -0.15 * k; T.headX = -0.2 * k; T.llx = -0.3 * k; T.lk = 0.42 * k; T.rlx = 0.16 * k; T.rk = 0.1;
-      }
+      if (s.mode !== cur.md) { if (cur.md === 'dodge') cur.nhun = 1; if (s.mode === 'hit') cur.ben = (cur.ben || 0) + 1; cur.md = s.mode; cur.mT = 0; } else cur.mT += dt; // cur giữ thêm vài số riêng: md, mT là tư thế đang có và số giây đã ở trong đó
+      T.buoc = T.dang = 0; cur.buoc ??= 0; cur.dang ??= 0; cur.q ||= new THREE.Quaternion(); cur.e ||= new THREE.Euler(); let bam = 14; // bam: tốc độ bám dáng
+      if (cur.nhun > 0.01) { if (s.mode === 'idle' && sp <= 0.5) { const k = cur.nhun; T.llx -= 0.5 * k; T.lk += 0.8 * k; T.rlx += 0.1 * k; T.rk += 0.6 * k; T.chestX += 0.25 * k; T.tiltX = -0.12 * k; } cur.nhun *= Math.exp(-dt * 9); } // vừa lướt xong: chùng gối hãm đà
+      if (s.mode === 'atk') bam = danh(T, s.p, s.combo);
+      if (s.mode === 'cast') bam = van(T, s.p);
       // dáng riêng của chiêu: đè lên dáng đang có, chân vẫn theo dáng chạy nếu đang chạy
       const D = s.sk && s.sT < THE[s.sk]?.T && s.mode !== 'dead' && s.mode !== 'med' ? THE[s.sk] : null;
-      if (s.mode === 'dodge') {
-        T.chestX = 0.72; T.headX = -0.35; T.llx = -1.15; T.lk = 1.25; T.rlx = 0.75; T.rk = 0.35; T.rf = 0.6; T.lsx = 0.9; T.lex = -0.5; T.rsx = 1.1; T.swx = Math.PI / 2 + 1.0; T.skirtX = 0.3;
-      }
-      if (s.mode === 'hit') { T.chestX = -0.35; T.headX = -0.2; T.llx = -0.35; T.lk = 0.55; T.rlx = 0.1; T.rk = 0.35; T.lsx = -0.5; T.lsz = 0.5; T.lex = -0.9; }
+      if (s.mode === 'dodge') bam = ne(T, cur.mT);
+      if (s.mode === 'hit') bam = dau(T, cur.mT, cur.ben);
       if (s.mode === 'dead') { T.foot = 0; T.hipsY = 0.44; T.chestX = 0.6; T.headX = 0.45; T.llx = 0.1; T.lk = 1.55; T.rlx = -0.05; T.rk = 1.6; T.lf = T.rf = 0.7; T.lsx = -0.5; T.lsz = 0.25; T.rsx = -0.5; T.rex = -0.2; T.swx = Math.PI / 2 + 0.9; }
       if (s.mode === 'med') { // xếp bằng: hông hạ sát đất, hai chân gập ra hai bên, tay đặt trước đan điền
         const b = Math.sin(t * 1.96);
         T.sit = 1; T.foot = 0; T.hipsY = 0.31 + b * 0.008; T.chestX = 0.02 + b * 0.02; T.headX = 0.1;
         T.llx = T.rlx = -1.45; T.lsx = T.rsx = -0.62 + b * 0.03; T.lsz = 0.2; T.rsz = -0.2; T.lsy = 0.55; T.rsy = -0.55; T.lex = T.rex = -1.05;
       }
-      if (D) { const L = s.mode === 'run' && [T.llx, T.rlx, T.lk, T.rk, T.lf, T.rf, T.hipYaw]; D.f(T, s.sT, s.sT / D.T); if (L) [T.llx, T.rlx, T.lk, T.rk, T.lf, T.rf, T.hipYaw] = L; }
-      if (h.rigid) { T.foot = 0; T.hipX = T.hipZ = T.hipYaw = T.lly = T.rly = 0; if (sp <= 0.5) T.llx = T.rlx = 0; }
-      const kq = 1 - Math.exp(-dt * (s.mode === 'atk' ? 32 : D ? 34 : 14)), turn = D ? xoay = T.turn : xoay = (xoay - Math.round(xoay / 6.2832) * 6.2832) * Math.exp(-dt * 14); T.turn = 0;
+      if (D) bam = D.f(T, s.sT, s.sT / D.T, s.mode === 'run');
+      if (h.rigid) { T.foot = T.dang = 0; T.hipX = T.hipZ = T.hipYaw = T.lly = T.rly = 0; if (sp <= 0.5) T.llx = T.rlx = 0; }
+      const kq = 1 - Math.exp(-dt * bam), gon = x => x - Math.round(x / 6.2832) * 6.2832, xoay0 = xoay;
+      // xoay cả thân: sang dáng mới thì phần góc còn dở tan dần chứ không nhảy
+      if (D) { if (D !== cur.D || s.sT < cur.sT) cur.du = gon(xoay - T.turn); cur.du *= Math.exp(-dt * 24); xoay = T.turn + cur.du; } else xoay = gon(xoay) * Math.exp(-dt * 14);
+      const turn = xoay; cur.D = D; cur.sT = s.sT; T.turn = 0;
       for (const kk in T) cur[kk] = lerp(cur[kk], T[kk], kq);
       // hông cao vừa đủ để bàn chân trụ chạm đất, nên chân không lơ lửng cũng không lún
-      const L1 = 0.44, L2 = 0.42, reach = (a, k) => L1 * Math.cos(a) + L2 * Math.cos(a + k), gy = Math.max(reach(cur.llx, cur.lk), reach(cur.rlx, cur.rk)) + 0.062;
-      body.rotation.set(cur.tiltX, turn, cur.tiltZ); body.position.y = cur.rise;
+      const L1 = 0.44, L2 = 0.42, reach = (a, k) => L1 * Math.cos(a) + L2 * Math.cos(a + k), gy = Math.max(reach(cur.llx, cur.lk), reach(cur.rlx, cur.rk)) * Math.cos(cur.dang) + 0.062; // dang: hai chân giạng ra hai bên
+      body.rotation.set(cur.tiltX, turn, cur.tiltZ); body.position.y = cur.rise; body.position.z = cur.buoc;
       hips.position.set(cur.hipX, lerp(cur.hipsY, gy + cur.lift, cur.foot), 0); hips.rotation.set(0, cur.hipYaw, cur.hipZ);
       chest.rotation.set(cur.chestX, cur.chestY - cur.hipYaw, cur.chestZ - cur.hipZ * 0.6);
       head.rotation.set(cur.headX - cur.chestX * 0.62, h.gaze ?? cur.headY, -cur.chestZ * 0.6);
       if (h.shut && !shut) { // chớp mắt; bị đánh thì nhắm nghiền
         if ((blink -= dt) < 0) blink = 2 + Math.random() * 3.6; const v = blink < 0.13 || s.mode === 'hit' || s.mode === 'dead'; if (v !== lid) { lid = v; h.shut(v); }
       }
-      arms[0].sh.rotation.set(cur.lsx, cur.lsy, cur.lsz); arms[0].el.rotation.x = cur.lex;
-      arms[1].sh.rotation.set(cur.rsx, cur.rsy, cur.rsz); arms[1].el.rotation.x = cur.rex;
-      sword.rotation.set(cur.swx, 0, cur.swz);
-      legs[0].rotation.set(cur.llx, cur.lly, -cur.hipZ); legs[1].rotation.set(cur.rlx, cur.rly, -cur.hipZ);
+      const theo = (o, x, y, z) => o.quaternion.slerp(cur.q.setFromEuler(cur.e.set(x, y, z)), kq); // vai và kiếm xoay theo cung ngắn nhất, tay không quay vòng
+      theo(arms[0].sh, T.lsx, T.lsy, T.lsz); arms[0].el.rotation.x = cur.lex;
+      theo(arms[1].sh, T.rsx, T.rsy, T.rsz); arms[1].el.rotation.x = cur.rex;
+      theo(sword, T.swx, 0, T.swz);
+      legs[0].rotation.set(cur.llx, cur.lly, -cur.hipZ - cur.dang); legs[1].rotation.set(cur.rlx, cur.rly, -cur.hipZ + cur.dang);
       legs[0].kn.rotation.x = cur.lk; legs[1].kn.rotation.x = cur.rk; legs[0].ft.rotation.x = cur.lf; legs[1].ft.rotation.x = cur.rf;
-      skirt.rotation.x = cur.skirtX * 0.3;
+      // tóc và tà áo chạy trễ sau thân như treo bằng lò xo: y, x là độ trễ khi xoay và khi cúi, w là tốc độ xoay
+      const Q = cur.lo ||= { y: 0, vy: 0, x: 0, vx: 0, w: 0, yaw: 0, p: 0 }, yaw = root.rotation.y, cui = cur.chestX + cur.tiltX, hut = cur.chestY;
+      if (dt > 0.12) { Q.y = Q.vy = Q.x = Q.vx = Q.w = 0; } else if (dt > 0) {
+        const lim = (v, m) => Math.max(-m, Math.min(m, v)), dy = lim(gon(turn - xoay0 + yaw - Q.yaw) + (hut - (Q.h ?? hut)) * 0.7, 1), dx = lim(cui - Q.p, 0.6);
+        Q.w += (lim(dy / dt, 24) - Q.w) * (1 - Math.exp(-dt * 12)); Q.y = lim(Q.y - dy, 1); Q.x = lim(Q.x - dx, 0.7);
+        for (let n = Math.ceil(dt * 70), e = dt / n; n--;) { Q.vy += (-150 * Q.y - 13 * Q.vy) * e; Q.y += Q.vy * e; Q.vx += (-130 * Q.x - 12 * Q.vx) * e; Q.x += Q.vx * e; }
+      }
+      Q.yaw = yaw; Q.p = cui; Q.h = hut; const vang = Math.min(1, Math.abs(Q.w) / 14); // vang: độ văng ra vì xoay nhanh
+      skirt.rotation.set(cur.skirtX * 0.3 + Q.x * 0.22, Q.y * 0.4, 0);
       if (h.cloth) { const q = 1 - cur.sit, f = (a, k) => (a * 0.72 + Math.max(0, k - 0.3) * 0.16) * q; h.cloth[0].rotation.x = f(cur.llx, cur.lk); h.cloth[1].rotation.x = f(cur.rlx, cur.rk); }
       if (cur.sit > 0.001 || sitOn) {
         const q = sitOn = cur.sit > 0.001 ? cur.sit : 0;
@@ -230,9 +215,9 @@ export function buildHero(o = {}) {
         const on = q > 0.45; if (lap) lap.visible = on; skirt.visible = !on; for (const g of legs) g.visible = !on;
         if (h.joined) { if (on) skirt.scale.setScalar(1e-4); for (const g of legs) g.scale.setScalar(on ? 1e-4 : 1); } // đã gộp lưới: ẩn bằng cách thu nhỏ khớp
         if (on !== shut) { shut = on; lid = on; h.shut?.(on); }
-      } else skirt.scale.set(1, 1, h.cloth ? 1 : 1 + 0.9 * Math.max(0, Math.abs(cur.llx) - 0.2));
+      } else skirt.scale.set(1 + 0.16 * vang + cur.dang * 0.8, 1 - 0.05 * vang, (1 + 0.16 * vang) * (h.cloth ? 1 : 1 + 0.9 * Math.max(0, Math.abs(cur.llx) - 0.2)));
       // tóc đung đưa, chạy nhanh thì bay về sau
-      tail[0].rotation.x = 0.33 + Math.sin(t * 2.4) * 0.05 + sp * 0.045; tail[0].rotation.z = Math.sin(t * 1.7) * 0.03 - cur.chestY * 0.12;
+      tail[0].rotation.x = Math.max(0.33 + Math.sin(t * 2.4) * 0.05 + sp * 0.045 + Math.max(-0.2, -Q.x * 1.1) + vang * 0.55, 0.2 - head.rotation.x); tail[0].rotation.z = Math.sin(t * 1.7) * 0.03 - cur.chestY * 0.12 + Q.y * 0.75;
     },
   };
   if (o.sex) body.scale.setScalar(0.965);
