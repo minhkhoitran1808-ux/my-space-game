@@ -47,8 +47,11 @@ function feather(o, d, l, w, up = [0, 1, 0], bend = 0) {
 
 // ---------- bộ gom khối ----------
 class Kit {
-  constructor(key, M) { this.key = key; this.M = M; this.geo = CACHE.get(key); this.bones = []; this.g = new THREE.Group(); this.v = 0; if (!this.geo) this.A = { P: [], N: [], C: [], U: [], I: [], W: [], X: [] }; }
+  constructor(key, M, n = 0) { this.key = key; this.n = n; this.T = {}; this.M = M; this.geo = CACHE.get(key); this.bones = []; this.g = new THREE.Group(); this.v = 0; if (!this.geo) this.A = { P: [], N: [], C: [], U: [], I: [], W: [], X: [] }; }
   bone(parent, p) { const b = new THREE.Group(), q = parent?.at || [0, 0, 0]; b.at = p; b.position.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]); b.i = this.bones.length; this.bones.push(b); (parent || this.g).add(b); return b; }
+  get o() { return this.A ? this.A.I.length : 0; } // số chỉ mục đã có, để đánh dấu khoảng của từng khối
+  // tô lại hình gốc: f(xương chính, vị trí, pháp tuyến) -> [màu, tỉ lệ pha, độ tự sáng] hoặc null
+  nhuom(f) { const A = this.A; for (let i = 0; i < this.v; i++) { const j = i * 3, x = f(A.X[i * 4 + (A.W[i * 4 + 1] > 0.5 ? 1 : 0)], [A.P[j], A.P[j + 1], A.P[j + 2]], [A.N[j], A.N[j + 1], A.N[j + 2]]), k = Math.floor(A.U[i * 2]); if (!x || k === DA || k === TRON) continue; ['r', 'g', 'b'].forEach((c, q) => A.C[j + q] += (x[0][c] - A.C[j + q]) * x[1]); A.U[i * 2] = k + Math.max(A.U[i * 2] - k, x[2] * Math.min(1, x[1] * 2)); } }
   // f: hàm trả hình khối (chỉ gọi khi dựng lần đầu). col: màu hoặc hàm (k dọc dải, a quanh dải, pháp tuyến, vị trí). w: hàm vị trí -> [xương, xương, tỉ lệ xương hai]
   add(b, f, col, { k = LONG, gl = 0, p, s, r, w, ao = 1, keep } = {}) {
     if (this.geo) return; let g = f(); const own = !keep && !Object.values(PR).includes(g);
@@ -87,6 +90,214 @@ const tuft = (K, b, o, d, l, w, c, x = {}) => K.add(b, () => loft([o, [o[0] + d[
 const flame = (K, b, o, l, w, back = 0.5, gl = 0.75) => K.add(b, () => loft([o, [o[0], o[1] + l * 0.4, o[2] - l * back * 0.2], [o[0] + w * 0.25, o[1] + l * 0.75, o[2] - l * back * 0.8], [o[0], o[1] + l, o[2] - l * back]], [w * 0.6, w, w * 0.55, 0.002], { n: 6, m: 6 }), t => mix(0xffe07a, 0xf0481a, sm(0.1, 0.9, t)), { k: TRON, gl });
 
 // ======================================================================
+// LỚN LÊN THEO BẬC: 9 bậc gom thành 5 nấc hình (0: E D · 1: C B · 2: A S · 3: SR SSR · 4: UR)
+// Nấc 0 là hình gốc. Các nấc sau chỉ thêm khối vào xương sẵn có, nên vẫn một lưới, một lệnh vẽ và không đổi dáng đi.
+// Mọi hàm lon* chỉ chạy lúc dựng khối lần đầu (K.A còn), vì chúng dò bề mặt của hình gốc để đặt khối cho khít.
+// ======================================================================
+const NAC = [0, 0, 1, 1, 2, 2, 3, 3, 4], nacOf = bac => NAC[bac] ?? 0;
+const cong = (p, d, k) => [p[0] + d[0] * k, p[1] + d[1] * k, p[2] + d[2] * k], chuan = d => { const l = Math.hypot(...d) || 1; return [d[0] / l, d[1] / l, d[2] / l]; }, cheo = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const huong = (from, d) => { const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new V3(...from), new V3(...chuan(d)))); return [e.x, e.y, e.z]; };
+/** màu theo loài: E là màu linh khí, kl là màu kim loại viền (bạc rồi vàng), men là mặt giáp */
+function sac(L, n) {
+  const a = {}, b = {}, E = C(L.glow || L.acc).clone(), q = {}; E.getHSL(a); C(L.body).getHSL(b); C(L.acc).getHSL(q);
+  if (L.glow && q.s > 0.45 && q.l < 0.9 && b.s > 0.2 && Math.abs(a.h - b.h) < 0.06 && Math.abs(q.h - b.h) > Math.abs(a.h - b.h)) Object.assign(a, q); // linh khí trùng màu lông thì lấy màu điểm, để sừng và giáp nổi lên
+  if (a.s < 0.2 || a.l > 0.97) { a.h = b.s > 0.2 ? b.h : 0.57; a.s = 0.55; }
+  E.setHSL(a.h, Math.max(0.62, a.s), cl(a.l, 0.5, 0.6));
+  const kl = C(n >= 3 ? 0xf2c04a : 0xc4d0da), men = new THREE.Color().setHSL(a.h, 0.5, n >= 3 ? 0.24 : 0.32); return { E, kl, men, sang: mix(E, 0xffffff, 0.38) };
+}
+// dò từ điểm o bên trong ra theo hướng d, trả về điểm xa nhất chạm mặt lưới trong khoảng chỉ mục rg
+function cham(K, o, d, rg) {
+  const { P, I } = K.A, [dx, dy, dz] = d = chuan(d); let far = -1;
+  for (let i = rg[0]; i < rg[1]; i += 3) {
+    const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, ax = P[a], ay = P[a + 1], az = P[a + 2], ux = P[b] - ax, uy = P[b + 1] - ay, uz = P[b + 2] - az, vx = P[c] - ax, vy = P[c + 1] - ay, vz = P[c + 2] - az;
+    const hx = dy * vz - dz * vy, hy = dz * vx - dx * vz, hz = dx * vy - dy * vx, det = ux * hx + uy * hy + uz * hz; if (Math.abs(det) < 1e-10) continue;
+    const sx = o[0] - ax, sy = o[1] - ay, sz = o[2] - az, u = (sx * hx + sy * hy + sz * hz) / det; if (u < 0 || u > 1) continue;
+    const qx = sy * uz - sz * uy, qy = sz * ux - sx * uz, qz = sx * uy - sy * ux, v = (dx * qx + dy * qy + dz * qz) / det; if (v < 0 || u + v > 1) continue;
+    const t = (vx * qx + vy * qy + vz * qz) / det; if (t > far) far = t;
+  }
+  return far > 0 ? cong(o, d, far) : null;
+}
+const tua = (K, b, o, d, l, w, c, x) => { d = chuan(d); K.add(b, () => loft([cong(o, d, -w * 0.5), cong(o, d, l * 0.45), cong([o[0], o[1] - l * 0.06, o[2]], d, l)], [[w * 0.7, w * 0.45], [w, w * 0.5], 0.002], { n: 5, m: 3 }), c, x); }; // chùm lông gọn
+// sừng cong từ hướng a sang hướng b
+function sung(K, b, o, d0, d1, l, w, n, S) {
+  d0 = chuan(d0); d1 = chuan(d1); const p1 = cong(o, d0, l * 0.36), p2 = cong(p1, chuan([d0[0] + d1[0], d0[1] + d1[1], d0[2] + d1[2]]), l * 0.34), gocs = n >= 4 ? C(0xe8b23c) : mix(S.men, S.E, 0.25);
+  K.add(b, () => loft([cong(o, d0, -w * 0.9), o, p1, p2, cong(p2, d1, l * 0.34)], [w * 1.05, w, w * 0.78, w * 0.46, 0.002], { n: 6, m: 8, fur: 0.1 }), t => mix(gocs, mix(S.sang, 0xfff6dc, 0.3), sm(0.25, 0.95, t)), { k: KIM, gl: n >= 3 ? 0.22 : 0.08 });
+}
+// viên ngọc dẹt có đế kim loại, nằm trên mặt da theo pháp tuyến d
+function ngoc(K, b, p, d, r, S, tall = 1.35) {
+  const q = huong([0, 0, 1], d); K.add(b, OCT, S.kl, { k: KIM, p, r: q, s: [r * 1.45, r * tall * 1.4, r * 0.42] }); K.add(b, OCT, S.E, { k: KIM, gl: 0.55, p: cong(p, chuan(d), r * 0.22), r: q, s: [r, r * tall, r * 0.62] });
+}
+// tinh thể mọc từ p theo hướng d
+const tinh = (K, b, p, d, l, w, S, gl = 0.28) => { d = chuan(d); K.add(b, OCT, (t, a, nn, q) => mix(dark(S.E, 0.8), S.sang, sm(0, l, (q[0] - p[0]) * d[0] + (q[1] - p[1]) * d[1] + (q[2] - p[2]) * d[2])), { k: KIM, gl, p: cong(p, d, l * 0.36), s: [w, l * 0.64, w], r: huong([0, 1, 0], d) }); };
+// miếng giáp ôm sát thân: dò lưới quanh tâm c, giữa hướng f, cao theo u; có viền kim loại nổi
+const LUOI = [0, 0.1, 0.18, 0.5, 0.82, 0.9, 1], NOI = [0.002, 0.02, 0.013, 0.018, 0.013, 0.02, 0.002];
+function giap(K, b, c, f, u, A, B, rg, S, { vat = 0.5, day = 1, w } = {}) {
+  f = chuan(f); u = chuan(u); const s = cheo(u, f), G = [], D = []; let tong = 0, dem = 0;
+  for (let j = 0; j < 7; j++) for (let i = 0; i < 7; i++) { const v = LUOI[j], bb = B[0] + (B[1] - B[0]) * v, h = 1 - vat * (1 - v) * (1 - v), aa = (LUOI[i] * 2 - 1) * A * h, d = chuan([0, 1, 2].map(k => (f[k] * Math.cos(aa) + s[k] * Math.sin(aa)) * Math.cos(bb) + u[k] * Math.sin(bb))), p = cham(K, c, d, rg), l = p ? Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]) : 0; D.push(d); G.push(l); if (l) { tong += l; dem++; } }
+  if (dem < 25) return; const tb = tong / dem; // tia trượt ra ngoài hoặc vướng khối khác thì lấy bán kính trung bình cho mặt giáp phẳng phiu
+  for (let i = 0; i < 49; i++) G[i] = cl(G[i] || tb, tb * 0.72, tb * 1.32);
+  K.add(b, () => {
+    const pos = [], uv = [], idx = []; for (let j = 0; j < 7; j++) for (let i = 0; i < 7; i++) { const k = j * 7 + i, e = Math.min(NOI[i], NOI[j]) + (i > 1 && i < 5 && j > 1 && j < 5 ? 0 : i === 1 || i === 5 || j === 1 || j === 5 ? 0.003 : 0); const p = cong(c, D[k], G[k] + (e - 0.004) * day + (i % 6 && j % 6 ? 0.004 : 0)); pos.push(...p); uv.push(LUOI[i], LUOI[j]); }
+    for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++) { const o = j * 7 + i; idx.push(o, o + 1, o + 7, o + 1, o + 8, o + 7); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  }, (t, a) => Math.min(t, a, 1 - t, 1 - a) < 0.15 ? S.kl : mix(S.men, S.E, 0.04 + 0.26 * t), { k: KIM, w });
+}
+// vòng ôm quanh c, mặt phẳng vòng vuông góc với trục ax
+function vong(K, b, c, ax, rg, r, S, w) {
+  ax = chuan(ax); const x = chuan(cheo(Math.abs(ax[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], ax)), y = cheo(ax, x), P = []; for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, d = [0, 1, 2].map(k => x[k] * Math.cos(a) + y[k] * Math.sin(a)), p = cham(K, c, d, rg); if (p) P.push(cong(p, d, r * 0.4)); }
+  if (P.length < 8) return; P.push(P[0]); K.add(b, () => loft(P, P.map(() => r), { n: 4, m: 15, face: ax }), S.kl, { k: KIM, w });
+}
+const dai = (K, b, p, r, h, S, q) => K.add(b, () => new THREE.CylinderGeometry(r, r * 1.08, h, 8, 1, true), (t, a, n) => S.kl, { k: KIM, p, r: q }); // vòng chân
+// vân sáng: nét cong nổi trên da qua các hướng dò
+function van(K, b, c, ds, r, rg, S) { const P = ds.map(d => cham(K, c, d, rg)).filter(Boolean); if (P.length > 2) K.add(b, () => loft(P.map((p, i) => cong(p, chuan(ds[i]), r * 0.25)), P.map((_, i) => i === 0 || i === P.length - 1 ? 0.001 : r), { n: 4, m: 6 }), S.E, { k: TRON, gl: 0.6 }); }
+// cánh ánh sáng của nấc UR: chùm lông dài tỏa từ o
+function canh(K, b, o, s, l, w, m, S, up = 0.9) { for (let i = 0; i < m; i++) { const k = i / (m - 1); K.add(b, () => feather(cong(o, [0, -1, -1], k * w * 0.5), [s * (0.55 + 0.25 * k), up * (1 - k * 0.85), -0.62 - k * 0.35], l * (1 - 0.42 * k), w, [s * 0.4, 0.6, 0.6], 0.05 * l), t => mix(mix(S.kl, S.E, sm(0, 0.35, t)), S.sang, sm(0.55, 1, t)), { k: VU, gl: 0.42, ao: 0 }); } }
+// mũ miện: hàng tinh thể xòe trên trán
+function mien(K, b, c, R, n, rg, S, l, zf = 0.55) { for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) * 2 - 1 : 0, d = [u * R, 1 - Math.abs(u) * 0.25, zf], p = cham(K, c, d, rg); if (p) { tinh(K, b, p, [u * 0.6, 1, 0.12], l * (1 - Math.abs(u) * 0.4), l * 0.17, S, 0.45); if (n > 3) K.add(b, OCT, S.kl, { k: KIM, p, s: l * 0.16 }); } } }
+
+function lonQuad(K, n, L, o) {
+  const { T, B, Y, LZ, HP, H, head, root, legs, tails, legH, z, col, lw, er } = o, S = sac(L, n), A0 = [0, K.o], RT = K.T.than, RD = K.T.dau, hs = [0, 0.8, 1, 1.2, 1.42][n], kh = H.h / 0.18;
+  // chân và đuôi ngả dần sang màu linh khí
+  const lo = new Set(legs.map(l => l.lo.i)), du = new Set(tails.map(t => t.b[2].i));
+  K.nhuom((b, p) => lo.has(b) ? [S.E, sm(legH * 0.42, 0.02, p[1]) * [0, 0.25, 0.4, 0.5, 0.6][n], n >= 3 ? 0.12 : 0] : du.has(b) ? [S.E, [0, 0.4, 0.5, 0.6, 0.7][n], [0, 0, 0.08, 0.16, 0.24][n]] : null);
+  // sừng: mỗi loài một kiểu [lệch ngang, ra trước, hướng gốc, hướng ngọn, dài, to]
+  const SU = { tho: [0, 0.42, [0, 0.85, 0.5], [0, 1, 0.15], 0.27, 0.026], ho: [0.3, 0.25, [0.3, 0.9, -0.1], [-0.15, 1, -0.25], 0.23, 0.017], lang: [0.32, 0.05, [0.35, 0.8, -0.35], [0.2, 0.45, -0.9], 0.31, 0.027], cho: [0.3, 0.3, [0.35, 1, 0.1], [0.05, 0.9, 0.45], 0.2, 0.026], meo: [0.28, 0.2, [0.3, 1, -0.1], [-0.2, 0.9, 0.3], 0.18, 0.018], bao: [0.34, 0.1, [0.5, 0.8, -0.25], [0.05, 1, -0.35], 0.27, 0.028], gau: [0.62, 0.05, [1, 0.55, -0.25], [0.35, 0.1, 1], 0.34, 0.045], su: [0.36, 0.25, [0.4, 1, -0.05], [0.1, 0.75, -0.7], 0.36, 0.032], loc: [0.3, 0.45, [0.35, 0.7, 0.55], [0.1, 1, 0.2], 0.2, 0.015], lan: [0.7, -0.1, [0.8, 0.5, -0.45], [0.25, 0.8, -0.6], 0.32, 0.024], quy: [0.5, 0.1, [0.6, 0.8, -0.3], [0.3, 0.5, -0.8], 0.22, 0.024] }[T];
+  if (T === 'quy' || !SU[0]) { const p = cham(K, HP, T === 'quy' ? [0, 0.6, 1] : [0, 1, SU[1]], RD); if (p) sung(K, head, p, T === 'quy' ? [0, 0.8, 0.5] : SU[2], T === 'quy' ? [0, 1, -0.1] : SU[3], (T === 'quy' ? 0.13 : SU[4]) * hs, 0.026 * (0.8 + 0.1 * n), n, S); }
+  if (SU[0] && (T !== 'quy' || n > 1)) for (const s of [-1, 1]) { const q = p => [p[0] * s, p[1], p[2]], p = cham(K, HP, [SU[0] * s, 1, SU[1]], RD); if (!p) continue; sung(K, head, p, q(SU[2]), q(SU[3]), SU[4] * hs * kh, SU[5] * (0.8 + 0.1 * n) * kh, n, S); if (n >= 3 && SU[4] > 0.25) sung(K, head, cong(p, chuan(q(SU[2])), SU[4] * hs * 0.3), q([0.7, 0.7, 0.2]), q([0.2, 1, 0.1]), SU[4] * 0.42 * hs, SU[5] * 0.55, n, S); } // từ SR sừng chẻ nhánh
+  { const p = cham(K, HP, [0, 0.62, 0.8], RD); if (p) ngoc(K, head, p, [0, 0.62, 0.8], (0.022 + 0.004 * n) * kh, S); }
+  if (n >= 4) mien(K, head, HP, 0.6, 5, RD, S, 0.13 * kh, 0.45);
+  // bờm dọc gáy
+  if (T === 'su') { if (n >= 2) for (let i = 0; i < 13; i++) { const a = (i + 0.25) / 13 * TAU, d = 0.24; tua(K, root, [HP[0] + Math.sin(a) * d, HP[1] + Math.cos(a) * d * 0.9 - 0.02, HP[2] - 0.24], [Math.sin(a) * 0.8, Math.cos(a) * 0.75 - 0.15, -0.6], 0.27 + 0.03 * n, 0.07, t => mix(dark(L.mane, 0.7), S.E, sm(0.35, 1, t)), { gl: n >= 3 ? 0.12 : 0 }); } }
+  else if (T !== 'quy') {
+    const m = [0, 6, 7, 8, 9][n], l = [0, 0.19, 0.22, 0.25, 0.28][n] * (T === 'tho' ? 0.8 : 1), a = [0, HP[1] - 0.02, HP[2] - 0.07], b = [0, Y, LZ * (n > 2 ? 0.15 : 0.45)];
+    for (let i = 0; i < m; i++) { const k = i / (m - 1), c = [0, a[1] + (b[1] - a[1]) * Math.pow(k, 0.8), a[2] + (b[2] - a[2]) * k], sd = i % 2 ? 0.28 : -0.28, p = cham(K, c, [sd, 1, -0.25], k < 0.2 ? [RD[0], RD[1]] : [RT[0], RD[1]]); if (p) tua(K, k < 0.3 ? head : root, p, [sd * 1.1, 0.62, -0.9], l * (1.05 - 0.35 * k), l * 0.27, t => mix(dark(col, 0.72), S.E, sm(0.05, 0.6, t)), { gl: n >= 3 ? 0.18 : 0.06 }); }
+  }
+  // vân sáng bên sườn
+  if (n >= 2 && T !== 'quy') for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const zz = 0.12 - i * 0.13, c = [0, Y, zz * z]; van(K, root, c, [[s, 0.75, 0.25], [s, 0.3, 0], [s, -0.05, 0.12], [s * 0.9, -0.4, -0.12]], 0.013, RT, S); }
+  // giáp vai, giáp hông, giáp lưng, vòng cổ
+  if (n >= 2 && T !== 'quy') { for (const l of legs) if (l.f || (n >= 3 && T !== 'tho')) giap(K, l.u, [l.u.at[0] * 0.35, l.u.at[1] - 0.01, l.u.at[2]], [Math.sign(l.x), 0.12, l.f ? 0.1 : -0.1], [0, 1, 0], l.f ? 0.72 : 0.62, [-0.62, 0.55], K.T.chanThan, S); }
+  if (n >= 2) { const c = [0, Y + B.nu * z * 0.66, LZ + B.nf * z * 0.62], ax = [0, B.nu + 0.06, B.nf + 0.03]; if (T !== 'su') { vong(K, root, c, ax, RT, 0.017 + 0.002 * n, S, () => [root, head, 0.35]); } const p = cham(K, c, [0, -0.35, 1], T === 'su' ? A0 : RT); if (p) ngoc(K, root, cong(p, [0, -0.6, 0.6], 0.03), [0, -0.1, 1], 0.03 + 0.005 * n, S); }
+  if (n >= 3 && T !== 'quy') for (let i = 0; i < 2; i++) giap(K, root, [0, Y, LZ * (0.3 - i * 0.66)], [0, 1, 0], [0, 0, 1], 0.95, [-0.42, 0.42], RT, S, { vat: 0.25 });
+  if (n >= 3) for (const l of legs) { const q = [l.lo.at[0], legH * (l.f ? 0.3 : 0.38) + 0.015, l.u.at[2] + (l.f ? 0 : -0.04)]; dai(K, l.lo, q, 0.056 * lw * (T === 'quy' ? 1.18 : 1) + 0.006, 0.045, S); }
+  // tinh thể sống lưng, mai rùa
+  if (T === 'quy') { const m = [0, 3, 6, 9, 12][n], c = [0, Y, -0.05]; for (let i = 0; i < m; i++) { const a = i * 2.4 + 0.5, r = i ? 0.32 + 0.6 * Math.sqrt(i / 12) : 0, d = [Math.sin(a) * r, 1, Math.cos(a) * r], p = cham(K, c, d, K.T.mai); if (p) tinh(K, root, p, [d[0] * 0.8, 1, d[2] * 0.8], (i ? 0.13 : 0.2) * (0.75 + 0.22 * n), 0.03 + 0.006 * n, S); }
+    if (n >= 2) for (let i = 0; i < 10; i++) { const a = (i + 0.5) / 10 * TAU, d = [Math.sin(a), 0.05, Math.cos(a)], p = cham(K, c, d, K.T.mai); if (p && !(d[2] > 0.8)) K.add(root, OCT, S.kl, { k: KIM, p: cong(p, d, 0.02), s: [0.032, 0.05 + 0.014 * n, 0.032], r: huong([0, 1, 0], [d[0], 0.25, d[2]]) }); } if (n >= 3) giap(K, head, HP, [0, 1, 0.1], [0, 0, 1], 0.8, [-0.7, 0.35], RD, S, { vat: 0.3 }); }
+  else if (n >= (L.flame || L.leafy ? 3 : 2)) { const m = [0, 0, 3, 5, 6][n]; for (let i = 0; i < m; i++) { const k = i / (m - 1), c = [0, Y, LZ * (0.42 - k * 1.15)], p = cham(K, c, [0, 1, 0], RT); if (p) tinh(K, root, cong(p, [0, 1, 0], n >= 3 ? 0.012 : 0), [0, 1, -0.55], (0.13 + 0.03 * n) * (0.65 + 0.5 * Math.sin(k * 2.6 + 0.35)), 0.022 + 0.004 * n, S); } }
+  // chót đuôi
+  if (n >= 3 && tails.length < 5) for (const t of tails) { const nf = tails.length > 1 ? 2 : 4, q = t.tip; if (T === 'quy' || T === 'tho' || T === 'gau' || T === 'loc') { if (T === 'quy') tinh(K, t.b[2], q, [0, 0.2, -1], 0.2, 0.035, S); continue; } for (let i = 0; i < nf; i++) { const a = nf > 1 ? (i / (nf - 1) - 0.5) * 1.5 : 0; K.add(t.b[2], () => feather(cong(q, [0, 1, -0.3], -0.06), [Math.sin(a) * 0.9 + t.u * 0.4, 0.75, -0.6 * Math.cos(a)], 0.17 + 0.03 * n, 0.07, [0, 0.4, 1], 0.03), k => mix(S.E, S.sang, k), { k: VU, gl: 0.35, ao: 0 }); } }
+  if (n >= 4) for (const s of [-1, 1]) { const c = [0, Y + (T === 'quy' ? 0.05 : 0.02), LZ * (T === 'quy' ? 0.3 : 0.55)], p = cham(K, c, [s, 0.85, -0.1], T === 'quy' ? K.T.mai : RT); if (p) canh(K, root, p, s, (T === 'tho' ? 0.44 : 0.62) * z, 0.13, 6, S); }
+}
+
+function lonFlyer(K, n, L, o) {
+  const { ph, pt, ra, Y, w, HP, hr, fly, head, wings, tails, S: W, x0 } = o, S = sac(L, n), all = [0, K.o], RT = K.T.than, RD = K.T.dau, cu = [0, 1, 1.25, 1.5, 1.8][n], b2 = new Set(wings.map(v => v.b2.i)), xa = x0 + W.a + W.b;
+  K.nhuom((b, p) => b2.has(b) ? [S.E, sm(xa * 0.72, xa * 1.35, Math.hypot(p[0], p[2] * 0.6)) * [0, 0.6, 0.72, 0.82, 0.92][n], [0, 0.06, 0.12, 0.2, 0.28][n]] : null);
+  { const d = [0, 0.7, 0.75], p = cham(K, HP, d, RD); if (p) ngoc(K, head, p, d, 0.012 + 0.003 * n, S); }
+  for (let i = 0, m = n > 1 ? 5 : 3; i < m; i++) { const u = i - (m - 1) / 2; K.add(head, () => feather([u * 0.018, HP[1] + hr * 0.7, HP[2] - 0.045], [u * 0.2, ph ? 0.75 : 0.55, -0.9], (0.19 - Math.abs(u) * 0.025) * cu, 0.05, [0, 1, 0.3], -0.03), t => mix(L.body, S.E, sm(0.1, 0.7, t)), { k: VU, gl: 0.1 + 0.07 * n }); } // mào dài thêm
+  for (const v of wings) {
+    const { s, arm, b1 } = v; if (n >= 2) for (let i = 0; i < 3; i++) { const q = arm(0.78 + i * 0.1), a = 0.75 - i * 0.34 + (W.sp < 0.6 ? 0.3 : 0); K.add(v.b2, () => feather([q[0], q[1] - 0.02, q[2]], [s * Math.cos(a), 0, -Math.sin(a)], W.l * (1.15 + 0.05 * n), W.w * 0.62, [0, 1, 0], -0.05), t => mix(L.body, S.E, sm(0.15, 0.6, t)), { k: VU, gl: 0.12 + 0.05 * n }); } // lông cánh đầu dài
+    if (n >= 2) for (let i = 0; i < 4; i++) { const q = arm(0.06 + i * 0.13); K.add(b1, () => feather([q[0], q[1] + 0.032 - i * 0.002, q[2] + 0.045], [s * 0.75, -0.02, -0.65], W.l * 0.27, W.w * 0.95, [0, 1, 0], 0.01), t => t < 0.35 || t > 0.8 ? S.kl : mix(S.men, S.E, 0.25), { k: KIM }); } // giáp cánh
+    if (n >= 3) { const q = arm(0.5); tinh(K, v.b2, [q[0], q[1] + 0.02, q[2] + 0.03], [s * 0.25, 0.45, 0.8], 0.13 + 0.02 * n, 0.024, S); const p = cham(K, HP, [s * 0.5, 0.9, -0.1], RD); if (p) sung(K, head, p, [s * 0.5, 0.7, -0.5], [s * 0.1, 0.8, -0.6], hr * (n >= 4 ? 2.9 : 2), hr * 0.17, n, S); }
+    if (n >= 4) for (let i = 0; i < 6; i++) { const k = i / 5, q = arm(0.1 + k * 0.38); K.add(b1, () => feather([q[0], q[1] - 0.05, q[2] - 0.05], [s * (0.35 + k * 0.6), -0.12, -1 + k * 0.45], W.l * (1.25 + 0.15 * k), W.w * 0.75, [0, 1, 0], 0.06), t => mix(mix(S.kl, S.E, sm(0, 0.35, t)), S.sang, sm(0.5, 1, t)), { k: VU, gl: 0.4, ao: 0 }); } // tầng cánh sáng thứ hai
+  }
+  if (n >= 2) { const c = [0, Y + 0.05, 0.24], p = cham(K, c, [0, -0.45, 1], RT); if (p) ngoc(K, fly, p, [0, -0.3, 1], 0.022 + 0.004 * n, S); }
+  if (n >= 3) { giap(K, fly, [0, Y, 0.06], [0, -0.75, 0.65], [0, 0.65, 0.75], 0.85, [-0.65, 0.5], RT, S, { day: 0.8 }); for (let i = 0; i < n; i++) { const p = cham(K, [0, Y, 0.16 - i * 0.12], [0, 1, 0], RT); if (p) tinh(K, fly, p, [0, 1, -0.6], 0.2 - i * 0.015, 0.027, S); } }
+  if (ph || pt) { if (n >= 2) for (const x of tails) if (x.e) tinh(K, x.o, x.e, [0, 0.1, -1], 0.07 + 0.03 * n, 0.018 + 0.004 * n, S); }
+  else if (n >= 2) for (const x of [tails[0], tails.at(-1)]) { const s = Math.sign(x.u); for (let i = 0; i < n - 1; i++) K.add(x.o, () => feather([s * 0.03, Y + 0.03, -0.32], [s * (0.18 + i * 0.2), 0.05, -1], 0.66 + 0.13 * n - i * 0.14, 0.075, [0, 1, 0], 0.06), t => mix(L.body, S.E, sm(0.15, 0.6, t)), { k: VU, gl: 0.1 + 0.06 * n }); } // dải đuôi
+  if (n >= 4) mien(K, head, HP, 0.6, 5, RD, S, hr * 0.95, 0.3);
+}
+
+function lonBug(K, n, L, o) {
+  const { bf, Y, HP, fly, head, wings, fan } = o, S = sac(L, n), RT = K.T.than;
+  K.nhuom((b, p) => wings.some(w => w.i === b) ? [S.E, sm(0.45, 1.0, Math.hypot(p[0], p[2])) * 0.14 * n, 0.12 + 0.05 * n] : null);
+  ngoc(K, head, [0, HP[1] + 0.07, HP[2] + 0.078], [0, 0.6, 0.8], 0.016 + 0.003 * n, S);
+  for (const s of [-1, 1]) {
+    const b = wings[s < 0 ? 0 : 1]; sung(K, head, [s * 0.05, HP[1] + 0.09, HP[2] - 0.01], [s * 0.5, 0.9, -0.1], [s * 0.1, 0.7, 0.7], 0.1 + 0.035 * n, 0.012 + 0.002 * n, n, S);
+    for (let i = 0; i < n + 1; i++) { const q = 0.86 - i * 0.17, a = bf ? -0.12 + 1.12 * q : -0.32 + 0.5 * q, r = bf ? 0.95 * (0.68 + 0.34 * Math.sin(q * 2.6 + 0.2)) : 0.8 * Math.sqrt(Math.sin(q * Math.PI)); // nằm sát mép cánh
+      K.add(b, OCT, S.sang, { k: KIM, gl: 0.5, p: [s * Math.cos(a) * r, Y + 0.085, 0.12 + Math.sin(a) * r], s: [0.03, 0.014, 0.03] }); } // ngọc trên cánh
+    if (n >= 2) for (let i = 0; i < n; i++) K.add(fly, () => feather([s * 0.03, Y - 0.02, bf ? -0.36 : -0.42], [s * (0.16 + i * 0.22), -0.1, -1], 0.62 - i * 0.12, 0.05, [0, 1, 0], 0.1), t => mix(L.acc, S.sang, t), { k: VU, gl: 0.3, ao: 0 }); // dải lụa đuôi
+    if (n >= 3) { const q = fan(s, Y + 0.12, 0.13, k => 0.5 * Math.pow(Math.sin(0.2 + k * 2.7), 0.6) * (n >= 4 ? 1.35 : 1), 0.35, 1.35); K.add(b, q.f, (t) => mix(S.E, t > 0.75 ? S.kl : S.sang, sm(0.5, 1, t)), { k: TRON, gl: 0.3, ao: 0 }); } // đôi cánh thứ ba
+    if (n >= 4) for (let i = 0; i < 3; i++) K.add(b, () => feather([s * 0.06, Y + 0.06, -0.02 - i * 0.04], [s * (0.8 - i * 0.22), 0.1, -0.75 - i * 0.2], 0.95 - i * 0.12, 0.08, [0, 1, 0], 0.05), t => mix(S.kl, S.sang, sm(0.1, 0.6, t)), { k: VU, gl: 0.4, ao: 0 });
+  }
+  if (n >= 2) giap(K, fly, [0, Y, 0.1], [0, 1, 0], [0, 0, 1], 1.0, [-0.75, 0.75], RT, S, { day: 0.7, vat: 0.2 });
+  if (n >= 3) for (let i = 0; i < n - 1; i++) vong(K, fly, [0, Y - 0.02, -0.17 - i * 0.09], [0, 0, 1], RT, 0.011, S);
+  if (n >= 4) for (let i = -1; i <= 1; i++) tinh(K, head, [i * 0.045, HP[1] + 0.095, HP[2] + 0.01], [i * 0.5, 1, 0.1], 0.13 - Math.abs(i) * 0.03, 0.018, S);
+}
+
+function lonBlob(K, n, L, o) {
+  const { Y, core, body, ex, mat } = o, S = sac(L, n), R = K.T.than, g = L.ghost, c = [0, Y + (g ? 0.08 : 0), 0], xoay = ex.find(x => x.vong)?.b || core;
+  K.nhuom((b, p) => [S.E, sm(Y - 0.1, Y - (g ? 0.8 : 0.42), p[1]) * 0.12 * n, 0]);
+  { const d = [0, 0.72, 0.8], p = cham(K, c, d, R); if (p) ngoc(K, body, p, d, 0.028 + 0.005 * n, S); }
+  for (const s of [-1, 1]) {
+    { const p = cham(K, c, [s * 0.62, 1, 0.1], R); if (p) sung(K, body, p, [s * 0.75, 0.8, -0.05], [s * 0.05, 1, -0.1], 0.17 + 0.05 * n, 0.03 + 0.004 * n, n, S); }
+    if (n >= 2) for (let i = 0; i < 2; i++) { const d = [s, 0.12 - i * 0.28, -0.25], p = cham(K, c, d, R); if (p) K.add(body, () => feather(cong(p, chuan(d), -0.02), [s, 0.35 - i * 0.3, -0.45], 0.2 + 0.03 * n - i * 0.03, 0.1, [0, 1, 0.2], 0.04), t => mix(L.body, S.E, sm(0.2, 0.9, t)), { k: VU, gl: 0.2 }); } // vây hai bên
+    if (n >= 3) giap(K, body, c, [s, 0.5, -0.35], [0, 1, 0], 0.62, [-0.42, 0.42], R, S);
+    if (n >= 4) { const p = cham(K, c, [s * 0.7, 0.5, -0.7], R); if (p) canh(K, body, p, s, 0.66, 0.15, 5, S); }
+  }
+  if (n >= 2) { const y = Y - (g ? 0.28 : 0.2), m = 7; for (let i = 0; i < m; i++) { const a = (i + 0.5) / m * TAU, d = [Math.sin(a), 0, Math.cos(a)], p = cham(K, [0, y, 0], d, R); if (p) K.add(body, () => feather(cong(p, d, -0.01), [d[0] * 0.8, g ? -0.9 : -0.35, d[2] * 0.8], 0.13 + 0.02 * n, 0.12, [d[0], 0.6, d[2]], 0.03), t => mix(S.men, S.E, sm(0, 0.8, t)), { k: VU, gl: 0.12 }); } vong(K, body, [0, y, 0], [0, 1, 0], R, 0.014 + 0.002 * n, S); } // đài hoa và đai
+  if (n >= 3) for (let i = 0, m = n + 1; i < m; i++) { const a = (i + 0.5) / m * TAU, r = 0.68; tinh(K, xoay, [Math.sin(a) * r, Y - 0.05 + (i % 2) * 0.1, Math.cos(a) * r], [0, 1, 0], 0.17, 0.028, S, 0.5); }
+  if (n >= 4) mien(K, body, c, 0.36, 3, R, S, 0.19, 0.42);
+}
+
+function lonToad(K, n, L, o) {
+  const { Y, body } = o, S = sac(L, n), R = K.T.than, c = [0, Y + 0.02, -0.05];
+  K.nhuom((b, p) => [S.E, sm(0.14, 0.02, p[1]) * 0.14 * n, 0]);
+  { const p = cham(K, [0, Y + 0.05, 0.2], [0, 1, 0.55], R); if (p) ngoc(K, body, p, [0, 1, 0.55], 0.026 + 0.004 * n, S); }
+  for (const s of [-1, 1]) {
+    sung(K, body, [s * 0.225, Y + 0.4, 0.2], [s * 0.45, 0.9, -0.4], [s * 0.05, 0.8, -0.7], 0.1 + 0.055 * n, 0.024 + 0.004 * n, n, S);
+    if (n >= 2) { for (let i = 0; i < 3; i++) van(K, body, [0, Y, 0.2 - i * 0.1], [[s * 0.35, 1, 0], [s * 0.7, 0.9, 0.1], [s, 0.7, 0], [s, 0.4, -0.1]], 0.012, R, S); }
+    if (n >= 3) dai(K, body, [s * 0.345, 0.1, 0.352], 0.064, 0.05, S);
+    if (n >= 4) { const p = cham(K, c, [s * 0.75, 0.8, -0.3], R); if (p) canh(K, body, p, s, 0.6, 0.13, 6, S, 1); }
+  }
+  for (let i = 0, m = [0, 3, 5, 9, 11][n]; i < m; i++) { const a = i * 2.4, r = i ? 0.25 + 0.4 * Math.sqrt(i / 11) : 0, d = [Math.cos(a) * r, 1, Math.sin(a) * r - 0.35], p = cham(K, c, d, R); if (p) tinh(K, body, p, [d[0], 1, d[2] - 0.1], (i ? 0.13 : 0.2) + 0.022 * n, 0.026 + 0.005 * n, S); }
+  if (n >= 2) for (const s of [-1, 1]) giap(K, body, [0, Y, -0.12], [s, 0.75, -0.1], [-s * 0.75, 1, 0], 0.62 + 0.04 * n, [-0.42, 0.34], R, S, { vat: 0.25 });
+  if (n >= 4) mien(K, body, [0, Y + 0.05, 0.16], 0.24, 3, R, S, 0.17, 0.3);
+}
+
+function lonBiped(K, n, L, o) {
+  const { tree, HY, chest, head, hips, arms, legs } = o, S = sac(L, n), R = K.T.than, A = [0, K.o], hc = tree ? [0, HY + 0.93, -0.02] : [0, HY + 0.92, 0.12], RD = K.T.dau;
+  K.nhuom((b, p) => arms.some(a => a.i === b) ? [S.E, sm(HY + 0.3, HY - 0.1, p[1]) * 0.12 * n, n >= 3 ? 0.08 : 0] : legs.some(a => a.i === b) ? [S.E, sm(HY * 0.5, 0, p[1]) * 0.12 * n, 0] : null);
+  if (tree) ngoc(K, head, [0, HY + 0.765, 0.232], [0, 0.1, 1], 0.022 + 0.004 * n, S); else { const p = cham(K, hc, [0, 0.75, 0.75], RD); if (p) ngoc(K, head, p, [0, 0.6, 0.8], 0.02 + 0.004 * n, S); }
+  for (const s of [-1, 1]) {
+    const arm = arms[s < 0 ? 0 : 1], [ax, ay] = arm.at, p = tree ? [s * 0.15, HY + 1.13, 0.02] : cham(K, hc, [s * 0.55, 1, 0], RD), l = (tree ? 0.28 : 0.22) + 0.07 * n;
+    if (p) { const d0 = tree ? [s * 0.6, 0.9, 0.05] : [s * 0.9, 0.55, 0], d1 = tree ? [s * 0.3, 1, -0.2] : [-s * 0.05, 1, 0.1]; sung(K, head, p, d0, d1, l, 0.024 + 0.004 * n, n, S); if (n >= 2) sung(K, head, cong(p, chuan(d0), l * 0.32), [s, 0.35, 0.25], [s * 0.3, 1, 0.2], l * 0.5, 0.017, n, S); if (n >= 3 && tree) sung(K, head, cong(p, chuan([s * 0.5, 1, 0]), l * 0.6), [-s * 0.5, 0.9, 0.2], [0, 1, 0], l * 0.34, 0.012, n, S); }
+    if (n >= 2) { giap(K, arm, [ax * 0.86, ay - 0.05, 0], [s, 0.55, 0], [0, 1, 0], 0.95, [-0.7, 0.55], K.T.tay, S, { day: 1.3 }); if (n >= 3) tinh(K, arm, cong([ax * 1.12, ay + (tree ? 0.01 : 0.06), 0], [s, 1, 0], 0.01), [s * 0.8, 0.8, 0], 0.15 + 0.03 * n, 0.032, S); }
+    if (n >= 3) { K.add(arm, () => new THREE.CylinderGeometry(tree ? 0.054 : 0.108, tree ? 0.05 : 0.098, 0.13, 9, 2, true), (t, a, nn, q) => S.kl, { k: KIM, p: [ax * 1.215, ay - 0.42, 0.045], r: [-0.15, 0, -s * 0.05] }); dai(K, legs[s < 0 ? 0 : 1], [legs[s < 0 ? 0 : 1].at[0] * 1.1, 0.16, -0.005], tree ? 0.082 : 0.096, 0.055, S); }
+    if (n >= 4) canh(K, chest, [s * 0.09, HY + (tree ? 0.45 : 0.6), tree ? -0.2 : -0.2], s, 0.8, 0.15, 6, S);
+  }
+  const by = HY + (tree ? 0.12 : 0.0); if (n >= 2) { const p = cham(K, [0, by, 0], [0, 0, 1], R); vong(K, chest, [0, by, 0], [0, 1, 0], R, 0.02 + 0.002 * n, S); if (p) ngoc(K, chest, cong(p, [0, 0, 1], 0.02), [0, 0, 1], 0.036 + 0.004 * n, S); }
+  if (n >= 3) for (let i = -1; i <= 1; i++) { const p = cham(K, [0, by, 0], [i * 0.55, -0.1, 1], R); if (p) K.add(chest, () => feather(cong(p, [i * 0.4, 0, 1], 0.012), [i * 0.2, -1, 0.22], 0.24 - Math.abs(i) * 0.04, 0.15, [i * 0.4, 0.2, 1], 0.02), t => t > 0.8 || t < 0.1 ? S.kl : mix(S.men, S.E, 0.2), { k: KIM }); } // vạt giáp
+  for (let i = 0, m = [0, 4, 4, 6, 6][n]; i < m; i++) { const s = i % 2 ? 1 : -1, y = HY + (tree ? 0.4 : 0.58) - Math.floor(i / 2) * 0.13, p = cham(K, [0, y, 0], [s * 0.45, 0.1, -1], R); if (p) tinh(K, chest, p, [s * 0.45, 0.7, -0.9], 0.15 + 0.03 * n, 0.03 + 0.003 * n, S); }
+  if (n >= 4 && !tree) mien(K, head, hc, 0.5, 5, RD, S, 0.16, 0.35); if (n >= 4 && tree) for (let i = -2; i <= 2; i++) tinh(K, head, [i * 0.055, HY + 1.2 - Math.abs(i) * 0.02, 0.1], [i * 0.25, 1, 0.15], 0.2 - Math.abs(i) * 0.03, 0.026, S);
+}
+
+function lonSpider(K, n, L, o) {
+  const { Y, core, ab, legs } = o, S = sac(L, n), RB = K.T.bung, RN = K.T.nguc, c = [0, Y + 0.1, -0.45], lo = new Set(legs.map(l => l.lo.i));
+  K.nhuom((b, p) => lo.has(b) ? [S.E, sm(Y * 0.7, 0, p[1]) * 0.18 * n, 0.05 * n] : null);
+  { const p = cham(K, [0, Y, 0.1], [0, 0.85, 0.6], RN); if (p) ngoc(K, core, p, [0, 0.85, 0.6], 0.022 + 0.004 * n, S); }
+  for (let i = 0, m = [0, 4, 6, 8, 10][n]; i < m; i++) { const s = i % 2 ? 1 : -1, r = Math.floor(i / 2), d = [s * (0.42 + (r % 2) * 0.3), 1, 0.45 - r * 0.34], p = cham(K, c, d, RB); if (p) tinh(K, ab, p, [d[0], 1, d[2] - 0.35], (0.12 + 0.035 * n) * (1 - 0.08 * r), 0.026 + 0.005 * n, S); } // gai tinh thể trên bụng
+  for (const s of [-1, 1]) { const p = cham(K, [0, Y, 0.1], [s * 0.45, 1, 0.25], RN); if (p) sung(K, core, p, [s * 0.5, 0.8, 0.3], [s * 0.05, 0.75, 0.75], 0.1 + 0.055 * n, 0.02 + 0.004 * n, n, S); if (n >= 3) giap(K, ab, c, [s, 0.25, 0.1], [0, 1, 0], 0.75, [-0.32, 0.42], RB, S); if (n >= 4) { const q = cham(K, c, [s * 0.5, 0.9, 0.55], RB); if (q) canh(K, ab, q, s, 0.62, 0.13, 6, S); } }
+  if (n >= 2) { giap(K, core, [0, Y - 0.02, 0.08], [0, 1, -0.15], [0, 0.15, 1], 0.85, [-0.6, 0.45], RN, S, { vat: 0.2 }); for (const l of legs) { const q = l.lo.at, d = chuan([q[0], 0, q[2] - 0.05]); tinh(K, l.lo, cong(q, [0, 1, 0], 0.02), [d[0] * 0.5, 1, d[2] * 0.5], 0.1 + 0.025 * n, 0.022, S); } } // gai khớp chân
+  if (n >= 3) for (const l of legs) { const a = l.u.at, b = l.lo.at, m = [a[0] + (b[0] - a[0]) * 0.45, Y + 0.165, a[2] + (b[2] - a[2]) * 0.45]; K.add(l.u, () => new THREE.CylinderGeometry(0.062, 0.062, 0.04, 7, 1, true), S.kl, { k: KIM, p: m, r: huong([0, 1, 0], [b[0] - a[0], 0.36, b[2] - a[2]]) }); }
+  if (n >= 4) mien(K, core, [0, Y, 0.1], 0.45, 3, RN, S, 0.17, 0.35);
+}
+
+function lonSerpent(K, n, L, o) {
+  const { Y, N, gap, head, segs, HP, H, dragon, bony, R, end } = o, S = sac(L, n), RT = K.T.than, RD = K.T.dau, O = { ...S }, r = z => R(cl(-z / end)), tren = (z, d) => (!bony && cham(K, [0, Y, z], d, RT)) || cong([0, Y, z], chuan(d), r(z) * 1.05), seg = z => segs[cl(Math.round(-z / gap) - 1, 0, N - 1)], di = new Set(segs.slice(9).map(b => b.i));
+  K.nhuom((b, p, v) => p[2] < 0 && !bony && Math.abs(v[1]) < 0.35 ? [S.E, 0.13 * n, 0.06 * n] : di.has(b) ? [S.E, sm(-end * 0.65, -end, p[2]) * 0.2 * n, 0.04 * n] : null); // vệt sáng hai sườn
+  { const d = [0, 0.8, 0.62], p = cham(K, HP, d, RD); if (p) ngoc(K, head, p, d, 0.022 + 0.004 * n, S); }
+  for (const s of [-1, 1]) {
+    const p = cham(K, HP, [s * (dragon ? 0.85 : 0.5), 1, dragon ? -0.35 : 0], RD); if (p) sung(K, head, p, [s * 0.7, 0.6, -0.6], dragon ? [s * 0.6, 0.15, -1] : [s * 0.1, 0.8, -0.7], (dragon ? 0.15 : 0.1) + 0.06 * n, 0.018 + 0.004 * n, n, S);
+    for (let i = 0; i < Math.min(4, n + 2); i++) K.add(head, () => feather([s * 0.13, HP[1] + 0.04 - i * 0.035, HP[2] - 0.03], [s * (0.75 + i * 0.05), 0.55 - i * 0.32, -0.75], 0.17 + 0.03 * n - i * 0.015, 0.075, [0, 0.8, 0.5], 0.02), t => mix(L.body, S.E, sm(0.1, 0.8, t)), { k: VU, gl: 0.08 + 0.06 * n }); // mang xòe
+    if (n >= 4) { const z = -gap * 3; canh(K, segs[2], tren(z, [s, 0.75, 0]), s, 0.85, 0.19, 5, S); for (let i = 0; i < 2; i++) { const q = -gap * 8; K.add(segs[7], () => feather(tren(q, [s, 0.4, 0]), [s * 0.8, 0.45 - i * 0.3, -0.7], 0.36 - i * 0.05, 0.1, [0, 1, 0.3], 0.03), t => mix(S.E, S.sang, t), { k: VU, gl: 0.35, ao: 0 }); } }
+  }
+  for (let i = 0, m = [0, 4, 6, 8, 10][n]; i < m; i++) { const z = -gap * (1.3 + i * (n > 2 ? 1 : 1.35)), g = i < (n >= 3 ? 3 : 0) ? 0.012 : 0; if (dragon) { for (const s of [-1, 1]) tinh(K, seg(z), tren(z, [s * 0.75, 1, 0]), [s * 0.8, 0.8, -0.6], (0.1 + 0.025 * n) * (1 - i * 0.05), 0.02 + 0.003 * n, S); } else tinh(K, seg(z), cong(tren(z, [0, 1, 0]), [0, 1, 0], g), [0, 1, -0.6], (0.13 + 0.035 * n) * (1 - i * 0.05), 0.024 + 0.004 * n, S); }
+  if (n >= 2) for (let i = 0; i < 2 + (n > 2 && dragon); i++) { const z = -gap * (1 + i); if (bony) K.add(seg(z), () => feather(cong([0, Y, z], [0, 1, 0], r(z) * 1.25), [0, 0.12, -1], 0.24, 0.26, [0, 1, 0], 0.02), t => t < 0.2 || t > 0.75 ? S.kl : S.men, { k: KIM }); else giap(K, segs[i], [0, Y, z], [0, 1, 0], [0, 0, 1], 1.0, [-0.6, 0.6], RT, S, { day: 0.8, vat: 0.3 }); } // giáp cổ
+  if (n >= 3) for (const q of n > 3 && dragon ? [5, 8, 10] : [5, 8]) if (!bony) vong(K, segs[q], [0, Y, -gap * (q + 1)], [0, 0, 1], RT, 0.016, S);
+  if (n >= 2) for (let i = 0, m = n + 1; i < m; i++) { const u = i - (m - 1) / 2; K.add(segs[N - 1], () => feather([0, Y, -end + 0.05], [u * 0.3, 0.12, -1], 0.36 + 0.06 * n - Math.abs(u) * 0.06, 0.1, [0, 1, 0], 0.04), t => mix(L.body, S.E, sm(0, 0.6, t)), { k: VU, gl: 0.1 + 0.07 * n }); } // quạt đuôi
+  if (n >= 4) mien(K, head, HP, 0.55, 5, RD, O, 0.16, 0.1);
+}
+
+// ======================================================================
 // THÚ BỐN CHÂN
 // ======================================================================
 // L: nửa dài thân · ch, wa, hi: bán kính ngực, eo, hông · nu, nf: cổ vươn lên, ra trước · nr: bán kính cổ · H: đầu · lw: chân to
@@ -118,10 +329,11 @@ function quad(L, K) {
   const nz = LZ + B.nf * z, ny = Y + B.nu * z, q = v => v * z;
   K.add(root, () => loft([[0, Y + 0.05, -LZ - 0.05], [0, Y + 0.05, -LZ + 0.04], [0, Y + 0.02, -LZ * 0.55], [0, Y, 0], [0, Y - 0.01, LZ * 0.5], [0, Y + 0.05, LZ * 0.88], [0, Y + (ny - Y) * 0.6, LZ + (nz - LZ) * 0.6], [0, ny, nz], [0, ny + 0.03, nz + 0.05]],
     [0.02, q(B.hi * 0.72), [q(B.hi), q(B.hi * 1.04)], [q(B.wa), q(B.wa)], [q(B.ch), q(B.ch * 1.06)], [q(B.ch * 0.84), q(B.ch * 0.9)], q(B.nr * 1.08), q(B.nr * 0.92), 0.03], { n: stripe ? 18 : 14, m: stripe ? 38 : 20 }), (t, a, n, p) => skin(n, p), { k: kl, w: (p, t) => [root, head, sm(0.74, 0.96, t) * 0.85] });
+  K.T.than = [0, K.o];
   // --- đầu
   const H = B.H, hp = (x, y, w) => { const r = 1 / Math.hypot(x, y, w), h = headP(H, x * r, y * r, w * r); return [HP[0] + h[0], HP[1] + h[1], HP[2] + h[2]]; };
   const face = T === 'quy' ? mix(col, acc, 0.25) : soft;
-  K.add(head, () => headG(H), (t, a, n, p) => { const y = (p[1] - HP[1]) / H.h, c = mix(col, back, sm(0.4, 1, n[1]) * 0.5); c.lerp(face, Math.max(sm(0.25, 0.7, t), sm(-0.12, -0.45, y) * sm(-0.1, 0.08, p[2] - HP[2]))); if (stripe) { const x = Math.abs(p[0]), s = Math.max(sm(0.4, 0.8, Math.sin((p[2] - HP[2]) * 46 + x * 14)) * sm(0.35, 0.6, y), sm(0.5, 0.8, Math.sin(y * 9 + 1)) * sm(0.6, 0.85, x / H.w) * sm(0.5, 0.2, t)); c.lerp(stripe, s); } return c; }, { k: kl, p: HP });
+  K.add(head, () => headG(H), (t, a, n, p) => { const y = (p[1] - HP[1]) / H.h, c = mix(col, back, sm(0.4, 1, n[1]) * 0.5); c.lerp(face, Math.max(sm(0.25, 0.7, t), sm(-0.12, -0.45, y) * sm(-0.1, 0.08, p[2] - HP[2]))); if (stripe) { const x = Math.abs(p[0]), s = Math.max(sm(0.4, 0.8, Math.sin((p[2] - HP[2]) * 46 + x * 14)) * sm(0.35, 0.6, y), sm(0.5, 0.8, Math.sin(y * 9 + 1)) * sm(0.6, 0.85, x / H.w) * sm(0.5, 0.2, t)); c.lerp(stripe, s); } return c; }, { k: kl, p: HP }); K.T.dau = [K.T.than[1], K.o];
   const [ex, ey, ez, e0] = B.e, er = e0 * hk, iris = L.eye ?? (T === 'loc' ? 0x7a4a2a : white ? (T === 'tho' ? 0xd8485a : gl ? acc : 0x4a9ad8) : T === 'ho' || T === 'lang' || T === 'bao' || T === 'su' ? 0xf0b030 : gl ? acc : 0x6a4224), wild = ['lang', 'bao', 'su', 'lan'].includes(T);
   for (const s of [-1, 1]) {
     const P = hp(ex * s, ey, ez); eye(K, head, P, er, s * Math.atan2(ex, ez) * 0.86, iris, { gl: L.eye || gl ? 0.45 : 0, slit: ['ho', 'meo', 'bao'].includes(T) });
@@ -145,7 +357,7 @@ function quad(L, K) {
     if (!drop) K.add(b, () => loft(P.map(([x, y, v], i) => [x, y + (i === 3 ? -l * 0.14 : 0.012), v + w * (T === 'tho' ? 0.26 : 0.3)]), T === 'tho' ? [[w * 0.3, w * 0.2], [w * 0.62, w * 0.24], [w * 0.52, w * 0.2], [0.003, 0.003]] : [[w * 0.62, w * 0.3], [w * 0.6, w * 0.22], [w * 0.28, w * 0.12], [0.002, 0.002]], { n: 6, m: 6, face: fr }), t => mix(inner, white ? 0xffffff : col, sm(0.75, 0, t) * 0.25), { k: DA });
   }
   // --- chân: hai đoạn, có gối
-  const legs = [], hoof = T === 'loc' || T === 'lan', sock = hoof ? mix(col, soft, 0.4) : T === 'ho' && !white ? C(gl ? dark(col, 0.55) : 0x3a2624) : T === 'tho' || white ? mix(col, soft, 0.6) : T === 'bao' ? soft : T === 'quy' ? dark(col, 0.85) : soft, lw = B.lw * (L.bulky && T !== 'gau' && T !== 'su' ? 1.12 : 1);
+  const oChan = K.o, legs = [], hoof = T === 'loc' || T === 'lan', sock = hoof ? mix(col, soft, 0.4) : T === 'ho' && !white ? C(gl ? dark(col, 0.55) : 0x3a2624) : T === 'tho' || white ? mix(col, soft, 0.6) : T === 'bao' ? soft : T === 'quy' ? dark(col, 0.85) : soft, lw = B.lw * (L.bulky && T !== 'gau' && T !== 'su' ? 1.12 : 1);
   for (const [x, f] of [[1, 1], [-1, 1], [1, 0], [-1, 0]]) {
     const w = B.ch * z * (T === 'quy' ? 1.02 : 0.62) * x, zz = f ? LZ * 0.62 : -LZ * 0.62, top = Y + (f ? -0.02 : 0.02), kn = legH * (f ? 0.52 : 0.6) + 0.02, u = K.bone(root, [w, top, zz]), lo = K.bone(u, [w, kn, zz + (f ? -0.02 : 0.05)]), wx = w + x * 0.012, by = (p) => [u, lo, sm(kn + 0.05, kn - 0.05, p[1])];
     const big = T === 'tho' && !f ? 1.35 : 1, r = v => v * lw * (T === 'quy' ? 1.15 : 1);
@@ -157,6 +369,7 @@ function quad(L, K) {
     if (hoof && T === 'lan') for (const o of [-1, 1]) tuft(K, lo, [wx + o * 0.03, 0.12, pz - 0.05], [o * 0.35, 0.25, -0.9], 0.13, 0.035, acc, { gl: gl * 0.6 });
     legs.push({ u, lo, f, x });
   }
+  const rChan = [oChan, K.o];
   // --- đuôi
   const tails = [], nT = T === 'quy' ? 1 : L.tails ?? 1, by = Y + 0.07, bz = -LZ + 0.01;
   for (let i = 0; i < nT; i++) {
@@ -164,7 +377,7 @@ function quad(L, K) {
     const PT = { ho: [[0, 0], [0.16, 0.02], [0.34, 0.16], [0.46, 0.38], [0.44, 0.62]], lang: [[0, 0], [0.13, 0.0], [0.28, -0.03], [0.42, 0.03], [0.55, 0.14]], cho: [[0, 0], [0.09, 0.1], [0.07, 0.23], [-0.04, 0.27], [-0.09, 0.2]], meo: [[0, 0], [0.2, -0.05], [0.36, 0.06], [0.42, 0.28], [0.52, 0.42]], bao: [[0, 0], [0.18, -0.1], [0.34, -0.14], [0.5, 0], [0.58, 0.18]], su: [[0, 0], [0.16, -0.1], [0.32, -0.16], [0.48, -0.04], [0.56, 0.14]], lan: [[0, 0], [0.14, 0.14], [0.3, 0.16], [0.44, 0.02], [0.54, 0.02]], loc: [[0, 0], [0.05, 0.02], [0.1, 0.0], [0.13, -0.03], [0.15, -0.06]], tho: [[0, 0], [0.03, 0.02], [0.06, 0.03], [0.09, 0.04], [0.12, 0.05]], gau: [[0, 0], [0.03, 0.01], [0.06, 0.02], [0.09, 0.02], [0.11, 0.02]], quy: [[0, -0.09], [0.1, -0.12], [0.2, -0.17], [0.27, -0.2], [0.32, -0.21]] }[T];
     const long = nT > 1 ? 1.12 - Math.abs(u) * 0.12 : 1, P = PT.map(([d, y], j) => [sx * (y * 0.95 + d * 0.35) * long + u * 0.03, by + (nT > 4 ? y * Math.max(0.12, up) * 1.25 : y) * long, bz - d * long * (nT > 4 ? 0.75 : 1) + (nT > 4 ? -Math.abs(u) * 0.02 : 0)]), w = nT > 4 ? 0.075 : nT > 1 ? 0.088 : 0.105;
     const R = { ho: [0.035, w * 0.85, w * 1.2, w, 0.004], lang: [0.045, 0.075, 0.1, 0.082, 0.004], cho: [0.045, 0.075, 0.085, 0.06, 0.004], meo: L.furry ? [0.035, 0.06, 0.07, 0.06, 0.004] : [0.03, 0.03, 0.03, 0.03, 0.012], bao: [0.045, 0.042, 0.04, 0.042, 0.02], su: [0.04, 0.03, 0.026, 0.026, 0.02], lan: [0.05, 0.085, 0.1, 0.075, 0.004], loc: [0.03, 0.045, 0.045, 0.03, 0.004], tho: [0.03, 0.07, 0.085, 0.07, 0.01], gau: [0.04, 0.06, 0.07, 0.055, 0.01], quy: [0.06, 0.045, 0.03, 0.018, 0.003] }[T];
-    const b = []; let pr = root; for (let j = 0; j < 3; j++) pr = b[j] = K.bone(pr, P[j === 0 ? 0 : j === 1 ? 1 : 3].slice()); tails.push({ b, u });
+    const b = []; let pr = root; for (let j = 0; j < 3; j++) pr = b[j] = K.bone(pr, P[j === 0 ? 0 : j === 1 ? 1 : 3].slice()); tails.push({ b, u, tip: P[4] });
     const tip = T === 'lan' ? acc : T === 'loc' || T === 'tho' ? C(0xffffff) : T === 'meo' || T === 'bao' ? (stripe || acc) : T === 'su' ? C(L.mane) : T === 'gau' ? col : acc, tb = T === 'lan' ? mix(acc, col, 0.35) : col;
     K.add(root, () => loft(P, R, { n: nT > 4 ? 7 : 9, m: nT > 4 ? 11 : L.stripes ? 22 : 14, fur: ['ho', 'lang', 'lan', 'tho', 'cho'].includes(T) || L.furry ? 0.14 : 0, seed: i }), (t, x, n) => { const c = mix(tb, back, sm(0.2, 1, n[1]) * 0.4); if (stripe) c.lerp(stripe, sm(0.2, 0.6, Math.sin(t * 34))); return c.lerp(tip, sm(0.6, 0.74, t)); }, { k: kl, gl: nT > 1 ? gl * 0.4 : 0, w: (p, t) => t < 0.33 ? [root, b[0], sm(0, 0.12, t)] : t < 0.6 ? [b[0], b[1], sm(0.25, 0.5, t)] : [b[1], b[2], sm(0.6, 0.85, t)] });
     if (T === 'su') for (let j = 0; j < 6; j++) { const a = j / 6 * TAU; tuft(K, b[2], P[4], [Math.cos(a) * 0.5, Math.sin(a) * 0.5 + 0.3, -0.7], 0.16, 0.045, tip); }
@@ -190,7 +403,7 @@ function quad(L, K) {
   if (L.crystal) for (let i = 0; i < 7; i++) { const a = i * 2.4, s = i % 2 ? 1 : -1, up = T === 'quy' ? 0.42 : B.wa; K.add(root, OCT, t => mix(acc, 0xffffff, 0.35), { k: KIM, gl: 0.4, p: [s * (0.04 + (i % 3) * 0.05), Y + up + 0.02, LZ * 0.55 - i * 0.14], s: [0.03, 0.09 + (i % 3) * 0.035, 0.03], r: [-0.4, a, -s * 0.35] }); }
   if (L.leafy) { for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 0.05 + (i % 5) * 0.035; K.add(root, () => feather([Math.cos(a) * r, Y + B.wa * z * (1.02 - r * 1.2), LZ * 0.7 - i * 0.065], [Math.cos(a) * 0.8, 0.5, -0.5], 0.17, 0.1, [0, 1, 0], 0.05), t => mix(dark(acc, 0.6), acc, t), { k: VU }); } for (const s of [-1, 1]) K.add(head, () => feather([0, HP[1] + 0.17, HP[2]], [s * 0.7, 0.8, 0.1], 0.17, 0.1, [0, 0.4, 1], 0.03), t => mix(dark(acc, 0.65), acc, t), { k: VU }); }
   // --- mai rùa và rắn
-  const snake = [];
+  const snake = [], oMai = K.o;
   if (L.shell) {
     const w = 0.4 * bk, h = 0.37 * bk, R = [w, h, 0.62], o = [0, Y + 0.0, -0.05], sh = C(L.shell), seam = gl ? acc : mix(sh, acc, 0.35), pl = { k: KIM, p: o };
     K.add(root, () => new THREE.SphereGeometry(1, 28, 9, 0, TAU, 0, Math.PI / 2), seam, { k: TRON, gl: gl ? 0.55 : 0, p: o, s: R });
@@ -199,12 +412,14 @@ function quad(L, K) {
     for (let i = 0; i < 6; i++) K.add(root, () => plate((i - 0.5) / 6 * TAU, (i + 0.5) / 6 * TAU, 0.36, 0.92, R, 0.05), pc(1, i), pl); for (let i = 0; i < 12; i++) K.add(root, () => plate((i - 0.5) / 12 * TAU, (i + 0.5) / 12 * TAU, 0.92, 1.42, R, 0.03), pc(2, i), pl);
     K.add(root, () => { const g = new THREE.TorusGeometry(1, 0.075, 7, 32).rotateX(Math.PI / 2); return g; }, mix(sh, acc, 0.55), { k: KIM, p: [o[0], o[1] + 0.005, o[2]], s: [w * 1.02, 0.55, 0.64] }); K.add(root, BALL, soft, { k: VAY, p: [0, Y - 0.04, -0.04], s: [w * 0.94, 0.16, 0.58] });
   }
+  K.T.mai = [oMai, K.o];
   if (L.snake) { // rắn quấn mai (Huyền Vũ)
     const c = C(L.snake), top = Y + 0.44 * bk, P = []; for (let i = 0; i <= 10; i++) { const a = 2.6 + i * 0.62, r = 0.36 * bk - i * 0.012; P.push([Math.sin(a) * r, Y + 0.16 * bk + i * 0.027 * bk, Math.cos(a) * r * 1.35 - 0.05]); }
     const e = P[10]; const Q = [e, [e[0] * 0.4 - 0.04, top + 0.12, e[2] * 0.4 - 0.18], [0, top + 0.32, -0.3], [0, top + 0.5, -0.16], [0, top + 0.54, 0.0]], bs = [[0, top, -0.25], [0, top + 0.3, -0.28], [0, top + 0.52, -0.08]]; let pr = root; for (const b of bs) snake.push(pr = K.bone(pr, b)); const sc = (t, a, n) => mix(mix(c, 0xe8ffe0, sm(0, -0.8, n[1]) * 0.6), dark(c, 0.55), sm(0.5, 0.9, Math.sin(t * 60)) * 0.6);
     K.add(root, () => loft(P, [0.004, 0.04, 0.055, 0.06, 0.062], { n: 9, m: 34, face: [0, 1, 0] }), sc, { k: VAY }); K.add(root, () => loft(Q, [0.062, 0.062, 0.058, 0.054, 0.05], { n: 9, m: 16 }), sc, { k: VAY, w: (p, t) => t < 0.4 ? [root, snake[0], sm(0.05, 0.35, t)] : t < 0.75 ? [snake[0], snake[1], sm(0.4, 0.7, t)] : [snake[1], snake[2], sm(0.75, 0.95, t)] });
     const h = [0, top + 0.55, 0.07], S = { w: 0.085, h: 0.06, d: 0.1, sn: 0.06, sw: 0.03, sh: 0.02, sy: -0.012, ck: 0.1 }; K.add(snake[2], () => headG(S, 14, 10), (t, a, n) => mix(c, 0xe8ffe0, sm(0, -0.8, n[1]) * 0.6), { k: VAY, p: h }); for (const s of [-1, 1]) { eye(K, snake[2], [s * 0.052, h[1] + 0.028, h[2] + 0.062], 0.018, s * 0.8, 0xffc020, { gl: 0.6, slit: 1 }); K.add(snake[2], () => loft([[0, h[1] - 0.02, h[2] + 0.15], [0, h[1] - 0.025, h[2] + 0.2], [s * 0.014, h[1] - 0.02, h[2] + 0.235]], [0.005, 0.004, 0.001], { n: 4, m: 4 }), 0xe03a4a, { k: TRON }); }
   }
+  if (K.n && K.A) { K.T.chanThan = rChan; lonQuad(K, K.n, L, { T, B, Y, LZ, HP, H, head, root, legs, tails, legH, z, col, lw }); }
   const h0 = head.position.clone();
   return K.end({
     height: legH + 0.6 * bk, radius: 0.5 * bk,
@@ -230,9 +445,10 @@ function flyer(L, K) {
   const fly = K.bone(null, [0, Y, 0]), w = ra ? 0.2 : sw ? 0.135 : pt ? 0.185 : ph ? 0.155 : 0.16, nk = ph ? 0.3 : pt ? 0.2 : ra ? 0.05 : 0.03, HP = [0, Y + 0.09 + nk, 0.34 + nk * 0.5], head = K.bone(fly, [0, HP[1] - 0.04, HP[2] - 0.05]), hr = ra ? 0.125 : ph || pt ? 0.092 : 0.112;
   const bel = cr ? mix(col, acc, 0.35) : acc, bc = (n, k) => mix(mix(col, dark(col, 0.72), sm(0.4, 1, n[1])), bel, sm(0.1, -0.6, n[1]) * k);
   K.add(fly, () => loft([[0, Y + 0.02, -0.42], [0, Y + 0.01, -0.28], [0, Y - 0.01, -0.06], [0, Y - 0.01, 0.14], [0, Y + 0.06 + nk * 0.25, 0.28 + nk * 0.1], [0, HP[1] - 0.03, HP[2] - 0.03]], [0.012, w * 0.55, w, w * 0.98, ph || pt ? 0.082 : w * 0.72, hr * 0.72], { n: 14, m: 20 }), (t, a, n) => { const c = bc(n, 1); return ph || pt ? c.lerp(acc, sm(0.62, 0.72, t) * sm(0.9, 0.8, t) * 0.6) : c; }, { k: VU, w: (p, t) => [fly, head, sm(0.78, 1, t)] });
+  K.T.than = [0, K.o];
   // đầu và mỏ
   const H = { w: hr, h: hr * 0.94, d: hr * 1.05, sn: 0.02, sw: 0.03, sh: 0.03, sy: -0.02, ck: 0.06 }, bk = cr ? 0x3a3036 : 0xf2c14a;
-  K.add(head, () => headG(H, 16, 12), (t, a, n, p) => { const c = bc(n, 0.8); if (ra) c.lerp(mix(acc, 0xffffff, 0.3), sm(-0.02, 0.05, p[1] - HP[1]) * 0.75); if (sw) c.lerp(C(0xd8543a), sm(0, -0.05, p[1] - HP[1]) * sm(0.02, 0.07, p[2] - HP[2])); return c; }, { k: VU, p: HP });
+  K.add(head, () => headG(H, 16, 12), (t, a, n, p) => { const c = bc(n, 0.8); if (ra) c.lerp(mix(acc, 0xffffff, 0.3), sm(-0.02, 0.05, p[1] - HP[1]) * 0.75); if (sw) c.lerp(C(0xd8543a), sm(0, -0.05, p[1] - HP[1]) * sm(0.02, 0.07, p[2] - HP[2])); return c; }, { k: VU, p: HP }); K.T.dau = [K.T.than[1], K.o];
   for (const s of [-1, 1]) { eye(K, head, [s * hr * 0.66, HP[1] + hr * 0.2, HP[2] + hr * 0.66], ra ? 0.027 : 0.03, s * 0.82, L.eye ?? (ra ? 0xffc030 : ph ? 0xff8a3a : cr ? 0xff6a3a : 0x5a3a24), { gl: L.eye || gl ? 0.4 : 0 }); if (ra) K.add(head, () => loft([[s * 0.03, HP[1] + 0.05, HP[2] + 0.125], [s * 0.085, HP[1] + 0.075, HP[2] + 0.085], [s * 0.13, HP[1] + 0.1, HP[2] - 0.02]], [0.01, 0.018, 0.003], { n: 5, m: 5, face: [0, 1, 0] }), dark(col, 0.6)); }
   const bl = ra ? 0.13 : cr ? 0.17 : ph ? 0.12 : 0.1, bz = HP[2] + hr * 0.92; K.add(head, () => loft([[0, HP[1] - 0.006, bz - 0.02], [0, HP[1] - 0.008, bz + bl * 0.55], [0, HP[1] - (ra ? 0.07 : ph ? 0.035 : 0.022), bz + bl]], [[ra ? 0.045 : 0.032, ra ? 0.045 : 0.03], [ra ? 0.034 : 0.022, ra ? 0.036 : 0.02], 0.002], { n: 8, m: 7 }), bk, { k: KIM }); K.add(head, () => loft([[0, HP[1] - 0.036, bz - 0.02], [0, HP[1] - 0.042, bz + bl * 0.6]], [[0.026, 0.014], 0.003], { n: 6, m: 3 }), dark(bk, 0.75), { k: KIM });
   // mào
@@ -251,14 +467,14 @@ function flyer(L, K) {
     for (let i = 0; i < S.n; i++) { const k = i / (S.n - 1), o = arm(0.5 + k * 0.48), a = (1 - k) * 1.35 * S.sp + 0.12 + (sw ? 0.5 : 0); K.add(b2, () => feather([o[0], o[1] - 0.006 - i * 0.0015, o[2]], [s * Math.cos(a), 0, -Math.sin(a)], S.l * (0.72 + 0.34 * Math.sin(k * 2.2 + 0.4)), S.w * (ra ? 0.72 : 0.9), [0, 1, 0], -0.03), t => mix(col, tipC, sm(0.42, 0.78, t)), { k: VU, gl: gl * 0.5 }); }
     for (let i = 0; i < S.n; i++) { const k = i / (S.n - 1), o = arm(k * 0.5); K.add(b1, () => feather([o[0], o[1] - 0.008, o[2]], [s * 0.18, 0, -1], S.l * (0.6 + 0.12 * k), S.w * 1.05), t => mix(wc, tipC, sm(0.6, 0.88, t)), { k: VU, gl: gl * 0.4 }); }
     for (let r = 0; r < 2; r++) for (let i = 0; i < S.n; i++) { const k = (i + r * 0.5) / S.n, o = arm(k * 0.94); K.add(k * 0.94 < 0.5 ? b1 : b2, () => feather([o[0], o[1] + 0.012 + (1 - r) * 0.006, o[2] + 0.02], [s * (0.25 + k * 0.85), 0, -1], S.l * (r ? 0.36 : 0.22) * (1 - k * 0.2), S.w * 0.9), t => mix(r ? dark(col, 0.92) : mix(col, 0xffffff, 0.1), r ? mix(col, tipC, 0.6) : mix(col, 0xffffff, 0.3), sm(0.5, 0.95, t)), { k: VU }); }
-    return { b1, b2, s };
+    return { b1, b2, s, arm };
   });
   // đuôi
   const tails = [], n = ph ? 5 : pt ? 3 : sw ? 2 : 5;
   for (let i = 0; i < n; i++) {
     const u = i - (n - 1) / 2, o = [u * 0.026, Y + 0.02 - Math.abs(u) * 0.004, -0.32];
     if (ph || pt) { // lông đuôi dài có "mắt" ở chót
-      const l = (ph ? 1.2 : 1.02) - Math.abs(u) * (ph ? 0.15 : 0.32), a = u * (ph ? 0.24 : 0.12), P = k => [o[0] + Math.sin(a) * l * k, o[1] + Math.sin(k * 3) * 0.1 - k * 0.1, o[2] - Math.cos(a) * l * k], bs = []; let pr = fly; for (let j = 0; j < 4; j++) { bs.push(pr = K.bone(pr, P(j * 0.25))); tails.push({ o: pr, j, u }); }
+      const l = (ph ? 1.2 : 1.02) - Math.abs(u) * (ph ? 0.15 : 0.32), a = u * (ph ? 0.24 : 0.12), P = k => [o[0] + Math.sin(a) * l * k, o[1] + Math.sin(k * 3) * 0.1 - k * 0.1, o[2] - Math.cos(a) * l * k], bs = []; let pr = fly; for (let j = 0; j < 4; j++) { bs.push(pr = K.bone(pr, P(j * 0.25))); tails.push({ o: pr, j, u, e: j === 3 && P(1) }); }
       const wt = (p, t) => { const q = t * 4, j = Math.min(3, Math.floor(q)); return j ? [bs[j - 1], bs[j], sm(-0.5, 0.5, q - j)] : [bs[0], bs[0], 0]; };
       K.add(fly, () => loft([0, 0.25, 0.5, 0.75, 1].map(P), [[0.02, 0.008], [0.035, 0.008], [0.042, 0.008], [0.036, 0.008], [0.01, 0.004]], { n: 6, m: 16, face: [Math.cos(a), 0, Math.sin(a)], fur: 0.25 }), t => mix(col, acc, 0.5 + 0.5 * Math.sin(t * 19)), { k: VU, gl: gl * 0.6, w: wt });
       const e = P(1); for (const [r, c, dy] of [[0.085, acc, 0], [0.056, col, 0.006], [0.028, ph ? 0x2a6ad8 : 0x3a2a20, 0.012]]) K.add(bs[3], BEAD, c, { k: VU, gl: gl * 0.8, p: [e[0], e[1] + dy, e[2] - 0.02], s: [r * 0.72, 0.012, r * 1.15], r: [0, a, 0] });
@@ -266,6 +482,7 @@ function flyer(L, K) {
   }
   if (L.flame) for (let i = 0; i < 4; i++) flame(K, fly, [0, Y + w * 0.8, 0.16 - i * 0.12], 0.17, 0.04, 0.9);
   if (L.crystal) for (const s of [-1, 1]) for (let i = 0; i < 2; i++) K.add(fly, OCT, 0xe8fbff, { k: KIM, gl: 0.35, p: [s * 0.07, Y + w * 0.86, 0.1 - i * 0.14], s: [0.02, 0.07, 0.02], r: [-0.5, 0, -s * 0.4] });
+  if (K.n && K.A) lonFlyer(K, K.n, L, { ph, pt, ra, Y, w, HP, hr, fly, head, wings, tails, S, x0: w * 0.62 });
   const spd = ra ? 5 : ph ? 5.5 : sw ? 13 : 10, amp = ra || ph ? 0.5 : 0.7;
   return K.end({
     height: 2.0, radius: 0.5, flyer: true,
@@ -281,7 +498,7 @@ function flyer(L, K) {
 // côn trùng: đom đóm và bướm
 function bug(L, K) {
   const Y = 1.4, bf = L.bird === 'butterfly', col = C(L.body), acc = C(L.acc), dk = bf ? C(0x3a2a3a) : col, fly = K.bone(null, [0, Y, 0]), head = K.bone(fly, [0, Y + 0.03, 0.26]), HP = [0, Y + 0.05, 0.36];
-  K.add(fly, () => loft([[0, Y - 0.03, bf ? -0.42 : -0.5], [0, Y - 0.03, -0.3], [0, Y - 0.01, -0.12], [0, Y, 0.02], [0, Y + 0.01, 0.16], [0, Y + 0.03, 0.28]], bf ? [0.01, 0.05, 0.06, 0.05, 0.085, 0.05] : [0.03, 0.16, 0.18, 0.12, 0.16, 0.09], { n: 12, m: 18 }), t => bf ? mix(dk, acc, sm(0.4, 0.9, Math.sin(t * 40)) * sm(0.55, 0.45, t) * 0.6) : t < 0.5 ? mix(acc, dk, sm(0.75, 0.95, Math.sin(t * 40))) : dk, { k: bf ? LONG : TRON });
+  K.add(fly, () => loft([[0, Y - 0.03, bf ? -0.42 : -0.5], [0, Y - 0.03, -0.3], [0, Y - 0.01, -0.12], [0, Y, 0.02], [0, Y + 0.01, 0.16], [0, Y + 0.03, 0.28]], bf ? [0.01, 0.05, 0.06, 0.05, 0.085, 0.05] : [0.03, 0.16, 0.18, 0.12, 0.16, 0.09], { n: 12, m: 18 }), t => bf ? mix(dk, acc, sm(0.4, 0.9, Math.sin(t * 40)) * sm(0.55, 0.45, t) * 0.6) : t < 0.5 ? mix(acc, dk, sm(0.75, 0.95, Math.sin(t * 40))) : dk, { k: bf ? LONG : TRON }); K.T.than = [0, K.o];
   if (!bf) K.add(fly, BALL, acc, { k: TRON, gl: 0.95, p: [0, Y - 0.05, -0.32], s: [0.145, 0.13, 0.17] }); else for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; tuft(K, fly, [Math.cos(a) * 0.05, Y + 0.02 + Math.sin(a) * 0.05, 0.25], [Math.cos(a) * 0.6, Math.sin(a) * 0.6, -0.4], 0.1, 0.035, mix(acc, 0xffffff, 0.4)); }
   K.add(head, BALL, dk, { k: TRON, p: HP, s: [0.115, 0.105, 0.1] });
   for (const s of [-1, 1]) {
@@ -296,6 +513,7 @@ function bug(L, K) {
     const b = K.bone(fly, [0.05 * s, Y + 0.07, 0.1]), y = Y + 0.07, W = bf ? [fan(s, y, 0.12, k => 1.02 * (0.68 + 0.34 * Math.sin(k * 2.6 + 0.2)), -0.12, 1.0, up), fan(s, y - 0.012, 0.06, k => 0.72 * (0.72 + 0.3 * Math.sin(k * 3.1)) * (1 + 0.1 * Math.cos(k * 25)), -1.25, -0.1, up)] : [fan(s, y, 0.06, k => 0.85 * Math.pow(Math.sin(k * Math.PI), 0.5) + 0.05, -0.32, 0.18, ve), fan(s, y - 0.02, 0.0, k => 0.6 * Math.pow(Math.sin(k * Math.PI), 0.5) + 0.05, -0.85, -0.35, ve)];
     for (const o of W) K.add(b, o.f, (t, a) => o.c(t, a), { k: TRON, gl: bf ? 0.22 : 0.15, ao: 0 }); return b;
   });
+  if (K.n && K.A) lonBug(K, K.n, L, { bf, Y, HP, fly, head, wings, fan });
   return K.end({
     height: 1.8, radius: 0.45, flyer: true,
     anim(st, t, dt, sp) {
@@ -314,17 +532,18 @@ function blob(L, K) {
   const drop = (H, R, top) => { const n = 22, m = 18, p = []; for (let j = 0; j <= m; j++) { const k = j / m, t = k * Math.PI; p.push(new THREE.Vector2(Math.max(1e-4, Math.sin(t) * R * (k > 0.55 ? 1 - Math.pow((k - 0.55) / 0.45, 1.5) * 0.35 : 1)), Y - Math.cos(t) * H + Math.pow(k, 7) * top)); } return new THREE.LatheGeometry(p, n); };
   if (L.ghost) { // hồn phách: thân lụa cuộn đuôi, hai tay ngắn, vòng ngọc
     const ta = K.bone(body, [0, Y - 0.35, -0.05]), tb = K.bone(ta, [0, Y - 0.65, -0.15]);
-    K.add(body, () => loft([[0, Y + 0.42, -0.02], [0, Y + 0.34, 0], [0, Y + 0.1, 0.02], [0, Y - 0.2, 0], [0, Y - 0.5, -0.1], [0.06, Y - 0.78, -0.3], [-0.04, Y - 0.86, -0.52]], [0.02, 0.24, 0.36, 0.3, 0.19, 0.09, 0.004], { n: 18, m: 24 }), (t, a, n) => mix(mix(col, acc, 0.35), t > 0.5 ? acc : dark(col, 0.85), sm(0.35, 1, t) * 0.8), { k: 1, gl: 0.3, w: (p, t) => t < 0.72 ? [body, ta, sm(0.45, 0.7, t)] : [ta, tb, sm(0.72, 0.9, t)] });
+    K.add(body, () => loft([[0, Y + 0.42, -0.02], [0, Y + 0.34, 0], [0, Y + 0.1, 0.02], [0, Y - 0.2, 0], [0, Y - 0.5, -0.1], [0.06, Y - 0.78, -0.3], [-0.04, Y - 0.86, -0.52]], [0.02, 0.24, 0.36, 0.3, 0.19, 0.09, 0.004], { n: 18, m: 24 }), (t, a, n) => mix(mix(col, acc, 0.35), t > 0.5 ? acc : dark(col, 0.85), sm(0.35, 1, t) * 0.8), { k: 1, gl: 0.3, w: (p, t) => t < 0.72 ? [body, ta, sm(0.45, 0.7, t)] : [ta, tb, sm(0.72, 0.9, t)] }); K.T.than = [0, K.o];
     for (const s of [-1, 1]) { const b = K.bone(body, [0.3 * s, Y - 0.02, 0.05]); ex.push({ b, s, tay: 1 }); K.add(b, () => loft([[s * 0.27, Y, 0.04], [s * 0.42, Y - 0.08, 0.14], [s * 0.46, Y - 0.04, 0.3]], [0.07, 0.085, 0.012], { n: 9, m: 8 }), t => mix(col, acc, t), { k: 1, gl: 0.3 }); }
     for (let i = 0; i < 7; i++) { const a = i / 7 * TAU, b = i ? ex.at(-1).b : K.bone(core, [0, Y, 0]); if (!i) ex.push({ b, vong: 1 }); K.add(b, BEAD, mix(acc, 0xffffff, 0.3), { k: KIM, gl: 0.6, p: [Math.sin(a) * 0.55, Y - 0.16, Math.cos(a) * 0.55], s: 0.042 }); } ex.push({ b: ta, duoi: 1 }, { b: tb, duoi: 2 });
   } else {
-    K.add(body, () => drop(0.4, 0.45, L.flame ? 0.18 : 0.26), (t, a, n, p) => mix(mix(dark(col, 0.8), col, sm(-0.8, 0.2, n[1])), L.flame ? mix(acc, 0xffffff, 0.2) : mix(acc, col, 0.3), L.flame ? sm(0.05, -0.38, p[1] - Y) : sm(0.1, 0.55, p[1] - Y)), { k: L.flame ? TRON : KIM, gl: g });
+    K.add(body, () => drop(0.4, 0.45, L.flame ? 0.18 : 0.26), (t, a, n, p) => mix(mix(dark(col, 0.8), col, sm(-0.8, 0.2, n[1])), L.flame ? mix(acc, 0xffffff, 0.2) : mix(acc, col, 0.3), L.flame ? sm(0.05, -0.38, p[1] - Y) : sm(0.1, 0.55, p[1] - Y)), { k: L.flame ? TRON : KIM, gl: g }); K.T.than = [0, K.o];
     if (L.flame) for (let i = 0; i < 9; i++) { const a = i / 8 * TAU, m = i === 8, b = K.bone(body, m ? [0, Y + 0.25, -0.04] : [Math.cos(a) * 0.24, Y + 0.18, Math.sin(a) * 0.24]); ex.push({ b, i }); flame(K, b, b.at, m ? 0.6 : 0.36 + (i % 2) * 0.1, m ? 0.15 : 0.1, 0.35, 0.8); }
     else for (let i = 0; i < 5; i++) { const a = i / 5 * TAU, b = i ? ex[0].b : K.bone(core, [0, Y, 0]); if (!i) ex.push({ b, vong: 1 }); K.add(b, () => new THREE.LatheGeometry([[0, -0.05], [0.036, -0.035], [0.045, 0], [0.026, 0.04], [0.0, 0.09]].map(q => new THREE.Vector2(...q)), 8), mix(col, 0xffffff, 0.4), { k: KIM, gl: 0.3, p: [Math.sin(a) * 0.62, Y + 0.05 + (i % 2) * 0.14, Math.cos(a) * 0.62] }); }
     for (const s of [-1, 1]) K.add(body, BALL, L.flame ? col : mix(col, 0xffffff, 0.2), { k: KIM, gl: g, p: [s * 0.2, Y - 0.38, 0.16], s: [0.12, 0.05, 0.15] });
   }
   const f = L.ghost ? 0.335 : 0.4, ey = Y + 0.08; for (const s of [-1, 1]) { eye(K, body, [s * 0.15, ey, f], 0.075, s * 0.36, L.eye ?? (L.flame ? 0x8a2a10 : L.ghost ? 0xf0b8ff : 0x2a6ab8), { gl: 0.2 }); K.add(body, BEAD, 0xff8a9a, { k: DA, ao: 0, p: [s * 0.235, ey - 0.1, f - 0.045], s: [0.04, 0.02, 0.014], r: [0, s * 0.6, 0] }); }
   K.add(body, () => loft([[-0.05, ey - 0.075, f + 0.035], [0, ey - 0.1, f + 0.045], [0.05, ey - 0.075, f + 0.035]], [0.004, 0.009, 0.004], { n: 5, m: 6, face: [0, 1, 0] }), 0x4a2030, { k: TRON, ao: 0 });
+  if (K.n && K.A) lonBlob(K, K.n, L, { Y, core, body, ex });
   return K.end({
     height: L.ghost ? 2.0 : 1.2, radius: 0.5,
     anim(st, t, dt, sp) {
@@ -336,7 +555,7 @@ function blob(L, K) {
 }
 function toad(L, K) {
   const Y = 0.42, col = C(L.body), acc = C(L.acc), gold = acc.getHSL({}).l < 0.6, bel = mix(col, 0xfff6dc, 0.65), spot = gold ? dark(col, 0.62) : mix(col, 0x1a7a60, 0.5), core = K.bone(null, [0, Y, 0]), body = K.bone(core, [0, Y - 0.3, 0]);
-  K.add(body, () => loft([[0, Y - 0.16, -0.5], [0, Y - 0.12, -0.38], [0, Y + 0.0, -0.1], [0, Y + 0.08, 0.16], [0, Y + 0.08, 0.36], [0, Y + 0.05, 0.47]], [0.03, [0.3, 0.2], [0.46, 0.32], [0.42, 0.29], [0.31, 0.19], [0.06, 0.03]], { n: 20, m: 20 }), (t, a, n, p) => mix(mix(col, spot, sm(0.55, 0.8, Math.sin(p[0] * 17 + 1) * Math.cos(p[2] * 15)) * sm(0.2, 0.6, n[1]) * 0.8), bel, sm(0, -0.45, n[1])), { k: VAY });
+  K.add(body, () => loft([[0, Y - 0.16, -0.5], [0, Y - 0.12, -0.38], [0, Y + 0.0, -0.1], [0, Y + 0.08, 0.16], [0, Y + 0.08, 0.36], [0, Y + 0.05, 0.47]], [0.03, [0.3, 0.2], [0.46, 0.32], [0.42, 0.29], [0.31, 0.19], [0.06, 0.03]], { n: 20, m: 20 }), (t, a, n, p) => mix(mix(col, spot, sm(0.55, 0.8, Math.sin(p[0] * 17 + 1) * Math.cos(p[2] * 15)) * sm(0.2, 0.6, n[1]) * 0.8), bel, sm(0, -0.45, n[1])), { k: VAY }); K.T.than = [0, K.o];
   for (let i = 0; i < 11; i++) { const a = i * 2.4, r = 0.1 + (i % 4) * 0.075, x = Math.cos(a) * r, z = -0.12 + Math.sin(a) * r; K.add(body, BEAD, mix(col, gold ? 0xfff0b0 : 0xe8fff4, 0.35), { k: KIM, p: [x, Y + 0.31 - r * r * 1.5 + (z > 0 ? 0.05 : 0), z], s: [0.036, 0.026, 0.036] }); }
   K.add(body, () => loft([[-0.32, Y + 0.09, 0.24], [-0.2, Y + 0.0, 0.42], [0, Y - 0.02, 0.485], [0.2, Y + 0.0, 0.42], [0.32, Y + 0.09, 0.24]], [0.004, 0.01, 0.011, 0.01, 0.004], { n: 5, m: 18, face: [0, 1, 0] }), 0x4a2a20, { k: TRON, ao: 0 });
   for (const s of [-1, 1]) {
@@ -346,6 +565,7 @@ function toad(L, K) {
   }
   // cóc vàng ngậm đồng tiền, cóc ngọc ngậm viên châu
   if (gold) for (const [r, t, a] of [[0.085, 0.018, 0], [0.032, 0.01, Math.PI / 4]]) K.add(body, () => new THREE.TorusGeometry(r, t, a ? 4 : 7, a ? 4 : 20), 0xffd860, { k: KIM, gl: 0.15, p: [0, Y - 0.09, 0.485], r: [-0.12, 0, a] }); else K.add(body, BALL, 0xd8fff0, { k: KIM, gl: 0.4, p: [0, Y - 0.06, 0.5], s: 0.062 });
+  if (K.n && K.A) lonToad(K, K.n, L, { Y, body });
   return K.end({
     height: 1.2, radius: 0.5,
     anim(st, t, dt, sp) { const sq = Math.sin(t * (3 + sp)), k = st.mode === 'atk' || st.mode === 'cast' ? Math.sin(Math.min(1, st.p) * Math.PI) : 0, a = Math.min(1, sp / 2); body.scale.set(1 + sq * 0.02, 1 + sq * 0.035, 1 + sq * 0.015); core.position.y = 0.42 + Math.abs(Math.sin(t * 5)) * 0.2 * a; core.rotation.x = -Math.cos(t * 5) * 0.12 * a; core.scale.setScalar(1 + k * 0.25); },
@@ -359,29 +579,30 @@ function biped(L, K) {
   const col = C(L.body), acc = C(L.acc), gl = L.glow ? 0.35 : 0, tree = L.leafy, HY = 0.8, hips = K.bone(null, [0, HY, 0]), chest = K.bone(hips, [0, HY + 0.05, 0]), head = K.bone(chest, [0, HY + (tree ? 0.55 : 0.78), tree ? 0 : 0.12]), dk = dark(col, 0.62);
   const bark = (t, a, n, p) => mix(col, dk, sm(0.1, 0.9, Math.sin(Math.atan2(p[0], p[2]) * 9 + p[1] * 7)) * 0.7);
   const legs = [-1, 1].map(s => { const x = s * (tree ? 0.13 : 0.17), u = K.bone(hips, [x, HY, 0]); K.add(u, () => loft([[x * 0.9, HY + 0.06, 0], [x * 1.15, HY - 0.2, 0.05], [x * 1.1, HY - 0.5, -0.02], [x * 1.1, 0.06, 0.0], [x * 1.1, 0.03, 0]], tree ? [0.09, 0.085, 0.06, 0.075, 0.04] : [0.1, 0.14, 0.09, 0.07, 0.04], { n: 9, m: 11 }), tree ? bark : col); K.add(u, BALL, tree ? dk : mix(col, 0xe8c0a0, 0.5), { k: tree ? LONG : DA, p: [x * 1.15, 0.045, 0.06], s: [0.085, 0.05, 0.14] }); return u; });
-  const cy = HY + 0.4; let hy = head.at[1];
+  const oThan = K.o; let hy = head.at[1];
   if (tree) { // gốc cây có mặt, tán lá làm tóc
-    K.add(chest, () => loft([[0, HY - 0.14, 0], [0, HY - 0.05, 0], [0, HY + 0.25, 0.01], [0, HY + 0.6, 0], [0, HY + 0.88, -0.02], [0, HY + 0.96, -0.02]], [0.06, 0.2, 0.23, 0.25, 0.2, 0.06], { n: 18, m: 16, fur: 0.05 }), bark, { w: (p, t) => [chest, head, sm(0.35, 0.7, t)] });
+    K.add(chest, () => loft([[0, HY - 0.14, 0], [0, HY - 0.05, 0], [0, HY + 0.25, 0.01], [0, HY + 0.6, 0], [0, HY + 0.88, -0.02], [0, HY + 0.96, -0.02]], [0.06, 0.2, 0.23, 0.25, 0.2, 0.06], { n: 18, m: 16, fur: 0.05 }), bark, { w: (p, t) => [chest, head, sm(0.35, 0.7, t)] }); K.T.than = K.T.dau = [oThan, K.o];
     for (const [x, y, z, r] of [[0, 1.1, -0.03, 0.25], [0.2, 1.0, 0.0, 0.18], [-0.2, 1.0, -0.02, 0.19], [0.05, 1.0, -0.2, 0.2], [0.02, 0.98, 0.12, 0.15]]) K.add(head, BALL, (t, a, n) => mix(dark(acc, 0.5), acc, sm(-0.5, 0.9, n[1])), { k: VU, p: [x, HY + y, z], s: [r, r * 0.72, r] });
     for (let i = 0; i < 46; i++) { const k = i / 45, a = i * 2.4, y = 1 - k * 1.25, r = Math.sqrt(Math.max(0.05, 1 - y * y * 0.95)) * 0.3; K.add(head, () => feather([Math.cos(a) * r * 0.75, HY + 0.95 + y * 0.2, Math.sin(a) * r * 0.75 - 0.03], [Math.cos(a), y - 0.75, Math.sin(a)], 0.25, 0.17, [Math.cos(a), 1.1, Math.sin(a)], 0.05), t => mix(dark(acc, 0.55 + 0.3 * k), mix(acc, 0xf4ff9a, 0.25), sm(0.1, 1, t)), { k: VU }); }
     for (let i = 0; i < 4; i++) K.add(head, BEAD, i % 2 ? 0xffb8d0 : 0xfff0b0, { k: TRON, gl: 0.3, p: [Math.cos(i * 1.7 + 0.6) * 0.25, HY + 1.05 + (i % 3) * 0.05, Math.sin(i * 1.7 + 0.6) * 0.25], s: 0.04 });
     for (const s of [-1, 1]) { eye(K, head, [s * 0.095, HY + 0.66, 0.222], 0.058, s * 0.36, 0x5ab84a, { gl: 0.25 }); K.add(head, BEAD, 0xe88a70, { k: DA, ao: 0, p: [s * 0.15, HY + 0.57, 0.197], s: [0.034, 0.018, 0.012], r: [0, s * 0.6, 0] }); }
     K.add(head, () => loft([[-0.04, HY + 0.565, 0.247], [0, HY + 0.545, 0.252], [0.04, HY + 0.565, 0.247]], [0.004, 0.009, 0.004], { n: 5, m: 5, face: [0, 1, 0] }), 0x2a1610, { k: TRON, ao: 0 });
   } else { // vượn: ngực vồng, vai rộng, mặt trần, lông dựng tích điện
-    K.add(chest, () => loft([[0, HY - 0.16, -0.02], [0, HY - 0.06, -0.02], [0, HY + 0.22, 0.02], [0, HY + 0.5, 0.05], [0, HY + 0.7, 0.05], [0, HY + 0.84, 0.08]], [0.06, [0.24, 0.2], [0.27, 0.24], [0.38, 0.27], [0.27, 0.2], 0.1], { n: 18, m: 18, fur: 0.04 }), (t, a, n) => mix(col, mix(col, 0xffffff, 0.3), sm(0.5, 0.95, n[2]) * 0.8));
-    hy = HY + 0.92; const H = { w: 0.185, h: 0.19, d: 0.17, sn: 0.07, sw: 0.07, sh: 0.055, sy: -0.075, ck: 0.12 }, HP = [0, hy, 0.14]; K.add(head, () => headG(H), (t, a, n, p) => { const x = p[0] / 0.13, y = (p[1] - hy + 0.02) / 0.14; return mix(col, mix(0xe8c0a0, acc, 0.15), sm(1.05, 0.8, Math.hypot(x, y)) * sm(0.05, 0.1, p[2] - HP[2])); }, { p: HP });
+    K.add(chest, () => loft([[0, HY - 0.16, -0.02], [0, HY - 0.06, -0.02], [0, HY + 0.22, 0.02], [0, HY + 0.5, 0.05], [0, HY + 0.7, 0.05], [0, HY + 0.84, 0.08]], [0.06, [0.24, 0.2], [0.27, 0.24], [0.38, 0.27], [0.27, 0.2], 0.1], { n: 18, m: 18, fur: 0.04 }), (t, a, n) => mix(col, mix(col, 0xffffff, 0.3), sm(0.5, 0.95, n[2]) * 0.8)); K.T.than = [oThan, K.o];
+    hy = HY + 0.92; const H = { w: 0.185, h: 0.19, d: 0.17, sn: 0.07, sw: 0.07, sh: 0.055, sy: -0.075, ck: 0.12 }, HP = [0, hy, 0.14]; K.add(head, () => headG(H), (t, a, n, p) => { const x = p[0] / 0.13, y = (p[1] - hy + 0.02) / 0.14; return mix(col, mix(0xe8c0a0, acc, 0.15), sm(1.05, 0.8, Math.hypot(x, y)) * sm(0.05, 0.1, p[2] - HP[2])); }, { p: HP }); K.T.dau = [K.T.than[1], K.o];
     for (const s of [-1, 1]) { eye(K, head, [s * 0.062, hy + 0.025, HP[2] + 0.158], 0.034, s * 0.3, acc, { gl: 0.6 }); K.add(head, BALL, 0xe0b090, { k: DA, p: [s * 0.185, hy, HP[2] - 0.02], s: [0.03, 0.055, 0.045] }); K.add(head, () => loft([[s * 0.01, hy + 0.055, HP[2] + 0.172], [s * 0.07, hy + 0.085, HP[2] + 0.158], [s * 0.13, hy + 0.08, HP[2] + 0.1]], [0.012, 0.018, 0.005], { n: 5, m: 5, face: [0, 1, 0] }), dk); K.add(head, BEAD, 0x2a1a18, { k: TRON, p: [s * 0.016, hy - 0.045, HP[2] + 0.232], s: [0.009, 0.007, 0.006] }); }
     K.add(head, () => loft([[-0.055, hy - 0.095, HP[2] + 0.2], [0, hy - 0.105, HP[2] + 0.225], [0.055, hy - 0.095, HP[2] + 0.2]], [0.003, 0.007, 0.003], { n: 5, m: 6, face: [0, 1, 0] }), 0x3a1a18, { k: TRON, ao: 0 });
     for (let i = 0; i < 9; i++) tuft(K, head, [Math.sin(i * 0.7 - 2.8) * 0.1, hy + 0.14, HP[2] - 0.02 - (i % 3) * 0.05], [Math.sin(i * 0.7 - 2.8) * 0.6, 0.9, -0.3], 0.17, 0.042, t => mix(col, acc, t), { gl: gl }); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) tuft(K, chest, [s * (0.27 + i * 0.03), HY + 0.68 - i * 0.05, -0.02 - i * 0.03], [s * 0.7, 0.55, -0.5], 0.2, 0.055, t => mix(col, acc, t), { gl: gl * 0.8 });
     for (const s of [-1, 1]) for (let i = 0; i < 3; i++) K.add(chest, () => loft([[0, HY + 0.5 - i * 0.12, 0.325 - i * 0.022], [s * 0.08, HY + 0.56 - i * 0.12, 0.32 - i * 0.022], [s * 0.18, HY + 0.54 - i * 0.12, 0.275 - i * 0.022]], [0.012, 0.018, 0.002], { n: 5, m: 6, face: [0, 1, 0] }), acc, { k: TRON, gl: 0.7 });
   }
-  const arms = [-1, 1].map(s => {
+  const oTay = K.o, arms = [-1, 1].map(s => {
     const x = s * (tree ? 0.24 : 0.35), y = HY + (tree ? 0.42 : 0.62), b = K.bone(chest, [x, y, 0]);
     K.add(b, () => loft([[x * 0.75, y + 0.02, 0], [x * 1.12, y - 0.06, 0], [x * 1.25, y - 0.32, 0.03], [x * 1.18, y - 0.58, 0.08]], tree ? [0.05, 0.05, 0.036, 0.04] : [0.1, 0.13, 0.095, 0.075], { n: 9, m: 11 }), tree ? bark : col);
     if (tree) for (let i = -1; i <= 1; i++) { K.add(b, () => loft([[x * 1.18, y - 0.56, 0.08], [x * 1.18 + i * 0.05, y - 0.66, 0.11], [x * 1.18 + i * 0.07, y - 0.72, 0.15]], [0.026, 0.016, 0.003], { n: 5, m: 5 }), dk); K.add(b, () => feather([x * 1.15, y - 0.2 - (i + 1) * 0.12, 0], [s, 0.4, i * 0.5], 0.14, 0.08, [0, 1, 0], 0.03), t => mix(dark(acc, 0.6), acc, t), { k: VU }); }
     else { K.add(b, BALL, mix(col, 0xe8c0a0, 0.5), { k: DA, p: [x * 1.17, y - 0.64, 0.1], s: [0.08, 0.095, 0.085] }); for (let i = 0; i < 4; i++) K.add(b, () => loft([[x * 1.17 + (i - 1.5) * 0.036, y - 0.69, 0.13], [x * 1.17 + (i - 1.5) * 0.038, y - 0.76, 0.14], [x * 1.17 + (i - 1.5) * 0.034, y - 0.79, 0.1]], [0.022, 0.02, 0.012], { n: 6, m: 4 }), mix(col, 0xe8c0a0, 0.5), { k: DA }); }
     return b;
   });
+  if (K.n && K.A) { K.T.tay = [oTay, K.o]; lonBiped(K, K.n, L, { tree, HY, chest, head, hips, arms, legs }); }
   return K.end({
     height: 2.0, radius: L.furry ? 0.6 : 0.45,
     anim(st, t, dt, sp) {
@@ -398,15 +619,16 @@ function biped(L, K) {
 // ======================================================================
 function spider(L, K) {
   const Y = 0.55, col = C(L.body), acc = C(L.acc), core = K.bone(null, [0, Y, 0]), ab = K.bone(core, [0, Y + 0.04, -0.12]), dk = dark(col, 0.6);
-  K.add(ab, () => loft([[0, Y + 0.05, -0.1], [0, Y + 0.09, -0.2], [0, Y + 0.17, -0.45], [0, Y + 0.12, -0.72], [0, Y + 0.02, -0.88]], [0.06, 0.2, [0.36, 0.31], [0.26, 0.23], 0.012], { n: 18, m: 18 }), (t, a, n, p) => { const x = Math.abs(p[0]), v = sm(0.03, 0, Math.abs(x - 0.05 - 0.07 * Math.abs(Math.sin(p[2] * 13)))) * sm(0.2, 0.5, n[1]); return mix(mix(col, dk, sm(0.4, 0.9, Math.sin(p[2] * 26)) * 0.6), acc, v); }, { k: L.rocky ? VAY : LONG });
+  K.add(ab, () => loft([[0, Y + 0.05, -0.1], [0, Y + 0.09, -0.2], [0, Y + 0.17, -0.45], [0, Y + 0.12, -0.72], [0, Y + 0.02, -0.88]], [0.06, 0.2, [0.36, 0.31], [0.26, 0.23], 0.012], { n: 18, m: 18 }), (t, a, n, p) => { const x = Math.abs(p[0]), v = sm(0.03, 0, Math.abs(x - 0.05 - 0.07 * Math.abs(Math.sin(p[2] * 13)))) * sm(0.2, 0.5, n[1]); return mix(mix(col, dk, sm(0.4, 0.9, Math.sin(p[2] * 26)) * 0.6), acc, v); }, { k: L.rocky ? VAY : LONG }); K.T.bung = [0, K.o];
   for (let i = 0; i < 4; i++) K.add(ab, BEAD, acc, { k: KIM, gl: 0.45, p: [0, Y + 0.475 - Math.abs(i - 1.2) * 0.045, -0.3 - i * 0.12], s: [0.05 - i * 0.006, 0.02, 0.045] }); if (L.rocky) for (let i = 0; i < 6; i++) K.add(ab, OCT, mix(col, 0x2a2420, 0.4), { k: TRON, p: [(i % 2 ? 1 : -1) * (0.14 + (i % 3) * 0.05), Y + 0.4 - (i % 3) * 0.04, -0.28 - i * 0.08], s: [0.05, 0.11, 0.05], r: [-0.3, i, (i % 2 ? -1 : 1) * 0.4] });
-  K.add(core, BALL, col, { p: [0, Y, 0.1], s: [0.23, 0.18, 0.25] }); K.add(core, BALL, dk, { p: [0, Y + 0.06, 0.06], s: [0.17, 0.14, 0.17] });
+  const oNguc = K.o; K.add(core, BALL, col, { p: [0, Y, 0.1], s: [0.23, 0.18, 0.25] }); K.add(core, BALL, dk, { p: [0, Y + 0.06, 0.06], s: [0.17, 0.14, 0.17] }); K.T.nguc = [oNguc, K.o];
   const ic = L.eye ?? acc; for (const s of [-1, 1]) { eye(K, core, [s * 0.075, Y + 0.07, 0.31], 0.055, s * 0.3, ic, { gl: 0.35 }); eye(K, core, [s * 0.155, Y + 0.1, 0.25], 0.032, s * 0.8, ic, { gl: 0.35 }); K.add(core, () => loft([[s * 0.06, Y - 0.05, 0.32], [s * 0.075, Y - 0.12, 0.38], [s * 0.04, Y - 0.2, 0.37]], [0.036, 0.026, 0.002], { n: 7, m: 6 }), t => mix(dk, acc, sm(0.4, 0.6, t)), { k: KIM }); }
   const legs = [];
   for (let i = 0; i < 8; i++) {
     const s = i < 4 ? -1 : 1, k = i % 4, a = 0.95 - k * 0.6, dx = Math.cos(a) * s, dz = Math.sin(a), o = [0.17 * s, Y, 0.18 - k * 0.09], P = (r, y) => [o[0] + dx * r, y, o[2] + dz * r], u = K.bone(core, o), lo = K.bone(u, P(0.36, Y + 0.3)), far = 0.72 + (k === 0 || k === 3 ? 0.1 : 0);
     K.add(u, () => loft([o, P(0.16, Y + 0.16), P(0.36, Y + 0.31), P(0.55, Y - 0.05), P(far, 0.02)], [0.05, 0.052, 0.036, 0.034, 0.005], { n: 7, m: 15, face: [-dz, 0, dx] }), t => mix(col, acc, sm(0.7, 0.95, Math.sin(t * 24 + 1.2)) * 0.75), { w: (p, t) => [u, lo, sm(0.42, 0.58, t)] }); legs.push({ u, lo, k, s });
   }
+  if (K.n && K.A) lonSpider(K, K.n, L, { Y, core, ab, legs });
   return K.end({
     height: 1.2, radius: 0.7,
     anim(st, t, dt, sp) {
@@ -431,10 +653,11 @@ function serpent(L, K) {
     const P = []; for (let i = 0; i <= 8; i++) P.push([0, Y, 0.06 - i / 8 * (end + 0.02)]);
     K.add(fly, () => loft(P, P.map((_, i) => R(i / 8)), { n: 14, m: 62 }), (t, a, n) => { const b = sm(-0.25, -0.6, n[1]), c = mix(col, dark(col, 0.62), sm(0.5, 1, n[1])); if (!dragon) c.lerp(mix(acc, col, 0.3), sm(0.6, 0.9, Math.sin(t * 90)) * sm(0.2, 0.7, n[1]) * 0.7); return c.lerp(b > 0 && Math.sin(t * 190) > 0.5 ? dark(bel, 0.8) : bel, b); }, { k: VAY, gl: gl * 0.15, w: wz });
   }
+  K.T.than = [0, K.o];
   if (dragon && !bony) for (let i = 0; i < 26; i++) { const k = i / 26, z = -0.08 - k * end * 0.95, r = R(k), w = wz([0, 0, z]); K.add(w[2] > 0.5 ? w[1] : w[0], () => loft([[0, Y + r * 0.8, z + 0.03], [0, Y + r * 1.5, z - 0.03], [0, Y + r * 1.75 + 0.02, z - 0.13]], [[r * 0.12, r * 0.4], [r * 0.08, r * 0.26], 0.002], { n: 6, m: 4 }), t => mix(acc, 0xffffff, t * 0.4), { k: VU, gl: gl }); } // vây lưng
   // đầu
   const HP = [0, Y + 0.03, 0.1], H = dragon ? { w: 0.185, h: 0.155, d: 0.2, sn: 0.24, sw: 0.066, sh: 0.05, sy: -0.02, ck: 0.18 } : { w: 0.17, h: 0.12, d: 0.2, sn: 0.12, sw: 0.055, sh: 0.036, sy: -0.02, ck: 0.12 }, kd = bony ? TRON : VAY;
-  K.add(head, () => headG(H, 22, 16), (t, a, n, p) => mix(mix(col, dark(col, 0.75), sm(0.5, 1, n[1])), bel, sm(-0.1, -0.5, n[1])), { k: kd, p: HP });
+  const oDau = K.o; K.add(head, () => headG(H, 22, 16), (t, a, n, p) => mix(mix(col, dark(col, 0.75), sm(0.5, 1, n[1])), bel, sm(-0.1, -0.5, n[1])), { k: kd, p: HP }); K.T.dau = [oDau, K.o];
   const iris = L.eye ?? (bony ? acc : dragon ? 0xffc030 : 0xf0e040); for (const s of [-1, 1]) {
     const e = [s * 0.112, HP[1] + 0.06, HP[2] + 0.135]; if (bony) { K.add(head, BEAD, 0x141014, { k: TRON, ao: 0, p: e, s: [0.045, 0.045, 0.04] }); K.add(head, BEAD, acc, { k: TRON, gl: 0.95, p: [e[0] * 1.12, e[1], e[2] + 0.022], s: 0.024 }); } else eye(K, head, e, 0.042, s * 0.72, iris, { gl: 0.4, slit: 1 });
     K.add(head, () => loft([[s * 0.05, HP[1] + 0.085, HP[2] + 0.23], [s * 0.115, HP[1] + 0.125, HP[2] + 0.14], [s * 0.18, HP[1] + 0.15, HP[2] - 0.02]], [0.014, 0.026, 0.004], { n: 6, m: 6, face: [0, 1, 0] }), dragon ? acc : dark(col, 0.7), { k: dragon ? VU : kd }); K.add(head, BEAD, 0x1a1214, { k: TRON, p: [s * 0.032, HP[1] + 0.02, HP[2] + H.d + H.sn - 0.045], s: [0.012, 0.01, 0.014] });
@@ -449,6 +672,7 @@ function serpent(L, K) {
   // bốn chân rồng và chót đuôi
   if (dragon && !bony) for (const [i, s] of [[2, -1], [2, 1], [7, -1], [7, 1]]) { const b = segs[i], z = b.at[2], r = R((i + 1) / N); K.add(b, () => loft([[s * r * 0.6, Y - r * 0.3, z], [s * (r + 0.1), Y - r - 0.03, z - 0.06], [s * (r + 0.09), Y - r - 0.16, z + 0.04]], [0.06, 0.045, 0.026], { n: 8, m: 8 }), col, { k: VAY }); for (let j = -1; j <= 1; j++) K.add(b, () => loft([[s * (r + 0.09), Y - r - 0.15, z + 0.04], [s * (r + 0.09) + j * 0.045, Y - r - 0.18, z + 0.1], [s * (r + 0.09) + j * 0.055, Y - r - 0.24, z + 0.12]], [0.018, 0.015, 0.001], { n: 5, m: 4 }), t => mix(col, 0xfff0d0, sm(0.4, 0.7, t)), { k: KIM }); }
   if (dragon) for (let i = -2; i <= 2; i++) tuft(K, segs[N - 1], [0, Y, -end + 0.06], [0, i * 0.34, -1], 0.36 - Math.abs(i) * 0.06, 0.05, t => mix(acc, mix(acc, 0xffffff, 0.5), t), { gl: gl });
+  if (K.n && K.A) lonSerpent(K, K.n, L, { Y, N, gap, head, segs, HP, H, dragon, bony, R, end });
   return K.end({
     height: 2.2, radius: 0.6, flyer: true,
     anim(st, t, dt, sp) {
@@ -459,5 +683,5 @@ function serpent(L, K) {
 }
 
 const DUNG = { quad, biped, flyer, blob, spider, serpent };
-/** Dựng một linh thú theo dáng arch và bảng màu L; M là bộ vật liệu của con vật */
-export const buildLinh = (arch, L, M) => { const { size, bac, ...k } = L; if (size >= 0.8) k.to = 1; return DUNG[arch](L, new Kit(arch + JSON.stringify(k), M)); };
+/** Dựng một linh thú theo dáng arch và bảng màu L; M là bộ vật liệu của con vật. L.bac (0..8, thiếu thì coi là E) chọn nấc hình; khối dùng chung theo nấc, không theo bậc */
+export const buildLinh = (arch, L, M) => { const { size, bac, ...k } = L, n = nacOf(bac); if (size >= 0.8) k.to = 1; return DUNG[arch](L, new Kit(arch + JSON.stringify(k) + (n ? '#' + n : ''), M, n)); };
