@@ -12,13 +12,13 @@ const onLine = (o, p0, sx, sz, len, w) => { const x = o.pos.x - p0.x, z = o.pos.
 const angDiff = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
 export function chieuMoi(H, CAST, LINK, GUARD) {
-  const { fx, later, hit, foesNear, arc, spikes, iceSpikes, whirl, sigil, ring, fwd, d2 } = H;
+  const { fx, later, hit, foesNear, arc, spikes, iceSpikes, whirl, sigil, ring, field, fwd, d2 } = H;
   H.onLine = onLine;
 
   // biển lửa cháy tại chỗ
   H.firePool = (g, u, c, r, T, ctx, mul) => {
     let tick = 0.5; const y = g.ground(c.x, c.z);
-    sigil(g, c, 0xff5a2a, r * 0.8, T + 0.2, 0.5);
+    sigil(g, c, 0xff5a2a, r * 0.8, T + 0.2, 0.5); field(g, c, ELEM.hoa.c, r, T + 0.2);
     fx(g, null, (f, dt) => {
       const a = rnd(0, 6.28), q = Math.sqrt(Math.random()) * r;
       g.parts.emit(c.x + Math.cos(a) * q, y + 0.2, c.z + Math.sin(a) * q, { n: 2, col: ELEM.hoa.c, col2: 0xffe08a, spd: 0.5, up: 2, life: 0.6, size: 0.5, grav: -2 });
@@ -117,7 +117,7 @@ export function chieuMoi(H, CAST, LINK, GUARD) {
     ngukiem(g, u, ctx) {
       u.castT = 0.35;
       const P = ctx.p, col = u.isPlayer ? g.weaponGlow() : (u.glowCol || 0xff8a8a), up = new V3(0, 1, 0), dir = new V3(), q = new THREE.Quaternion();
-      ring(g, u.pos, col, 2.6, 0.4); sigil(g, u.pos, ELEM.kiem.c, 2, 0.9, 2);
+      ring(g, u.pos, col, 2.6, 0.4, 0); sigil(g, u.pos, ELEM.kiem.c, 2, 0.9, 2);
       const near = p => g.foes(u).filter(o => !o.web && d2(o.pos, p) < P.r + o.r).sort((a, b) => d2(a.pos, p) - d2(b.pos, p))[0];
       for (let i = 0; i < P.n; i++) {
         const sw = flyingSword(col), t0 = 0.45 + i * P.every, side = i - (P.n - 1) / 2; sw.scale.setScalar(0.62);
@@ -142,7 +142,7 @@ export function chieuMoi(H, CAST, LINK, GUARD) {
           sw.position.copy(at); end = f.t;
           g.parts.emit(at.x, at.y, at.z, { n: 12, col, col2: 0xffffff, spd: 6, life: 0.35, size: 0.28 });
           if (to) hit(g, u, to, ctx); else if (ctx.locked) for (const o of foesNear(g, u, ctx.c, 2.2)) hit(g, u, o, ctx);
-          if (P.last && i === P.n - 1) { ring(g, at, col, P.lastR + 0.5, 0.4); for (const o of foesNear(g, u, at, P.lastR)) hit(g, u, o, ctx, ctx.mul * P.last); if (u.isPlayer) g.shake = Math.max(g.shake, 0.25); }
+          if (P.last && i === P.n - 1) { ring(g, at, col, P.lastR + 0.5, 0.4, 0); for (const o of foesNear(g, u, at, P.lastR)) hit(g, u, o, ctx, ctx.mul * P.last); if (u.isPlayer) g.shake = Math.max(g.shake, 0.25); }
           return false;
         });
       }
@@ -155,12 +155,12 @@ export function chieuMoi(H, CAST, LINK, GUARD) {
       u.castT = 0.45;
       const P = ctx.p, c = ctx.c.clone(), y = g.ground(c.x, c.z), col = u.isPlayer ? g.weaponGlow() : (u.glowCol || 0xff8a8a), T = 0.4;
       const sw = flyingSword(col); sw.scale.setScalar(4.2); sw.rotation.set(Math.PI, u.yaw, 0); sw.position.set(c.x, y + 20, c.z);
-      sigil(g, c, col, P.r, 1.2, 1.5);
+      sigil(g, c, col, P.r, 1.2, 1.5, 0);
       let hitIt = false;
       fx(g, sw, f => {
         const k = Math.min(1, f.t / T); sw.position.y = y + 5.4 + 16 * (1 - k * k);
         if (k >= 1 && !hitIt) {
-          hitIt = true; ring(g, c, 0xffffff, P.r, 0.35); ring(g, c, col, P.r * 1.4, 0.5);
+          hitIt = true; ring(g, c, 0xffffff, P.r, 0.35); ring(g, c, col, P.r * 1.4, 0.5, 0);
           g.parts.emit(c.x, y + 0.3, c.z, { n: 60, col, col2: 0xffffff, spd: 11, life: 0.6, size: 0.42, flat: true });
           for (const o of foesNear(g, u, c, P.r)) hit(g, u, o, ctx, ctx.mul, { st: P.st });
           if (u.isPlayer) { g.shake = Math.max(g.shake, 0.45); g.shockAt(new V3(c.x, y, c.z), 0.6); }

@@ -2,6 +2,7 @@
 // Trục Y là chiều dài kiếm: chuôi quanh y = 0, lưỡi từ 0.12 tới khoảng 1.1.
 import * as THREE from 'three';
 import { join } from './hero.js';
+import { patch } from './look.js';
 import { GRADES, DIVINE_BY, ITEM_NAMES } from './data.js';
 
 const TAU = Math.PI * 2, { sin, cos, abs, max, min, PI } = Math;
@@ -15,7 +16,7 @@ class Kit {
   blade(k, st, t, c, e, o = {}) {
     const P = [], C = [], A = new THREE.Color(c), E = new THREE.Color(e), D = A.clone().multiplyScalar(o.dark ?? 0.72), q = o.edge ?? 0.62;
     const ring = ([y, l, r, x = 0]) => { const z = t * min(1, (l + r) / (o.full ?? 0.03)); return [[x - l, y, 0], [x - l * q, y, z * 0.7], [x, y, z], [x + r * q, y, z * 0.7], [x + r, y, 0]]; };
-    const quad = (a, b, c2, d, col, f) => { const tri = f ? [a, b, c2, a, c2, d] : [a, c2, b, a, d, c2]; for (const v of tri) { P.push(v[0], v[1], f ? v[2] : -v[2]); C.push(col.r, col.g, col.b); } };
+    const y0 = st[0][0], yl = st[st.length - 1][0] - y0 || 1, quad = (a, b, c2, d, col, f) => { const tri = f ? [a, b, c2, a, c2, d] : [a, c2, b, a, d, c2]; for (const v of tri) { const g = 0.6 + 0.5 * (v[1] - y0) / yl; P.push(v[0], v[1], f ? v[2] : -v[2]); C.push(col.r * g, col.g * g, col.b * g); } }; // gốc lưỡi trầm, mũi sáng
     for (let i = 0; i < st.length - 1; i++) { const a = ring(st[i]), b = ring(st[i + 1]); for (let j = 0; j < 4; j++) for (const f of [1, 0]) quad(a[j], a[j + 1], b[j + 1], b[j], j === 0 || j === 3 ? E : j === 1 ? D : A, f); }
     this.add(k, geo(P, C), 0xffffff, o.p, o.s, o.r);
   }
@@ -138,10 +139,21 @@ function parts(key) {
 }
 const USED = new Set();
 export const glowOf = key => { const v = valid(key); return !v ? 0x9fdcff : v[3] ? DIVINE_BY[v[1]].col : new THREE.Color(GRADES[v[2]].c).getHex(); };
+// ánh kim và linh khí trên lưỡi: một vệt sáng quét từ chuôi tới mũi, vân khí chảy, mép lưỡi rực theo màu phẩm. Chỉ chạy ở bậc Vừa và Cao
+function sheen(m, k, gloss, seed) {
+  patch(m, { rim: true, gloss, beL: true }); if (!k) return m; const f = m.onBeforeCompile, key = m.customProgramCacheKey() + 'kiem', K = { value: k }, S = { value: seed };
+  m.onBeforeCompile = s => { f(s); s.uniforms.uKi = K; s.uniforms.uSeed = S; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uKi, uSeed;\nvoid main() {').replace('#include <opaque_fragment>', `if (uDet > 0.0) { float ky = vkBQ.y, kt = uTime + uSeed; float sw = exp(-pow((ky - mod(kt * 1.1, 3.4) + 0.2) * 13.0, 2.0));
+        float qi = smoothstep(0.52, 0.8, vkNoise(vec2(vkBQ.x * 34.0 + vkBQ.z * 20.0, ky * 9.0 - kt * 2.4))), fr = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.0), up = smoothstep(0.02, 0.2, ky);
+        float van = vkNoise(vec2(vkBQ.x * 60.0 + sin(ky * 21.0) * 1.6, ky * 26.0)); outgoingLight *= mix(1.0, 0.74 + 0.42 * smoothstep(0.3, 0.7, van), up); // vân thép gấp lớp
+        outgoingLight += (emissive * (qi * 1.1 + fr * 1.5 + sw * 1.5) + vec3(0.3) * sw) * uKi * up; }
+      #include <opaque_fragment>`); };
+  m.customProgramCacheKey = () => key; return m;
+}
 /** M: bộ vật liệu của nhân vật (hoặc của phòng chụp) */
 export function buildItem(key, M, glow = glowOf(key), k = 0.3) {
+  const v = valid(key), kiem = isSword(key), lv = !kiem ? 0 : v?.[3] ? 1 : [0.12, 0.3, 0.45, 0.65, 0.85, 1][v?.[2] || 0], seed = [...String(key)].reduce((a, c) => a + c.charCodeAt(0), 0) % 7;
   const P = parts(key), root = new THREE.Group(), o = { vertexColors: true, side: THREE.DoubleSide };
-  const mat = { S: () => M.get(0xffffff, o), B: () => M.get(0xffffff, { ...o, emissive: glow, emissiveIntensity: glow === 0xffffff ? k * 0.35 : k }), E: () => M.get(0xffffff, { ...o, emissive: glow, emissiveIntensity: 0.9 }) };
+  const mat = { S: () => sheen(M.get(0xffffff, o), 0, kiem ? 0.7 : 0.4), B: () => sheen(M.get(0xffffff, { ...o, emissive: glow, emissiveIntensity: glow === 0xffffff ? k * 0.35 : k }), lv, 1, seed), E: () => sheen(M.get(0xffffff, { ...o, emissive: glow, emissiveIntensity: 0.9 }), lv * 0.35, 0.5, seed) };
   for (const q in P) { const m = new THREE.Mesh(P[q], mat[q]()); m.castShadow = true; m.name = q; root.add(m); } return root;
 }
 /** cho nhân vật cầm đúng thanh kiếm đang trang bị; key rỗng thì trả lại kiếm mẫu */
