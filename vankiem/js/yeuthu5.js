@@ -19,7 +19,7 @@ const rag = (H, b, p, d, L, w, c0, c1, o = {}) => H.leaf(b, p, d, o.up || [p[0],
 // nữ quỷ áo trắng, tóc xoã che nửa mặt, tay áo dài quá gối, chân tan thành khói
 const OH = { robe: rgb(0xe9eef6), sh: rgb(0x8f9cc4), hem: rgb(0x2f8f96), hair: 0x14121e, hair2: 0x3a3a5c };
 const hon = {
-  seed: 101, h: 0.034, glow: 0x6affdc, height: 1.95, tau: 0.035, streak: [9, 3, 0.22],
+  be: ['vai', 1, 0.5], seed: 101, h: 0.034, glow: 0x6affdc, height: 1.95, tau: 0.035, streak: [9, 3, 0.22],
   bones: [['hips', null, [0, 0.98, 0]], ['chest', 'hips', [0, 1.22, 0]], ['neck', 'chest', [0, 1.46, 0]], ['head', 'neck', [0, 1.62, 0.03]], ['jaw', 'head', [0, 1.55, 0.09]], ['toc', 'head', [0, 1.62, -0.1]], ['toc2', 'toc', [0, 1.16, -0.17]], ['mai0', 'head', [0.1, 1.74, 0.1]], ['mai1', 'head', [-0.1, 1.74, 0.1]], ['vay', 'hips', [0, 0.82, -0.02]], ['vay2', 'vay', [0, 0.45, -0.08]],
     ['r0', 'chest', [0.17, 1.38, 0]], ['r1', 'r0', [0.38, 1.16, 0.06]], ['r2', 'r1', [0.54, 0.98, 0.16]], ['q0', 'chest', [-0.17, 1.38, 0]], ['q1', 'q0', [-0.38, 1.16, 0.06]], ['q2', 'q1', [-0.54, 0.98, 0.16]]],
   sculpt(S) {
@@ -61,7 +61,7 @@ const hon = {
 // xác quan văn cứng đờ: mũ lông trĩ, bùa vàng dán trán, hai tay duỗi thẳng, nhảy từng bước
 const CT = { robe: rgb(0x26345e), robe2: rgb(0x16204a), skin: rgb(0x8fb49c), dk: rgb(0x4a6a64) };
 const cuong = {
-  seed: 103, h: 0.036, glow: 0xb8ff6a, height: 2.05, tau: 0.035, streak: [12, 4, 0.25],
+  be: ['vai', 1, 0.5], seed: 103, h: 0.036, glow: 0xb8ff6a, height: 2.05, tau: 0.035, streak: [12, 4, 0.25],
   bones: [['hips', null, [0, 0.96, 0]], ['chest', 'hips', [0, 1.2, 0]], ['neck', 'chest', [0, 1.52, 0]], ['head', 'neck', [0, 1.66, 0.02]], ['jaw', 'head', [0, 1.6, 0.06]], ['bua', 'head', [0, 1.8, 0.155]], ['long', 'head', [0, 2.02, -0.02]], ['r0', 'chest', [0.23, 1.44, 0]], ['r1', 'r0', [0.25, 1.4, 0.32]], ['r2', 'r1', [0.24, 1.38, 0.6]], ['q0', 'chest', [-0.23, 1.44, 0]], ['q1', 'q0', [-0.25, 1.4, 0.32]], ['q2', 'q1', [-0.24, 1.38, 0.6]], ['ta0', 'hips', [0, 0.9, 0.12]], ['ta1', 'hips', [0, 0.9, -0.12]], ...legBones('b', 'hips', [0.115, 0.9, 0], [0.12, 0.5, 0.03], [0.12, 0.13, 0])],
   sculpt(S) {
     const m = 0x26345e, d = 0x16204a, k = 0x8fb49c, b = 0x15131c;
@@ -105,7 +105,7 @@ const cuong = {
 // bộ xương có sừng, lửa hồn cháy trong lồng ngực, tay phải là lưỡi hái xương
 const CM = { lo: rgb(0x8a7a66), hi: rgb(0xf0e8d4), dk: rgb(0x3a3038) }, BO = 0xe8dec6, BD = 0xa4947a, CL = 0x2e2440;
 const cot = {
-  seed: 107, h: 0.034, glow: 0x5affd0, height: 2.2, tau: 0.028, streak: [20, 6, 0.3],
+  be: ['xuong', 24, 1], seed: 107, h: 0.034, glow: 0x5affd0, height: 2.2, tau: 0.028, streak: [20, 6, 0.3],
   bones: [['hips', null, [0, 1.0, -0.04]], ['chest', 'hips', [0, 1.28, -0.04]], ['neck', 'chest', [0, 1.72, 0.02]], ['head', 'neck', [0, 1.88, 0.12]], ['jaw', 'head', [0, 1.8, 0.14]], ['ao', 'chest', [0, 1.66, -0.16]], ['ao2', 'ao', [0, 1.2, -0.26]], ['r0', 'chest', [0.32, 1.62, 0]], ['r1', 'r0', [0.46, 1.26, 0.02]], ['r2', 'r1', [0.5, 0.94, 0.22]], ['q0', 'chest', [-0.32, 1.62, 0]], ['q1', 'q0', [-0.46, 1.26, 0.02]], ['q2', 'q1', [-0.5, 0.94, 0.22]], ...legBones('b', 'hips', [0.14, 0.96, -0.02], [0.18, 0.54, 0.1], [0.17, 0.13, -0.02])],
   sculpt(S) {
     const m = BO, d = BD;
@@ -160,7 +160,7 @@ const link = (H, b, p, r, w, rot, c = IR) => { const e = new THREE.Euler(...rot)
 const lock = (H, b, p, s, ry = 0) => { slab(H, b, p, [[-0.11 * s, -0.1 * s, 1], [0.11 * s, -0.1 * s, 1], [0.13 * s, 0.06 * s, 0], [0, 0.11 * s, 0], [-0.13 * s, 0.06 * s, 0]], 0.09 * s, GO, GD, [0, ry, 0], [0, 0, 1]); const q = [Math.sin(ry), Math.cos(ry)]; H.ball(b, [p[0] + q[0] * 0.05 * s, p[1] - 0.005 * s, p[2] + q[1] * 0.05 * s], [0.03 * s, 0.045 * s, 0.03 * s], 0xffffff, { glow: 1 }); H.tube(b, [[p[0] - 0.07 * s * q[1], p[1] + 0.07 * s, p[2]], [p[0] - 0.06 * s * q[1], p[1] + 0.19 * s, p[2]], [p[0] + 0.06 * s * q[1], p[1] + 0.19 * s, p[2]], [p[0] + 0.07 * s * q[1], p[1] + 0.07 * s, p[2]]], 0.02 * s, 0.02 * s, IR, IR, { steps: 6, seg: 5, gloss: 1 }); };
 const EH = [0, 1, 2, 3, 4, 5].map(i => i / 6 * 6.2832);
 const quy = {
-  seed: 109, h: 0.056, glow: 0xa884ff, height: 3.5, tau: 0.05, streak: [8, 3, 0.25], ao: 1.6,
+  be: ['vai', 0.7, 0.8], chua: 1, seed: 109, h: 0.056, glow: 0xa884ff, height: 3.5, tau: 0.05, streak: [8, 3, 0.25], ao: 1.6,
   bones: [['hips', null, [0, 1.5, 0]], ['chest', 'hips', [0, 1.95, 0]], ['neck', 'chest', [0, 2.52, 0.04]], ['head', 'neck', [0, 2.78, 0.12]], ['jaw', 'head', [0, 2.68, 0.2]], ['rau', 'jaw', [0, 2.6, 0.26]], ['ngoc', 'head', [0, 3.13, 0.42]], ['ngoc1', 'head', [0, 3.13, -0.2]], ['ao', 'chest', [0, 2.4, -0.26]], ['ao2', 'ao', [0, 1.6, -0.44]], ['vay', 'hips', [0, 1.24, 0]], ['vay2', 'vay', [0, 0.66, -0.06]], ['khoa', 'chest', [0, 1.98, 0.4]],
     ['r0', 'chest', [0.5, 2.34, 0]], ['r1', 'r0', [0.8, 1.86, 0.06]], ['r2', 'r1', [0.92, 1.46, 0.34]], ['q0', 'chest', [-0.5, 2.34, 0]], ['q1', 'q0', [-0.8, 1.86, 0.06]], ['q2', 'q1', [-0.92, 1.46, 0.34]], ...EH.map((a, i) => [`h${i}`, 'chest', [Math.sin(a) * 1.25, 2.3, Math.cos(a) * 1.25]])],
   sculpt(S) {
@@ -198,6 +198,13 @@ const quy = {
     slab(H, 'vay', [0, 0.98, 0.55], [[-0.13, -0.42, 1], [0, -0.52, 1], [0.13, -0.42, 1], [0.11, 0.42, 0], [-0.11, 0.42, 0]], 0.02, 0x4a1a3a, 0x7a2a4a, [-0.2, 0, 0], [0, 0.3, 0.2]); for (let i = 0; i < 3; i++) H.ball('vay', [0, 1.24 - i * 0.22, 0.52 + i * 0.045], [0.05, 0.05, 0.02], GO, { gloss: 1 });
     // sáu ngọn hồn đăng bay quanh
     EH.forEach((a, i) => { const x = Math.sin(a) * 1.25, z = Math.cos(a) * 1.25; H.ball(`h${i}`, [x, 2.3, z], [0.07, 0.085, 0.07], 0xffffff, { glow: 1 }); wisp(H, `h${i}`, [x, 2.32, z], [0, 1, 0], 0.32, 0.07, { s: i % 2 ? 1 : -1, c2: 0x5a3ad0 }); for (const s of SD) H.ball(`h${i}`, [x + Math.sin(a + 0.5 * s) * 0.05, 2.31, z + Math.cos(a + 0.5 * s) * 0.05], [0.015, 0.022, 0.015], 0x140a1e, { gloss: 0 }); });
+  },
+  // bậc Vừa, Cao: vòng minh luân sau lưng với tám ngọn hồn hoả, lửa hồn quanh gấu áo, xích vàng ở vai
+  them(H) {
+    const c = [0, 2.86, -0.4], R = 0.74, ring = (r, w, c0) => H.tube('chest', Array.from({ length: 17 }, (_, q) => { const a = q / 16 * 6.2832; return [c[0] + Math.sin(a) * r, c[1] + Math.cos(a) * r, c[2]]; }), w, w, c0, c0, { steps: 32, seg: 5, gloss: 1 }); ring(R, 0.03, GO); ring(R - 0.12, 0.014, 0x8a6aff);
+    for (let q = 0; q < 8; q++) { const a = (q + 0.5) / 8 * 6.2832, x = Math.sin(a), y = Math.cos(a); H.tube('chest', [[x * (R - 0.14), c[1] + y * (R - 0.14), c[2]], [x * (R + 0.04), c[1] + y * (R + 0.04), c[2]], [x * (R + 0.2), c[1] + y * (R + 0.2), c[2]]], 0.034, 0.004, GO, GD, { steps: 3, seg: 5, gloss: 1, flat: 0.6 }); if (y > -0.6) wisp(H, 'chest', [x * (R + 0.08), c[1] + y * (R + 0.08), c[2]], [x, y + 0.7, 0], 0.32, 0.055, { s: q % 2 ? 1 : -1, c2: 0x5a3ad0 }); }
+    for (let q = 0; q < 12; q++) { const a = q / 12 * 6.2832; wisp(H, 'vay2', [Math.sin(a) * 0.52, 0.34, -0.1 + Math.cos(a) * 0.5], [Math.sin(a) * 0.5, 1, Math.cos(a) * 0.5], 0.3 + (q % 3) * 0.08, 0.045, { s: q % 2 ? 1 : -1, c2: 0x5a3ad0 }); }
+    for (const s of SD) for (let q = 0; q < 6; q++) { const t = q / 5; link(H, 'chest', [(0.16 + t * 0.4) * s, 2.5 - Math.sin(t * 3.14) * 0.15, 0.34 - t * 0.14], 0.055, 0.014, [q % 2 ? 1.2 : 0, 0, 1.4 * s], GO); }
   },
   legs: [], gait: { walk: 9, run: 99, T: [1, 1, 1], lift: 0 }, r: 0.95, heavy: 1, deadRoll: 0.5,
   extra(B, c, t, st, sp, dt) { const q = Math.min(sp, 7) * 0.05, w = Math.sin; if (!st.dead) B.hips.position.y += 0.14 + w(t * 1.4) * 0.07; B.hips.rotation.x += q * 0.7; B.rau.rotation.set(-c.jaw * 0.4 + w(t * 2.2) * 0.08 + q, 0, w(t * 1.7) * 0.08); B.ngoc.rotation.set(c.neck * 0.8 + c.pitch + w(t * 2.4) * 0.05, 0, w(t * 1.9) * 0.04); B.ngoc1.rotation.set(c.neck * 0.8 + w(t * 2.4 + 1) * 0.05, 0, 0); B.khoa.rotation.set(w(t * 1.8) * 0.05 + c.spine * 0.7, 0, w(t * 1.3) * 0.06);

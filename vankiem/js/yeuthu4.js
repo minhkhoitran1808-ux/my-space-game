@@ -18,7 +18,7 @@ const crack = (x, y, z, f, w) => 1 - sst(0, w, Math.abs(N(x * f + 3.1, y * f + 7
 // tim than hồng bọc trong vỏ than nứt, đầu là một ngọn lửa, không chân, hai tay than, đuôi khói lửa
 const HL = { coal: rgb(0x2a1a1c), hot: rgb(0xff7a22), ash: rgb(0x5a3a34) }, EM = [0, 1, 2, 3].map(i => i / 4 * 6.2832);
 const linh = {
-  seed: 81, h: 0.032, glow: 0xff861c, height: 1.6, tau: 0.03, streak: [16, 4, 0.25],
+  be: ['da', 9, 1], seed: 81, h: 0.032, glow: 0xff861c, height: 1.6, tau: 0.03, streak: [16, 4, 0.25],
   bones: [['hips', null, [0, 0.82, 0]], ['chest', 'hips', [0, 0.92, 0]], ['head', 'chest', [0, 1.12, 0.02]], ['jaw', 'head', [0, 0.98, 0.12]], ['lua', 'head', [0, 1.36, -0.02]], ['lua2', 'lua', [0, 1.62, -0.08]], ['duoi', 'hips', [0, 0.72, -0.02]], ['duoi2', 'duoi', [0, 0.46, -0.1]], ['r0', 'chest', [0.27, 0.94, 0.02]], ['r1', 'r0', [0.44, 0.76, 0.08]], ['q0', 'chest', [-0.27, 0.94, 0.02]], ['q1', 'q0', [-0.44, 0.76, 0.08]], ...EM.map((a, i) => [`p${i}`, 'chest', [Math.sin(a) * 0.7, 0.9, Math.cos(a) * 0.7]])],
   sculpt(S) {
     const c = 0x2a1a1c, a = 0x5a3a34;
@@ -57,7 +57,7 @@ const linh = {
 // ======================= DUNG NHAM THẠCH NHÂN =======================
 const DN = { dark: rgb(0x2c2628), mid: rgb(0x544a4a), hi: rgb(0x83756e), hot: rgb(0xff6a1a) };
 const nham = {
-  seed: 83, h: 0.05, glow: 0xff7a1c, height: 2.7, tau: 0.045, streak: [10, 6, 0.3], ao: 1.6,
+  be: ['da', 4.5, 1], seed: 83, h: 0.05, glow: 0xff7a1c, height: 2.7, tau: 0.045, streak: [10, 6, 0.3], ao: 1.6,
   bones: [['hips', null, [0, 0.95, 0]], ['chest', 'hips', [0, 1.2, 0]], ['head', 'chest', [0, 1.98, 0.36]], ['jaw', 'head', [0, 1.88, 0.48]], ['r0', 'chest', [0.68, 1.86, 0.04]], ['r1', 'r0', [0.98, 1.24, 0.12]], ['r2', 'r1', [0.98, 0.66, 0.34]], ['q0', 'chest', [-0.68, 1.86, 0.04]], ['q1', 'q0', [-0.98, 1.24, 0.12]], ['q2', 'q1', [-0.98, 0.66, 0.34]], ...legBones('b', 'hips', [0.28, 0.88, 0], [0.35, 0.5, 0.08], [0.35, 0.17, 0])],
   sculpt(S) {
     const m = 0x544a4a, d = 0x2c2628;
@@ -98,7 +98,7 @@ const nham = {
 // quạ lửa ba chân, sải cánh rộng, đầu lông cháy đỏ
 const NH = { up: rgb(0x1a1420), mid: rgb(0x34263a), sheen: rgb(0x5a3a7a), hot: rgb(0xff6a22) }, BL = 0x1c1622, BM = 0x3a2a40;
 const nha = {
-  seed: 87, h: 0.03, glow: 0xff8420, height: 2.0, tau: 0.03, streak: [40, 8, 0.4],
+  be: ['long', 10, 1], seed: 87, h: 0.03, glow: 0xff8420, height: 2.0, tau: 0.03, streak: [40, 8, 0.4],
   bones: [['hips', null, [0, 1.28, -0.12]], ['chest', 'hips', [0, 1.34, 0.08]], ['neck', 'chest', [0, 1.46, 0.3]], ['head', 'neck', [0, 1.66, 0.44]], ['jaw', 'head', [0, 1.61, 0.54]], ['tail', 'hips', [0, 1.26, -0.4]], ['tail2', 'tail', [0, 1.2, -0.78]],
     ...SD.flatMap((s, i) => [[`w${i}a`, 'chest', [0.15 * s, 1.46, 0.12]], [`w${i}b`, `w${i}a`, [0.58 * s, 1.54, 0.12]], [`w${i}c`, `w${i}b`, [1.0 * s, 1.52, 0.2]]]), ['g0', 'hips', [0.12, 1.12, 0]], ['g1', 'hips', [-0.12, 1.12, 0]], ['g2', 'hips', [0, 1.1, -0.18]]],
   sculpt(S) {
@@ -148,7 +148,7 @@ const nha = {
 const KY = { back: rgb(0x5e1016), mid: rgb(0xb8281e), belly: rgb(0xf0b45a), gold: rgb(0xffcf5a), dark: rgb(0x2a0a10) };
 const kbelt = p => p[2] > 0.72 && p[1] > 1.5 ? (p[2] - 0.98 - (p[1] - 1.75) * 0.62) * 0.85 : -(p[1] - 1.5) * 0.9 - 0.1;
 const ky = {
-  seed: 91, h: 0.056, glow: 0xff8c20, height: 3.0, tau: 0.045, streak: [16, 4, 0.3], ao: 1.7,
+  be: ['vay', 11, 1], chua: 1, seed: 91, h: 0.056, glow: 0xff8c20, height: 3.0, tau: 0.045, streak: [16, 4, 0.3], ao: 1.7,
   bones: [['hips', null, [0, 1.62, -0.72]], ['chest', 'hips', [0, 1.66, 0.2]], ['neck', 'chest', [0, 1.92, 0.74]], ['head', 'neck', [0, 2.62, 1.2]], ['jaw', 'head', [0, 2.48, 1.32]], ['ear0', 'head', [0.2, 2.76, 1.08]], ['ear1', 'head', [-0.2, 2.76, 1.08]], ['bom', 'neck', [0, 2.4, 0.9]], ['bom2', 'head', [0, 2.86, 1.05]], ['tail', 'hips', [0, 1.74, -1.2]], ['tail2', 'tail', [0, 1.86, -1.62]], ['tail3', 'tail2', [0, 2.16, -1.92]],
     ...legBones('a', 'chest', [0.3, 1.46, 0.5], [0.34, 0.86, 0.36], [0.34, 0.3, 0.46]), ...legBones('b', 'hips', [0.28, 1.46, -0.82], [0.35, 0.94, -0.56], [0.33, 0.44, -1.0])],
   sculpt(S) {
@@ -186,6 +186,14 @@ const ky = {
     // sống lưng lửa thấp dần, chùm lửa ở đuôi
     for (let q = 0; q < 8; q++) { const z = 0.5 - q * 0.22; flame(H, z > -0.4 ? 'chest' : 'hips', [0, (z > -0.1 ? 2.02 + (z - 0.1) * 0.12 : 1.98), z], [0, 0.75, -0.8], 0.44 - q * 0.02, 0.085, { s: q % 2 ? 1 : -1 }); }
     for (let q = 0; q < 9; q++) { const a = q * 0.698; flame(H, 'tail3', [Math.sin(a) * 0.05, 2.22 + (q % 3) * 0.08, -1.95], [Math.sin(a) * 0.55, 0.85 + Math.cos(a) * 0.45, -0.55], 0.66 + (q % 3) * 0.14, 0.115, { s: q % 2 ? 1 : -1 }); }
+  },
+  // bậc Vừa, Cao: giáp vảy vàng ở vai và hông, vòng cổ chuông vàng, lửa hai bên sườn
+  them(H) {
+    const go = 0xffd060, gd = 0x9a5a18;
+    for (const s of SD) { const i = s > 0 ? 0 : 1;
+      for (const [b, x, y, z, w] of [[`au${i}`, 0.34, 1.86, 0.5, 0.3], [`bu${i}`, 0.3, 1.82, -0.78, 0.3]]) for (let r = 0; r < 4; r++) for (let q = -2; q <= 2; q++) { if (r === 3 && Math.abs(q) > 1) continue; const P = H.onto([(x + 0.32) * s, y - r * 0.115, z + q * 0.105 * (1 - r * 0.08)], 0.02); H.leaf(b, P, [0.32 * s, -1, q * 0.16], [s, 0.35, 0], 0.2, 0.066, r % 2 ? 0xd8902a : gd, go, { droop: 0.3 }); }
+      for (let q = 0; q < 4; q++) flame(H, q < 2 ? 'chest' : 'hips', H.onto([0.7 * s, 1.72 - (q % 2) * 0.1, 0.16 - q * 0.22], 0), [0.55 * s, 0.6, -1], 0.34 - q * 0.02, 0.055, { s: q % 2 ? s : -s }); }
+    for (let q = 0; q < 17; q++) { const a = (q / 16 - 0.5) * 4.2, P = H.onto([Math.sin(a) * 0.6, 2.0 - Math.cos(a) * 0.22, 0.86 + Math.cos(a) * 0.4], 0.05); H.ball('neck', P, q % 4 === 0 ? 0.058 : 0.04, q % 4 === 0 ? 0xe03a24 : go, { gloss: 1 }); if (q === 8) { H.ball('neck', [P[0], P[1] - 0.12, P[2] + 0.03], [0.09, 0.095, 0.09], go, { gloss: 1 }); H.ball('neck', [P[0], P[1] - 0.22, P[2] + 0.03], 0.03, 0xffffff, { glow: 1 }); } }
   },
   legs: [['a', 'chest', -1], ['b', 'hips', 1]], gait: { walk: 2.2, run: 6.5, T: [1.05, 0.66, 0.5], lift: 0.24 }, r: 1.1, heavy: 1, deadRoll: 1.25,
   extra(B, c, t, st, sp) { B.head.scale.setScalar(1.2); const w = Math.min(0.5, sp * 0.05); B.bom.rotation.set(-w * 0.3 + Math.sin(t * 5.1) * 0.05, Math.sin(t * 3.7) * 0.05, Math.sin(t * 6.3) * 0.05); B.bom2.rotation.set(-w * 0.4 + Math.sin(t * 5.9 - 1) * 0.08, 0, Math.sin(t * 7.1) * 0.07); B.bom.scale.setScalar(1 + Math.max(0, c.core) * 0.1 + Math.sin(t * 8) * 0.025); },

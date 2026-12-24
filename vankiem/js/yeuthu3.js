@@ -44,7 +44,7 @@ export const tuyetLang = L => ({
 // linh thể lơ lửng: mặt nạ băng, lõi sáng trong ngực, sáu cánh tinh thể quay quanh
 const BT = { deep: rgb(0x1c4f8c), mid: rgb(0x58b4ea), hi: rgb(0xdaf6ff) }, PET = Array.from({ length: 6 }, (_, i) => i / 6 * 6.2832);
 const tinh = {
-  seed: 67, h: 0.036, glow: 0x9af0ff, height: 1.85, tau: 0.03, streak: [18, 3, 0.2],
+  be: ['bang', 7, 1.2], seed: 67, h: 0.036, glow: 0x9af0ff, height: 1.85, tau: 0.03, streak: [18, 3, 0.2],
   bones: [['hips', null, [0, 0.95, 0]], ['chest', 'hips', [0, 1.1, 0]], ['head', 'chest', [0, 1.5, 0.05]], ['jaw', 'head', [0, 1.36, 0.14]], ['duoi', 'hips', [0, 0.78, 0]], ...PET.map((a, i) => [`p${i}`, 'chest', [Math.sin(a) * 0.52, 1.12, Math.cos(a) * 0.52]])],
   sculpt(S) {
     const m = 0x58b4ea, d = 0x1c4f8c, l = 0xbfeaff;
@@ -78,7 +78,7 @@ const tinh = {
 // ======================= TUYẾT NHÂN =======================
 const YN = { fur: rgb(0xe8eff6), shade: rgb(0x8fa6c2), skin: rgb(0x5c7898), dark: rgb(0x26364c) };
 const nhan = {
-  seed: 71, h: 0.046, glow: 0x5ac8ff, height: 2.55, tau: 0.05, streak: [22, 2.4, 0.5], ao: 1.6,
+  be: ['long', 6, 1.4], seed: 71, h: 0.046, glow: 0x5ac8ff, height: 2.55, tau: 0.05, streak: [22, 2.4, 0.5], ao: 1.6,
   bones: [['hips', null, [0, 0.86, -0.04]], ['chest', 'hips', [0, 1.12, 0]], ['head', 'chest', [0, 1.8, 0.3]], ['jaw', 'head', [0, 1.66, 0.42]], ['r0', 'chest', [0.56, 1.72, 0.06]], ['r1', 'r0', [0.86, 1.14, 0.12]], ['r2', 'r1', [0.86, 0.6, 0.32]], ['q0', 'chest', [-0.56, 1.72, 0.06]], ['q1', 'q0', [-0.86, 1.14, 0.12]], ['q2', 'q1', [-0.86, 0.6, 0.32]], ...legBones('b', 'hips', [0.25, 0.82, -0.02], [0.32, 0.47, 0.06], [0.32, 0.15, -0.03])],
   sculpt(S) {
     const f = 0xe8eff6, k = 0x5c7898, d = 0x3c5472;
@@ -125,7 +125,7 @@ const GV = { back: rgb(0x123a6e), mid: rgb(0x2f86c4), belly: rgb(0xd8eef6), line
 const belt = p => { // điểm này nằm mặt bụng hay mặt lưng của thân rồng
   if (p[2] > 1.1 && p[1] > 1.35) return (p[2] - 1.35 - (p[1] - 1.5) * 0.42) * 0.9; return null; };
 const giao = {
-  seed: 73, h: 0.066, glow: 0x7ae8ff, height: 3.5, tau: 0.06, streak: [14, 3, 0.25], ao: 1.8,
+  be: ['vay', 9, 1], chua: 1, seed: 73, h: 0.066, glow: 0x7ae8ff, height: 3.5, tau: 0.06, streak: [14, 3, 0.25], ao: 1.8,
   bones: [['hips', null, [0, 1.15, -0.75]], ['chest', 'hips', [0, 1.2, 0.5]], ['neck', 'chest', [0, 1.5, 1.1]], ['neck2', 'neck', [0, 2.2, 1.5]], ['head', 'neck2', [0, 2.85, 1.8]], ['jaw', 'head', [0, 2.7, 1.95]], ...TAIL.slice(0, 7).map((p, i) => [`d${i}`, i ? `d${i - 1}` : 'hips', p]),
     ...legBones('a', 'chest', [0.42, 1.15, 0.72], [0.62, 0.66, 0.52], [0.62, 0.2, 0.74]), ...legBones('b', 'hips', [0.4, 1.08, -0.75], [0.6, 0.64, -0.55], [0.6, 0.22, -0.9])],
   sculpt(S) {
@@ -164,6 +164,16 @@ const giao = {
     const fin = [['neck2', 2.62, 1.4, 0.3], ['neck2', 2.35, 1.27, 0.38], ['neck', 2.05, 1.1, 0.44], ['neck', 1.86, 0.88, 0.48], ['chest', 1.78, 0.6, 0.52], ['chest', 1.72, 0.3, 0.52], ['chest', 1.68, 0.02, 0.48], ['hips', 1.64, -0.28, 0.46], ['hips', 1.6, -0.58, 0.42], ['hips', 1.56, -0.88, 0.4]];
     for (const [b, y, z, l] of fin) spike(H, b, [0, y - 0.1, z], [0, 0.8, -0.6], l, 0.085); for (let i = 0; i < 7; i++) for (const k of [0.2, 0.7]) { const a = TAIL[i], c = TAIL[i + 1], r = TR[i] + (TR[i + 1] - TR[i]) * k; spike(H, `d${i}`, [0, a[1] + (c[1] - a[1]) * k + r * 0.85, a[2] + (c[2] - a[2]) * k], [0, 0.75, -0.66], 0.36 - i * 0.03, 0.07 - i * 0.006); }
     for (let q = -2; q <= 2; q++) spike(H, 'd6', [q * 0.015, 0.36, -5.0], [q * 0.32, 0.12 + (2 - Math.abs(q)) * 0.1, -1], 0.9 - Math.abs(q) * 0.14, 0.075); // chùm quạt băng ở chót đuôi
+  },
+  // bậc Vừa, Cao: giáp vai băng, miện gai băng, hàng tinh thể kép hai bên sống lưng, chùm băng ở đuôi
+  them(H) {
+    for (const s of SD) { const i = s > 0 ? 0 : 1;
+      for (let q = 0; q < 6; q++) { const a = -0.9 + q * 0.38; spike(H, `au${i}`, [(0.5 + Math.cos(a) * 0.06) * s, 1.34 + (q % 2) * 0.05, 0.66 + Math.sin(a) * 0.24], [0.75 * s, 0.85 - Math.abs(a) * 0.25, Math.sin(a) * 0.7 - 0.25], [0.3, 0.44, 0.58, 0.5, 0.4, 0.26][q], 0.085, { g: 0.45 }); }
+      for (let q = 0; q < 3; q++) spike(H, 'head', [(0.06 + q * 0.07) * s, 3.12 - q * 0.02, 1.98 - q * 0.07], [0.25 * s + q * 0.2 * s, 1, -0.25], 0.3 - q * 0.05, 0.04, { g: 0.6 });
+      for (let q = 0; q < 9; q++) { const z = 0.45 - q * 0.17, P = H.onto([0.3 * s, 2.0, z], -0.04); spike(H, z > -0.25 ? 'chest' : 'hips', P, [0.55 * s, 0.75, -0.6], 0.2 + (q % 2) * 0.1, 0.05); }
+      for (let q = 0; q < 5; q++) { const A = TAIL[q + 1]; spike(H, `d${q + 1}`, [TR[q + 1] * 0.7 * s, A[1] + TR[q + 1] * 0.55, A[2]], [0.7 * s, 0.5, -0.75], 0.28 - q * 0.02, 0.045); }
+      for (const [b, x, z] of [[`af${i}`, 0.62, 0.7], [`bf${i}`, 0.6, -0.86]]) for (let q = 0; q < 5; q++) { const a = q / 5 * 6.2832; spike(H, b, [x * s + Math.sin(a) * 0.1, 0.27, z + Math.cos(a) * 0.1], [Math.sin(a) * 0.55, 0.8, Math.cos(a) * 0.55], 0.15, 0.03); } }
+    for (let q = 0; q < 7; q++) { const a = q / 7 * 6.2832; spike(H, 'd6', [Math.sin(a) * 0.05, 0.35 + Math.cos(a) * 0.05, -5.05], [Math.sin(a) * 0.6, Math.cos(a) * 0.6 + 0.12, -0.8], 0.42 + (q % 2) * 0.2, 0.05, { g: 0.6 }); }
   },
   legs: [['a', 'chest', -1], ['b', 'hips', 1]], gait: { walk: 1.8, run: 7, T: [1.15, 0.8, 0.6], lift: 0.18 }, r: 1.25, heavy: 1, deadRoll: 1.1,
   // thân uốn như sóng: cổ đung đưa ngược nhịp đuôi
