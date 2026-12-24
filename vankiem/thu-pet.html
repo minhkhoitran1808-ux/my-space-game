@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Thử hiệu ứng linh thú theo bậc</title>
+<title>Thử hiệu ứng linh thú theo cấp sao</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&family=Noto+Serif:wght@900&display=swap" rel="stylesheet">
@@ -30,14 +30,14 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-
 <canvas id="cv" tabindex="0" aria-label="Cảnh thử linh thú 3D"></canvas><div id="ov"></div><div id="ten"></div>
 <div id="ui" hidden>
   <div id="top">
-    <div id="bac" role="group" aria-label="Bậc"></div>
+    <div id="bac" role="group" aria-label="Màu sao"></div>
     <select id="loai" aria-label="Linh thú"></select><select id="sao" aria-label="Số sao"></select>
     <select id="hinh" aria-label="Bậc hình"><option value="high">Cao</option><option value="med">Vừa</option><option value="low">Thấp</option><option value="ultra">Siêu nhẹ</option></select>
     <select id="canh" aria-label="Cảnh"><option value="1">Võ đài</option><option value="0">Đồng tre</option></select>
   </div>
   <div id="bot">
-    <button id="bHang" aria-pressed="false">9 bậc cạnh nhau</button><button id="bChay" aria-pressed="false">Chạy</button><button id="bDanh" aria-pressed="false">Đánh</button>
-    <button id="bSao">Thăng sao</button><button id="bDot">Đột phá</button><button id="bHut">Đột phá hụt</button>
+    <button id="bHang" aria-pressed="false">4 màu cạnh nhau</button><button id="bChay" aria-pressed="false">Chạy</button><button id="bDanh" aria-pressed="false">Đánh</button>
+    <button id="bSao">Thăng sao</button><button id="bDot">Tiến hóa</button><button id="bHut">Tiến hóa hụt</button>
   </div>
 </div>
 <div id="load" role="status">Đang tải cảnh…</div>
@@ -49,24 +49,24 @@ const $ = i => document.getElementById(i), bao = t => { $('load').textContent = 
   const S = ST.S; S.name = 'Lữ khách'; S.lv = 60; S.unlocked = 0; S.zone = 0; S.tutorial = 1;
   let g; try { g = new G.Game($('cv'), $('ov')); } catch (e) { console.error(e); return bao('Máy này chưa bật WebGL nên không vẽ được 3D.'); }
   g.summonBoss = () => false; g.spawnMob = () => {}; g.toggleMed = () => {}; g.potion = () => {};
-  const st = { k: 8, s: 5, id: 'tieuho', hang: false, chay: false, danh: false, dai: true }, thu = ['tieuho', 'thanhtuoc', 'hoanha'];
+  const st = { k: 3, s: 5, id: 'tieuho', hang: false, chay: false, danh: false, dai: true }, thu = ['tieuho', 'thanhtuoc', 'hoanha'];
   const cho = { x: 0, z: -40 };
   // tìm khoảng đồng trống và phẳng nhất ngoài làng
   const timCho = () => { const M = g.world.map; let tot = 1e9; for (let x = -60; x <= 60; x += 4) for (let z = -90; z <= -28; z += 4) { let d = 0; for (let i = 0; i < 24 && d < 1e8; i++) for (const r of [4, 8, 12]) { const X = x + Math.cos(i / 24 * 6.283) * r, Z = z + Math.sin(i / 24 * 6.283) * r; if (M && !M.ok(X, Z)) { d = 1e9; break; } d += Math.abs(g.ground(X, Z) - g.ground(x, z)); } if (d < tot) { tot = d; cho.x = x; cho.z = z; } } };
-  $('bac').innerHTML = B.BAC.map((b, i) => `<button data-k="${i}" style="color:${b.c}">${b.n}</button>`).join('');
+  $('bac').innerHTML = B.CHANG.map((b, i) => `<button data-k="${i}" style="color:${b.c}">${b.n}</button>`).join('');
   $('loai').innerHTML = D.BEASTS.map(b => `<option value="${b.id}">${b.n}</option>`).join('');
   $('sao').innerHTML = [1, 2, 3, 4, 5].map(s => `<option value="${s}">${s} sao</option>`).join('');
-  // hàng 9 bậc: đứng yên một chỗ, không theo chủ
+  // hàng 4 màu sao: đứng yên một chỗ, không theo chủ
   const cu = g.updatePet.bind(g);
   g.updatePet = (pt, dt) => {
-    if (!st.hang) return cu(pt, dt); const i = pt.slot, hep = innerWidth < innerHeight, w = hep ? 3 : 9, c = i % w, r = Math.floor(i / w);
-    pt.pos.set(cho.x - (c - (w - 1) / 2) * (hep ? 1.75 : 2.1), 0, cho.z - r * 3.2); if (st.chay) { const a = g.t * 2.2; pt.pos.x += Math.cos(a) * 1.3; pt.pos.z += Math.sin(a) * 1.3 + 2; pt.yaw = -a; } else pt.yaw = Math.PI - 0.55; pt.pos.y = g.ground(pt.pos.x, pt.pos.z);
+    if (!st.hang) return cu(pt, dt); const i = pt.slot, hep = innerWidth < innerHeight, w = hep ? 2 : 4, c = i % w, r = Math.floor(i / w);
+    pt.pos.set(cho.x - (c - (w - 1) / 2) * (hep ? 2.4 : 3.2), 0, cho.z - r * 3.2); if (st.chay) { const a = g.t * 2.2; pt.pos.x += Math.cos(a) * 1.3; pt.pos.z += Math.sin(a) * 1.3 + 2; pt.yaw = -a; } else pt.yaw = Math.PI - 0.55; pt.pos.y = g.ground(pt.pos.x, pt.pos.z);
     pt.model.anim(pt.state, g.t + i, dt, st.chay ? 4 : 0); pt.root.position.copy(pt.pos); pt.root.rotation.y = pt.yaw; FX.tick(g, pt, dt);
   };
   const xep = () => {
     const p = g.player; document.querySelectorAll('#bac button').forEach((b, i) => b.setAttribute('aria-pressed', !st.hang && i === st.k)); for (const [b, k] of [['bHang', 'hang'], ['bChay', 'chay'], ['bDanh', 'danh']]) $(b).setAttribute('aria-pressed', st[k]);
-    $('loai').value = st.id; $('sao').value = st.s; p.root.visible = !st.hang; $('ten').innerHTML = st.hang ? B.BAC.map(b => `<b style="color:${b.c}">${b.n}</b>`).join('') : '';
-    g.attachPets(p, st.hang ? B.BAC.map((_, k) => [st.id, { k, s: st.s }]) : [st.id, ...thu.filter(i => i !== st.id)].slice(0, 3).map(id => [id, { k: st.k, s: st.s }]));
+    $('loai').value = st.id; $('sao').value = st.s; p.root.visible = !st.hang; $('ten').innerHTML = st.hang ? B.CHANG.map(b => `<b style="color:${b.c}">${b.n}</b>`).join('') : '';
+    g.attachPets(p, st.hang ? B.CHANG.map((_, k) => [st.id, { t: k * 5 + st.s }]) : [st.id, ...thu.filter(i => i !== st.id)].slice(0, 3).map(id => [id, { t: st.k * 5 + st.s }]));
     const n = g.units.filter(u => u.kind === 'mob'); if (!st.danh || st.hang) for (const u of n) g.removeUnit(u);
   };
   const lai = () => { g.startZone(0); if (st.dai) { g.world.buildArena(); g.mode = 'duel'; cho.x = cho.z = 0; } else timCho(); for (const u of [...g.units]) if (u.kind === 'mob') g.removeUnit(u); const p = g.player; p.pos.set(cho.x, g.ground(cho.x, cho.z), cho.z); p.yaw = 0; g.cam.yaw = 0; g.cam.pitch = 0.4; g.cam.dist = 8; g.cam.init = false; xep(); };
@@ -79,13 +79,13 @@ const $ = i => document.getElementById(i), bao = t => { $('load').textContent = 
     g.update(dt); nhan();
   };
   const mung = (t, ok) => {
-    for (const pt of [...g.pets]) { if (st.hang && t === 'bac' && ok && !pt.k) continue; FX.mung(g, pt, { t, ok, k: pt.k, s: pt.s, id: pt.b.id }); }
+    for (const pt of [...g.pets]) { if (st.hang && t === 'hoa' && ok && !pt.c) continue; FX.mung(g, pt, { v: t, ok, t: pt.t, id: pt.b.id }); }
   };
   $('bac').onclick = e => { const k = e.target.dataset.k; if (k !== undefined) { st.k = +k; st.hang = false; g.cam.dist = 8; xep(); } };
   $('loai').onchange = e => { st.id = e.target.value; xep(); }; $('sao').onchange = e => { st.s = +e.target.value; xep(); }; $('hinh').onchange = e => { S.set.quality = e.target.value; g.setQuality(e.target.value); };
   $('canh').onchange = e => { st.dai = e.target.value === '1'; lai(); };
   $('bHang').onclick = () => { st.hang = !st.hang; if (!st.hang) g.cam.dist = 8; xep(); }; $('bChay').onclick = () => { st.chay = !st.chay; xep(); }; $('bDanh').onclick = () => { st.danh = !st.danh; st.hang = false; xep(); };
-  $('bSao').onclick = () => { if (st.s < 5) { st.s++; xep(); } mung('sao', true); }; $('bDot').onclick = () => { if (!st.hang && st.k < 8) { st.k++; st.s = 1; xep(); } mung('bac', true); }; $('bHut').onclick = () => mung('bac', false);
+  $('bSao').onclick = () => { if (st.s < 5) { st.s++; xep(); } mung('sao', true); }; $('bDot').onclick = () => { if (!st.hang && st.k < 3) { st.k++; st.s = 1; xep(); } mung('hoa', true); }; $('bHut').onclick = () => mung('hoa', false);
   const q = matchMedia('(pointer: coarse)').matches ? 'med' : 'high'; $('hinh').value = q; g.setQuality(q);
   window.__pet = { g, st, xep, lai, buoc, mung, S, FX, B, D }; lai(); $('ui').hidden = false; $('load').hidden = true;
   let last = performance.now(); const frame = now => { const r = (now - last) / 1000; last = now; try { buoc(Math.min(0.05, r)); } catch (e) { console.error(e); } requestAnimationFrame(frame); }; requestAnimationFrame(frame);
