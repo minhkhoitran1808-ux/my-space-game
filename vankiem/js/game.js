@@ -403,8 +403,8 @@ export class Game {
     owner.pets = [];
     list.forEach(([id, cap], i) => {
       const b = BEAST_BY[id]; if (!b) return;
-      const t = docSao(cap), { model: m, to, h } = dungPet(b, t), was = old.get(id);
-      const pt = { kind: 'pet', b, t, c: changOf(t), s: saoOf(t), to, h, r: Math.max(0.3, m.radius * to), owner, model: m, root: m.root, pos: was ? was.pos.clone() : owner.pos.clone().add(new V3(i - 1, 0, -1.5)), yaw: was?.yaw || 0, cd: rnd(0.2, 1), bcd: rnd(2, 5), hcd: 3, state: { mode: 'idle', p: 0 }, spd: 0, slot: i, target: null };
+      const t = docSao(cap), { model: m, to, h, w } = dungPet(b, t), was = old.get(id);
+      const pt = { kind: 'pet', b, t, c: changOf(t), s: saoOf(t), to, h, w, r: Math.max(0.3, m.radius * to), owner, model: m, root: m.root, pos: was ? was.pos.clone() : owner.pos.clone().add(new V3(i - 1, 0, -1.5)), yaw: was?.yaw || 0, cd: rnd(0.2, 1), bcd: rnd(2, 5), hcd: 3, state: { mode: 'idle', p: 0 }, spd: 0, slot: i, target: null };
       pt.mult = multOf(t); pt.d = suc(CRAR[b.r], t).d;
       this.scene.add(pt.root); pt.root.position.copy(pt.pos); PFX.gan(this, pt);
       owner.pets.push(pt); this.pets.push(pt);
@@ -1628,7 +1628,7 @@ export class Game {
       }
     } else {
       // theo chủ, đứng chếch hai bên chứ không đứng ngay sau lưng: linh thú bậc cao to, đứng đó sẽ che màn hình
-      const a = o.yaw + [1.95, -1.95, 1.3][pt.slot], far = 1.5 + pt.r * 0.6 + (pt.model.flyer ? (pt.to - 1) * 1.1 : 0) + (pt.slot > 1 ? 1 : 0);
+      const a = o.yaw + [1.95, -1.95, 1.3][pt.slot], far = 1.4 + Math.max(pt.r * 0.6, pt.w * 0.62) + (pt.slot > 1 ? 1.1 : 0);
       goal = _v.set(o.pos.x + Math.sin(a) * far, 0, o.pos.z + Math.cos(a) * far).clone();
       if (d2(goal, pt.pos) < 0.6) goal = null;
       pt.yaw += angDiff(pt.yaw, o.yaw) * Math.min(1, dt * 4);
