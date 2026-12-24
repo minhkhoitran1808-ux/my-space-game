@@ -2,7 +2,7 @@
 // Vòng ngoài nối bằng cầu gỗ luôn khô. Bãi Rạn ở giữa nối ra sáu phía bằng đường cát: triều rút thì lộ ra, triều đầy phải lội.
 // Long Cung nằm dưới mặt biển: nước tách làm hai, tường nước bao quanh sân.
 import * as THREE from 'three';
-import { U, NOISE, CLOUDS } from './look.js';
+import { U, NOISE, CLOUDS, NEAR } from './look.js';
 import { rng, Scatter, softRamp } from './foliage.js';
 import { buildVillage } from './village.js';
 import { V, mix, sm, vn, fbm, tm, grass, noiseTex } from './map1.js';
@@ -119,6 +119,7 @@ export const M7 = {
 
 const GLSL = `uniform sampler2D tN, tM, tH; uniform vec4 uB; uniform float uSh;
 ${CLOUDS}
+${NEAR}
 vec2 vkUV(vec2 p){ return (p - uB.xy) / uB.zw; }
 vec3 vkGrass(vec2 p){ vec4 a = texture2D(tN, p * 0.011), b = texture2D(tN, p * 0.05); vec3 c = mix(vec3(0.2, 0.44, 0.14), vec3(0.5, 0.66, 0.2), smoothstep(0.35, 0.65, a.g * 0.6 + b.g * 0.4)); return mix(c, vec3(0.16, 0.46, 0.34), smoothstep(0.5, 0.7, a.r * 0.6 + b.b * 0.4) * 0.6); }`;
 // vân sáng lăn tăn dưới nước, dùng chung cho cát và tường nước
@@ -182,7 +183,7 @@ function ground(world, G, shared) {
       float lv = mix(uL, ${SEAT.toFixed(1)} + uFl * 0.62, M.a), wt = smoothstep(0.35, 0.0, y - max(uL, -0.35) + e * 0.3) * (1.0 - M.a); c *= mix(vec3(1.0), vec3(0.72, 0.7, 0.68), wt);
       float dp = max(0.0, lv - y); c = mix(c, c * vec3(0.5, 0.86, 0.92), smoothstep(0.0, 1.2, dp)); c = mix(c, vec3(0.04, 0.3, 0.42), smoothstep(1.4, 7.0, dp) * 0.7);
       vkGl += vec3(0.5, 0.75, 0.6) * c * caus(p, uTime) * (smoothstep(0.05, 0.5, dp) * smoothstep(5.0, 0.8, dp) * 0.9 + M.a * 0.55);
-      vec4 cl = texture2D(tN, p * 0.0021 + vec2(uTime * 0.0015, uTime * 0.0006)); diffuseColor.rgb = c * 1.02 * mix(vec3(1.0), vec3(0.78, 0.83, 0.92), smoothstep(0.5, 0.68, cl.r * 0.65 + cl.g * 0.35)); }`)
+      c *= vkNear(tN, p, vkP.y); vec4 cl = texture2D(tN, p * 0.0021 + vec2(uTime * 0.0015, uTime * 0.0006)); diffuseColor.rgb = c * 1.02 * mix(vec3(1.0), vec3(0.78, 0.83, 0.92), smoothstep(0.5, 0.68, cl.r * 0.65 + cl.g * 0.35)); }`)
       .replace('#include <opaque_fragment>', 'outgoingLight += vkGl;\n#include <opaque_fragment>');
   };
   mat.customProgramCacheKey = () => 'm7ground'; const Q = 6, A = new THREE.BufferAttribute(pos, 3), Bn = new THREE.BufferAttribute(nor, 3);

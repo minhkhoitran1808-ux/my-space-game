@@ -49,8 +49,8 @@ const WALL = { bamboo: 0xeee4cf, maple: 0xeadac0, pine: 0xdfe3e6, dead: 0x9a8a80
 export function buildVillage(world, G, kind, heightAt, tmat) {
   const groundY = heightAt(0, 4);
   const M = {
-    stone: tmat(0xb8b0a0), wood: tmat(0x6e3f26), red: tmat(0xa8352a), dark: tmat(0x3a261a), gold: tmat(0xd9b25a),
-    wall: tmat(WALL[kind] || 0xeee4cf), roof: tmat(ROOF[kind] || 0x2f4a48, { side: THREE.DoubleSide, forceSinglePass: true, transparent: true }),
+    stone: tmat(0xb8b0a0, {}, { be: 'da' }), wood: tmat(0x7a482c, {}, { be: 'go' }), red: tmat(0xa8352a, {}, { be: 'go', gloss: 0.3 }), dark: tmat(0x3a261a), gold: tmat(0xd9b25a),
+    wall: tmat(WALL[kind] || 0xeee4cf, {}, { be: 'vua' }), roof: tmat(ROOF[kind] || 0x2f4a48, { side: THREE.DoubleSide, forceSinglePass: true, transparent: true }, { be: 'ngoi', gloss: 0.25 }),
     ridge: tmat(0x2a2a2e, { transparent: true }),
     paper: new THREE.MeshBasicMaterial({ color: 0xffd890 }), lamp: new THREE.MeshBasicMaterial({ color: 0xff9a4a }),
     cloth: tmat(0xc0392b, { side: THREE.DoubleSide }), water: tmat(0x1f4a6a),
@@ -182,8 +182,8 @@ export function buildVillage(world, G, kind, heightAt, tmat) {
     world.colliders.push({ x, z, r: 1.0 });
   };
   // ---------- nền đá lát đường chính ----------
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 34), tmat(0xb5aa94)); road.rotation.x = -Math.PI / 2; road.position.set(0, groundY + 0.03, 4); road.receiveShadow = true; V.add(road);
-  const plaza = new THREE.Mesh(new THREE.CircleGeometry(4.6, 32), tmat(0xb5aa94)); plaza.rotation.x = -Math.PI / 2; plaza.position.set(0, groundY + 0.035, -4); plaza.receiveShadow = true; V.add(plaza);
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 34), tmat(0xb5aa94, {}, { be: 'lat' })); road.rotation.x = -Math.PI / 2; road.position.set(0, groundY + 0.03, 4); road.receiveShadow = true; V.add(road);
+  const plaza = new THREE.Mesh(new THREE.CircleGeometry(4.6, 32), tmat(0xb5aa94, {}, { be: 'lat' })); plaza.rotation.x = -Math.PI / 2; plaza.position.set(0, groundY + 0.035, -4); plaza.receiveShadow = true; V.add(plaza);
 
   // bố cục: hai dãy nhà hai bên đường, đại sảnh cuối làng, cổng làng phía nam
   house(-11.5, -4, Math.PI / 2);

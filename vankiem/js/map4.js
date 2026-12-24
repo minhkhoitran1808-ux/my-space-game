@@ -1,7 +1,7 @@
 // Vân Kiếm Lục — map 4: Hỏa Diệm Sơn. Núi lửa có đường xoắn ốc hai vòng lên miệng núi; ba suối dung nham đổ từ đỉnh xuống, cắt ngang đường ở chín cây cầu.
 // Mọi thứ tính theo góc và bán kính quanh tâm núi: thềm đường cao dần theo vòng, giữa hai vòng là vách dựng.
 import * as THREE from 'three';
-import { U, NOISE, CLOUDS } from './look.js';
+import { U, NOISE, CLOUDS, NEAR } from './look.js';
 import { buildVillage } from './village.js';
 import { mergeByMat } from './npc.js';
 import { Scatter, rng, softRamp } from './foliage.js';
@@ -74,6 +74,7 @@ export const M4 = {
 };
 const GLSL = `uniform sampler2D tN, tM, tH; uniform vec4 uB; uniform float uSh;
 ${CLOUDS}
+${NEAR}
 vec2 vkUV(vec2 p){ return (p - uB.xy) / uB.zw; }`;
 const HOTC = 0xff7a2a;
 export function buildMap4(world, G, pal, H) { // H: hàm phụ { decor }
@@ -112,7 +113,7 @@ export function buildMap4(world, G, pal, H) { // H: hàm phụ { decor }
           hot = smoothstep(0.68, 0.38, f) * 0.85 + smoothstep(0.07, 0.0, cr2) * 0.7; hot = clamp(hot + smoothstep(0.1, 0.4, sl) * 0.35, 0.0, 1.0) * mix(1.0, 0.55, smoothstep(0.1, 0.0, w)); vec3 lv = mix(vec3(0.1, 0.02, 0.02), vec3(0.85, 0.13, 0.02), smoothstep(0.08, 0.5, hot)); lv = mix(lv, vec3(1.0, 0.5, 0.08), smoothstep(0.42, 0.85, hot)); lv = mix(lv, vec3(1.0, 0.86, 0.42), smoothstep(0.85, 1.0, hot));
           float rim = smoothstep(-0.11, 0.0, w) * (1.0 - L); c = mix(c, vec3(0.09, 0.06, 0.07), rim * 0.85); float ck = smoothstep(0.035, 0.0, abs(n1.a - 0.5) + abs(n2.a - 0.5) * 0.35) * smoothstep(0.55, 0.95, M.a); c = mix(c, vec3(0.9, 0.25, 0.04), ck * (1.0 - L) * 0.8);
           vkGl = mix(vec3(1.0, 0.3, 0.07) * (M.a * M.a * 0.34 * (0.9 + 0.1 * sin(uTime * 1.3 + p.x * 0.2)) + ck * 0.5), lv * (0.35 + hot * 0.75), L); c = mix(c, lv * 0.55, L); }
-        float dF = distance(p, uFocus.xz); vec4 cl = texture2D(tN, p * 0.0021 + vec2(uTime * 0.0015, uTime * 0.0006)); diffuseColor.rgb = c * 1.12 * mix(vec3(1.0), vec3(0.8, 0.74, 0.8), smoothstep(0.5, 0.68, cl.r * 0.65 + cl.g * 0.35)); }`)
+        float dF = distance(p, uFocus.xz); c *= vkNear(tN, p, vkP.y); vec4 cl = texture2D(tN, p * 0.0021 + vec2(uTime * 0.0015, uTime * 0.0006)); diffuseColor.rgb = c * 1.12 * mix(vec3(1.0), vec3(0.8, 0.74, 0.8), smoothstep(0.5, 0.68, cl.r * 0.65 + cl.g * 0.35)); }`)
         .replace('#include <opaque_fragment>', 'outgoingLight += vkGl;\n#include <opaque_fragment>'); };
     mat.customProgramCacheKey = () => 'm4ground';
     for (let qj = 0; qj < Q; qj++) for (let qi = 0; qi < Q; qi++) { const i0 = Math.floor(qi * (NX - 1) / Q), i1 = Math.floor((qi + 1) * (NX - 1) / Q), j0 = Math.floor(qj * (NZ - 1) / Q), j1 = Math.floor((qj + 1) * (NZ - 1) / Q), idx = []; let lo = 1e9, hi = -1e9; for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) { const a = j * NX + i; idx.push(a, a + NX, a + 1, a + NX, a + NX + 1, a + 1); lo = Math.min(lo, B.H[a]); hi = Math.max(hi, B.H[a]); }

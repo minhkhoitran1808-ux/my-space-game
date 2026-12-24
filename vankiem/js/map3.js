@@ -1,7 +1,7 @@
 // Vân Kiếm Lục — map 3: Hàn Băng Nguyên. Vòng tròn quanh hồ băng: đi đường bờ thì an toàn, cắt ngang mặt hồ thì nhanh nhưng trơn.
 // Địa hình nướng một lần ra lưới ô như map 1, 2; mặt hồ là một tấm băng phẳng có vết nứt, bọt khí và vài hố nước hở.
 import * as THREE from 'three';
-import { U, NOISE, CLOUDS } from './look.js';
+import { U, NOISE, CLOUDS, NEAR } from './look.js';
 import { buildVillage } from './village.js';
 import { mergeByMat } from './npc.js';
 import { CLEAR3 } from './quest3.js';
@@ -65,6 +65,7 @@ export const M3 = {
 };
 const GLSL = `uniform sampler2D tN, tM, tH; uniform vec4 uB; uniform float uSh;
 ${CLOUDS}
+${NEAR}
 vec2 vkUV(vec2 p){ return (p - uB.xy) / uB.zw; }`;
 export function buildMap3(world, G, pal, H) { // H: hàm phụ { decor }
   bake();
@@ -103,7 +104,7 @@ export function buildMap3(world, G, pal, H) { // H: hàm phụ { decor }
           vec3 rock = mix(vec3(0.17, 0.22, 0.32), vec3(0.42, 0.5, 0.6), smoothstep(0.3, 0.7, lay)); rock *= 1.0 - 0.34 * smoothstep(0.42, 0.3, crk); rock = mix(rock, vec3(0.8, 0.86, 0.93), smoothstep(0.52, 0.66, lay + (nn.y - 0.55) * 0.5)); c = mix(c, rock, rk); }
         vec2 g = floor(p * 9.0); float sp = fract(sin(dot(g, vec2(12.98, 78.23))) * 43758.5); vec3 vd = normalize(cameraPosition - vkP); c += step(0.985, sp) * pow(max(0.0, sin(sp * 900.0 + dot(vd, vec3(31.0, 17.0, 23.0)) + uTime * 0.4)), 8.0) * 0.55 * smoothstep(26.0, 6.0, distance(cameraPosition, vkP)) * (1.0 - pk); // hạt tuyết lấp lánh
         float shd = texture2D(tH, uv).g, dF = distance(p, uFocus.xz); c *= mix(vec3(1.0), mix(vec3(0.55, 0.68, 0.92), vec3(1.0), shd), mix(0.35, 1.0, smoothstep(uSh * 0.72, uSh, dF)));
-        vec4 cl = texture2D(tN, p * 0.0021 + vec2(uTime * 0.0015, uTime * 0.0006)); diffuseColor.rgb = c * mix(vec3(1.0), vec3(0.74, 0.81, 0.93), smoothstep(0.5, 0.68, cl.r * 0.65 + cl.g * 0.35)); }`); };
+        c *= vkNear(tN, p, vkP.y); vec4 cl = texture2D(tN, p * 0.0021 + vec2(uTime * 0.0015, uTime * 0.0006)); diffuseColor.rgb = c * mix(vec3(1.0), vec3(0.74, 0.81, 0.93), smoothstep(0.5, 0.68, cl.r * 0.65 + cl.g * 0.35)); }`); };
     mat.customProgramCacheKey = () => 'm3ground';
     for (let qj = 0; qj < Q; qj++) for (let qi = 0; qi < Q; qi++) { const i0 = Math.floor(qi * (NX - 1) / Q), i1 = Math.floor((qi + 1) * (NX - 1) / Q), j0 = Math.floor(qj * (NZ - 1) / Q), j1 = Math.floor((qj + 1) * (NZ - 1) / Q), idx = []; let lo = 1e9, hi = -1e9; for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) { const a = j * NX + i; if (Math.max(B.W[a], B.W[a + 1], B.W[a + NX], B.W[a + NX + 1]) < -3) continue; idx.push(a, a + NX, a + 1, a + NX, a + NX + 1, a + 1); lo = Math.min(lo, B.H[a]); hi = Math.max(hi, B.H[a]); } if (!idx.length) continue; // đáy hồ nằm dưới băng, khỏi vẽ
       const g = new THREE.BufferGeometry(); g.setAttribute('position', A); g.setAttribute('normal', Bn); g.setIndex(idx); g.boundingSphere = new THREE.Sphere(V(X0 + (i0 + i1) / 2 * CS, (lo + hi) / 2, Z0 + (j0 + j1) / 2 * CS), Math.hypot((i1 - i0) * CS / 2, (hi - lo) / 2 + 2, (j1 - j0) * CS / 2)); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; G.add(m); } }

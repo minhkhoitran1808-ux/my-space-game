@@ -8,6 +8,7 @@ export const U = {
   uRim: { value: new THREE.Color(0xfff1d6) },
   uRimK: { value: 0.55 },
   uFocus: { value: new THREE.Vector3() },
+  uDet: { value: 1 }, // vân bề mặt và ánh bóng: 1 ở bậc Vừa và Cao, 0 ở Thấp và Siêu nhẹ
 };
 
 const NOISE = `
@@ -39,10 +40,40 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
 #endif`;
 // bóng mây trôi trên mặt đất, cỏ và tán cây
 export const CLOUDS = `float vkCloud(vec2 p, float t){ vec2 q = p * 0.017 + vec2(t * 0.012, t * 0.005); float n = vkNoise(q) * 0.65 + vkNoise(q * 2.3 + 5.0) * 0.35; return mix(1.0, 0.74, smoothstep(0.5, 0.68, n)); }`;
+// mặt đất nhìn gần: hạt đất nổi khối theo hướng nắng, mờ dần quanh 30 m (chỉ bậc Vừa và Cao). t: ảnh nhiễu của map, p: xz, y: độ cao
+export const NEAR = `uniform float uDet;
+float vkNear(sampler2D t, vec2 p, float y){ if (uDet <= 0.0) return 1.0; float k = smoothstep(32.0, 5.0, distance(cameraPosition, vec3(p.x, y, p.y))); if (k <= 0.0) return 1.0;
+  vec2 o = vec2(-0.62, 0.48) * 0.075; float a = texture2D(t, p * 0.21).g - texture2D(t, (p + o) * 0.21).g, b = texture2D(t, p * 0.57 + 0.4).b - texture2D(t, (p + o * 0.5) * 0.57 + 0.4).b, g = texture2D(t, p * 1.31 + 0.7).a - 0.5;
+  return 1.0 + k * (clamp(a * 1.5 + b * 0.9, -0.24, 0.24) + g * 0.2); }`;
 export { NOISE };
 
+// ---------- vân bề mặt vẽ bằng công thức, không tốn ảnh ----------
+// q: toạ độ (m) trên mặt vật, n: pháp tuyến cùng hệ. Trả hệ số nhân màu; vân nhỏ hơn một điểm ảnh thì tự mờ đi.
+const BE = `
+vec2 vkFace(vec3 q, vec3 n){ vec3 a = abs(n); return a.y > max(a.x, a.z) ? q.xz : a.x > a.z ? q.zy : q.xy; }
+float vkFar(vec2 u){ vec2 w = fwidth(u); return 1.0 - smoothstep(0.25, 0.8, max(w.x, w.y)); }
+`;
+export const SURF = {
+  // thớ gỗ dọc theo cạnh đứng, có khe ván
+  go: `vec3 vkBe(vec3 q, vec3 n){ vec2 u = vkFace(q, n) * vec2(3.2, 1.0); float k = vkFar(u * 3.0), id = floor(u.x), g = vkNoise(vec2(u.x * 7.0 + id * 9.0, u.y * 1.3)) * 0.6 + vkNoise(vec2(u.x * 19.0, u.y * 2.6 + id)) * 0.4;
+    float f = fract(u.x), seam = smoothstep(0.07, 0.0, min(f, 1.0 - f)); return vec3(1.0) * mix(1.0, (0.78 + 0.4 * g) * (0.92 + 0.16 * vkHash(vec2(id, 3.0))) * (1.0 - 0.45 * seam), k); }`,
+  // khối đá xếp so le, mạch vữa tối, cạnh trên hứng sáng
+  da: `vec3 vkBe(vec3 q, vec3 n){ vec2 u = vkFace(q, n) * vec2(1.25, 2.2); u.x += floor(u.y) * 0.5; float k = vkFar(u * 2.0); vec2 f = fract(u), i = floor(u); float e = min(min(f.x, 1.0 - f.x) * 0.8, min(f.y, 1.0 - f.y) * 0.5);
+    float g = vkNoise(q.xz * 3.1 + q.y * 2.3); float c = (0.86 + 0.22 * vkHash(i)) * (0.86 + 0.26 * g) * mix(0.55, 1.0, smoothstep(0.015, 0.07, e)) + 0.1 * smoothstep(0.16, 0.05, abs(f.y - 0.84)); return mix(vec3(1.0), vec3(c, c * (0.98 + 0.03 * g), c * 0.98), k); }`,
+  // sân lát phiến đá không đều (nhìn từ trên), kẽ có rêu
+  lat: `vec3 vkBe(vec3 q, vec3 n){ vec2 u = q.xz * 0.95, i = floor(u), f = fract(u), bi = i; float d1 = 9.0, d2 = 9.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++){ vec2 g = vec2(float(x), float(y)), o = vec2(vkHash(i + g), vkHash(i + g + 31.7)) * 0.62 + 0.19; float d = length(g + o - f); if (d < d1) { d2 = d1; d1 = d; bi = i + g; } else d2 = min(d2, d); }
+    float k = vkFar(u * 2.5), h = vkHash(bi + 5.0), e = smoothstep(0.03, 0.11, d2 - d1), g = vkNoise(q.xz * 5.0); vec3 c = mix(vec3(0.9, 0.93, 1.0), vec3(1.1, 1.04, 0.94), h) * (0.88 + 0.2 * g) * (0.94 + 0.12 * vkHash(bi)); return mix(vec3(1.0), mix(vec3(0.5, 0.56, 0.4), c, e), k); }`,
+  // ngói ống chạy xuôi mái, tự xoay theo hướng dốc
+  ngoi: `vec3 vkBe(vec3 q, vec3 n){ float L = length(n.xz); if (L < 0.08 || L > 0.985) return vec3(1.0); vec2 dn = n.xz / L; vec2 u = vec2(dot(q.xz, vec2(-dn.y, dn.x)) * 3.6, dot(q.xz, dn) / max(n.y, 0.35) * 2.4); float k = vkFar(u * 1.6); float f = fract(u.x), t = fract(u.y), rnd = vkHash(floor(u));
+    float tube = sin(f * 3.14159), c = (0.62 + 0.55 * tube) * mix(0.62, 1.06, smoothstep(0.0, 0.22, t)) * (0.9 + 0.2 * rnd); return mix(vec3(0.95), vec3(c), k); }`,
+  // vách trát vữa: loang nhẹ, ẩm chân tường
+  vua: `vec3 vkBe(vec3 q, vec3 n){ float a = vkNoise(q.xz * 0.9 + q.y * 0.7) * 0.6 + vkNoise(q.xz * 3.7 + q.yy * 2.9) * 0.4; vec3 c = vec3(0.9 + 0.16 * a); return c * mix(vec3(1.0), vec3(0.93, 0.9, 0.84), smoothstep(0.62, 0.8, vkNoise(q.xz * 0.6 + vec2(q.y * 2.0, 4.0)))); }`,
+  // vải: sợi dệt mảnh và nếp mềm (toạ độ trên thân vật nên không trôi khi chạy)
+  vai: `vec3 vkBe(vec3 q, vec3 n){ vec2 u = vkFace(q, n); float k = vkFar(u * 60.0), w = sin(u.x * 190.0) * sin(u.y * 190.0), f = vkNoise(u * vec2(9.0, 2.2)); return vec3((0.93 + 0.14 * f) * (1.0 + 0.05 * w * k)); }`,
+};
+
 export function patch(m, o = {}) {
-  const key = (o.moss ? 'M' + o.moss : '') + (o.rim ? 'r' : '') + (o.wind ? 'w' + o.wind.amp + '_' + (o.wind.off || 0) + (o.wind.world ? 'W' : '') : '') + (o.ground ? 'g' : '') + (o.up ? 'u' : '') + (o.moss ? 'm' : '') + (o.occl ? 'o' : '') + (o.crack ? 'c' + o.crack : '') + (o.leaf ? 'L' : '');
+  const key = (o.moss ? 'M' + o.moss : '') + (o.rim ? 'r' : '') + (o.wind ? 'w' + o.wind.amp + '_' + (o.wind.off || 0) + (o.wind.world ? 'W' : '') : '') + (o.ground ? 'g' : '') + (o.up ? 'u' : '') + (o.moss ? 'm' : '') + (o.occl ? 'o' : '') + (o.crack ? 'c' + o.crack : '') + (o.leaf ? 'L' : '') + (o.be ? 'b' + o.be + (o.beL ? 'l' : '') : '') + (o.gloss ? 'G' + o.gloss : '');
   if (!key) return m;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
@@ -70,6 +101,14 @@ export function patch(m, o = {}) {
         diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.12, 1.07, 0.86), warm * 0.8);
         float speck = step(0.93, vkNoise(q * 3.7));
         diffuseColor.rgb *= 1.0 - speck * 0.08; }`);
+    }
+    if (o.be || o.gloss) { // be: vân bề mặt trong SURF, beL: theo toạ độ trên thân vật (nhân vật, đồ cầm tay); gloss: mảng bóng kiểu hoạt hình
+      vs = vs.replace('varying vec3 vkWP;', 'varying vec3 vkWP; varying vec3 vkBQ, vkBN;').replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n{ vec3 bn = objectNormal;\n${o.beL ? '' : '#ifdef USE_INSTANCING\nbn = mat3(instanceMatrix) * bn;\n#endif\nbn = mat3(modelMatrix) * bn;'}\nvkBN = bn; }`).replace('#include <fog_vertex>', `#include <fog_vertex>\nvkBQ = ${o.beL ? 'position' : 'vkWP'};`);
+      fs = fs.replace('varying vec3 vkWP;', 'varying vec3 vkWP; varying vec3 vkBQ, vkBN; uniform float uDet;').replace('void main() {', `${BE}\n${o.be ? SURF[o.be] : ''}\nvoid main() {`);
+      if (o.be) fs = fs.replace('#include <color_fragment>', '#include <color_fragment>\nif (uDet > 0.0) diffuseColor.rgb *= vkBe(vkBQ, normalize(vkBN));');
+      if (o.gloss) fs = fs.replace('#include <opaque_fragment>', `if (uDet > 0.0) { vec3 gn = normalize((vec4(normal, 0.0) * viewMatrix).xyz), gh = normalize(normalize(cameraPosition - vkWP) + vec3(-0.62, 0.62, 0.48)); float gs = pow(max(dot(gn, gh), 0.0), 48.0);
+        outgoingLight += (vec3(0.35) + 0.65 * diffuseColor.rgb) * (smoothstep(0.35, 0.5, gs) * 0.6 + gs * 0.4) * ${o.gloss.toFixed(2)}; }
+      #include <opaque_fragment>`);
     }
     if (o.moss) { // rêu phủ mặt trên của đá
       vs = vs.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvec3 vkN = objectNormal;\n#ifdef USE_INSTANCING\nvkN = mat3(instanceMatrix) * vkN;\n#endif\nvkUp = normalize(mat3(modelMatrix) * vkN).y;');
@@ -180,21 +219,21 @@ export class Post {
     this.sunP = new THREE.Vector3(); this.hq = true;
     this.mComp = new THREE.ShaderMaterial({
       uniforms: {
-        tRay: { value: null }, uRay: { value: 0 }, uAO: { value: 1 }, uSplit: { value: 1 }, tCol: { value: null }, tBloom: { value: null }, tDepth: { value: null },
+        tRay: { value: null }, uRay: { value: 0 }, uAO: { value: 1 }, uSplit: { value: 1 }, uSharp: { value: 0 }, tCol: { value: null }, tBloom: { value: null }, tDepth: { value: null },
         uRes: { value: new THREE.Vector2() }, uNear: { value: 0.1 }, uFar: { value: 1000 }, uTime: { value: 0 },
         uBloom: { value: 0.7 }, uSat: { value: 1.15 }, uCon: { value: 1.05 }, uExpo: { value: 1 }, uTint: { value: new THREE.Vector3(1, 1, 1) },
         uVig: { value: 0.3 }, uEdge: { value: 1 }, uEdgeA: { value: 0.7 }, uInk: { value: 0 },
         uShock: { value: new THREE.Vector3(0, 0, 1) }, uPD: { value: 0 },
       },
       vertexShader: VQ, depthTest: false, depthWrite: false,
-      fragmentShader: `uniform sampler2D tCol, tBloom, tDepth, tRay; uniform float uRay, uAO, uSplit; uniform vec2 uRes; uniform float uNear, uFar, uTime, uBloom, uSat, uCon, uExpo, uVig, uEdge, uEdgeA, uInk, uPD; uniform vec3 uTint, uShock;
+      fragmentShader: `uniform sampler2D tCol, tBloom, tDepth, tRay; uniform float uRay, uAO, uSplit, uSharp; uniform vec2 uRes; uniform float uNear, uFar, uTime, uBloom, uSat, uCon, uExpo, uVig, uEdge, uEdgeA, uInk, uPD; uniform vec3 uTint, uShock;
         varying vec2 vUv;
         ${NOISE}
         float linZ(float d){ float z = d * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
         float iz(vec2 uv){ return 1.0 / linZ(texture2D(tDepth, uv).x); }
         vec3 toSRGB(vec3 c){ c = max(c, 0.0); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
         vec3 tone(vec3 c){ // cong mềm, giữ màu toon tươi nhưng không cháy sáng
-          vec3 x = c * uExpo; return x / (1.0 + max(x - 0.85, 0.0) * 0.9); }
+          vec3 x = c * uExpo, d = max(x - 0.58, 0.0); return min(x, 0.58) + d / (1.0 + d * 1.55); }
         void main(){
           vec2 px = 1.0 / uRes;
           // nét viền theo độ sâu (laplace của 1/z: mặt phẳng = 0, biên vật thể > 0)
@@ -224,6 +263,7 @@ export class Post {
             for (int i = 0; i < 5; i++) { float a = a0 + float(i) * 0.628; vec2 o = vec2(cos(a), sin(a)) * px * R * (0.45 + 0.14 * float(i)); float m = ((iz(vUv + o) + iz(vUv - o)) * 0.5 / r0 - 1.0) * z; q += smoothstep(0.02, 0.3, m) * smoothstep(1.6, 0.5, m); }
             hdr *= mix(vec3(1.0), vec3(0.5, 0.56, 0.7), q / 5.0 * uAO * (1.0 - smoothstep(35.0, 60.0, z)) * (0.35 + 0.65 * texture2D(tCol, vUv).a));
           }
+          if (uSharp > 0.0) { vec3 a = texture2D(tCol, suv + vec2(px.x, 0.)).rgb + texture2D(tCol, suv - vec2(px.x, 0.)).rgb + texture2D(tCol, suv + vec2(0., px.y)).rgb + texture2D(tCol, suv - vec2(0., px.y)).rgb; vec3 dt = hdr - a * 0.25; hdr = max(hdr + clamp(dt, -0.12, 0.12) * uSharp, 0.0); } // nét hơn, bù cho độ phân giải hạ trên điện thoại
           hdr += texture2D(tBloom, suv).rgb * uBloom; if (uRay > 0.0) hdr += texture2D(tRay, vUv).rgb * uRay;
           vec3 c = toSRGB(tone(hdr));
           float L = dot(c, vec3(0.299, 0.587, 0.114));
@@ -277,7 +317,7 @@ export class Post {
     u.uTint.value.set(m(S.tint[0], 1), m(S.tint[1], 1), m(S.tint[2], 1)); u.uVig.value = m(S.vig, 0.22); u.uBloom.value = m(S.bloom, 0.7); this.mBright.uniforms.thr.value = m(S.thr, 0.72);
   }
 
-  setHQ(on) { this.hq = on; const n = on ? 4 : 2; if (this.rt.samples !== n) { this.rt.samples = n; this.rt.dispose(); } }
+  setHQ(on) { this.hq = on; this.mComp.uniforms.uSharp.value = on ? 0.35 : 0.6; const n = on ? 4 : 2; if (this.rt.samples !== n) { this.rt.samples = n; this.rt.dispose(); } }
   setSize(w, h, pr) {
     const W = Math.max(1, Math.round(w * pr)), H = Math.max(1, Math.round(h * pr));
     this.rt.setSize(W, H);

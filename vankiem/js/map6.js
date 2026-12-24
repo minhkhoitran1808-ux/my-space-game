@@ -1,7 +1,7 @@
 // Vân Kiếm Lục — map 6 "Thiên Không Đảo": tám hòn đảo trôi trên biển mây, nối nhau bằng cầu.
 // Càng lên cao trời càng tối dần, trên cùng là Lôi Long Đài giữa tâm bão. Ba chặng cầu gãy chờ sửa.
 import * as THREE from 'three';
-import { U, NOISE, CLOUDS } from './look.js';
+import { U, NOISE, CLOUDS, NEAR } from './look.js';
 import { rng, Scatter, softRamp } from './foliage.js';
 import { mergeByMat } from './npc.js';
 import { buildVillage } from './village.js';
@@ -86,6 +86,7 @@ export const M6 = {
 };
 const GLSL = `uniform sampler2D tN, tM, tH; uniform vec4 uB; uniform float uSh;
 ${CLOUDS}
+${NEAR}
 vec2 vkUV(vec2 p){ return (p - uB.xy) / uB.zw; }
 vec3 vkGrass(vec2 p){ vec4 a = texture2D(tN, p * 0.011), b = texture2D(tN, p * 0.05); vec3 c = mix(vec3(0.17, 0.42, 0.16), vec3(0.42, 0.62, 0.17), smoothstep(0.35, 0.65, a.g * 0.6 + b.g * 0.4)); c = mix(c, vec3(0.2, 0.5, 0.38), smoothstep(0.52, 0.7, a.r * 0.6 + b.b * 0.4) * 0.6); float st = smoothstep(-172.0, -200.0, p.y), ld = smoothstep(30.0, 14.0, distance(p, vec2(${RODS[0]}.0, ${RODS[1]}.0))); return mix(c, vec3(0.2, 0.32, 0.4) + a.g * 0.1, max(st, ld * 0.6)); }`;
 
@@ -125,7 +126,7 @@ export function buildMap6(world, G, pal, H) { // H: hàm phụ { decor }
         c = mix(c, vec3(0.85, 0.78, 0.6), smoothstep(-0.16, 0.02, M.g - 0.5) * smoothstep(0.42, 0.2, sl) * 0.8); vkGl = vec3(0.0);
         { vec2 q = p - vec2(${ARENA[0].toFixed(1)}, ${ARENA[1].toFixed(1)}); float R = length(q); if (R < 19.0) { float a = atan(q.y, q.x), l = max(smoothstep(0.18, 0.05, abs(R - 17.2)), smoothstep(0.1, 0.03, abs(R - 16.2))); l = max(l, smoothstep(0.12, 0.03, abs(R - 9.0))); float w = a * 1.5 + R * 0.42, f = abs(fract(w / 3.14159) - 0.5); l = max(l, smoothstep(0.05, 0.02, f) * step(9.0, R) * step(R, 16.2) * 0.9); // ba vòng xoáy mây
           for (float i = 0.0; i < 2.0; i++) { float b = mod(a + i * 0.7854 + uTime * 0.05, 1.5708) - 0.7854; l = max(l, smoothstep(0.12, 0.03, abs(R * cos(b) - 5.2))); } vkGl += mix(vec3(0.3, 0.75, 1.3), vec3(1.1, 0.95, 0.45), 0.5 + 0.5 * sin(a * 3.0 - uTime)) * l * (0.55 + 0.25 * sin(uTime * 2.1 - R * 0.7)); } }
-        vec4 cl = texture2D(tN, p * 0.0021 + vec2(uTime * 0.0015, uTime * 0.0006)); diffuseColor.rgb = c * 1.02 * mix(vec3(1.0), vec3(0.76, 0.8, 0.92), smoothstep(0.5, 0.68, cl.r * 0.65 + cl.g * 0.35)); }`)
+        c *= vkNear(tN, p, vkP.y); vec4 cl = texture2D(tN, p * 0.0021 + vec2(uTime * 0.0015, uTime * 0.0006)); diffuseColor.rgb = c * 1.02 * mix(vec3(1.0), vec3(0.76, 0.8, 0.92), smoothstep(0.5, 0.68, cl.r * 0.65 + cl.g * 0.35)); }`)
         .replace('#include <opaque_fragment>', 'outgoingLight += vkGl;\n#include <opaque_fragment>'); };
     mat.customProgramCacheKey = () => 'm6ground';
     for (let qj = 0; qj < Q; qj++) for (let qi = 0; qi < Q; qi++) { const i0 = Math.floor(qi * (NX - 1) / Q), i1 = Math.floor((qi + 1) * (NX - 1) / Q), j0 = Math.floor(qj * (NZ - 1) / Q), j1 = Math.floor((qj + 1) * (NZ - 1) / Q), idx = []; let lo = 1e9, hi = -1e9; for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) { const a = j * NX + i; if (Math.min(B.D[a], B.D[a + 1], B.D[a + NX], B.D[a + NX + 1]) > 1.6) continue; idx.push(a, a + NX, a + 1, a + NX, a + NX + 1, a + 1); lo = Math.min(lo, B.T[a]); hi = Math.max(hi, B.T[a]); }

@@ -2,7 +2,7 @@
 // Cùng cách làm với map 1: địa hình nướng một lần ra lưới ô; mặt đất, cỏ, tìm đường đều đọc chung bộ dữ liệu đó.
 import * as THREE from 'three';
 import { gradMap } from './models.js';
-import { U, NOISE, CLOUDS } from './look.js';
+import { U, NOISE, CLOUDS, NEAR } from './look.js';
 import { buildVillage } from './village.js';
 import { mergeByMat } from './npc.js';
 import { Scatter, rng, softRamp } from './foliage.js';
@@ -66,6 +66,7 @@ export const M2 = {
 };
 const GLSL = `uniform sampler2D tN, tM, tH; uniform vec4 uB; uniform float uSh;
 ${CLOUDS}
+${NEAR}
 vec2 vkUV(vec2 p){ return (p - uB.xy) / uB.zw; }
 vec3 vkGrass(vec2 p){ vec4 n = texture2D(tN, p * 0.006), m = texture2D(tN, p * 0.021 + 0.3);
   vec3 c = mix(vec3(0.24, 0.17, 0.05), vec3(0.5, 0.3, 0.07), smoothstep(0.3, 0.72, n.r * 0.6 + m.g * 0.4));
@@ -119,7 +120,7 @@ export function buildMap2(world, G, pal, H) { // H: hàm phụ { decor, circle }
         if (sl > 0.1) { float lay = texture2D(tN, vec2((p.x + p.y) * 0.9, vkP.y * 2.6 + n1.r * 9.0) * 0.009).g * 0.75 + n1.b * 0.25, crk = texture2D(tN, vec2((p.x - p.y) * 0.022 + n1.g * 0.03, vkP.y * 0.004)).b, rk = smoothstep(0.2, 0.32, sl + (n1.g - 0.5) * 0.16) * 1.0;
         vec3 rock = mix(vec3(0.25, 0.19, 0.22), vec3(0.62, 0.45, 0.36), smoothstep(0.3, 0.7, lay)); rock *= 1.0 - 0.34 * smoothstep(0.42, 0.3, crk); rock = mix(rock, vec3(0.42, 0.2, 0.07), smoothstep(0.56, 0.72, n1.r * 0.7 + texture2D(tN, p * 0.012).b * 0.3) * 0.85); c = mix(c, rock, rk); }
         float sh = texture2D(tH, uv).g, dF = distance(p, uFocus.xz); c *= mix(1.0, sh, mix(0.35, 1.0, smoothstep(uSh * 0.72, uSh, dF)));
-        vec4 cl = texture2D(tN, p * 0.0021 + vec2(uTime * 0.0015, uTime * 0.0006)); diffuseColor.rgb = c * mix(1.0, 0.76, smoothstep(0.5, 0.68, cl.r * 0.65 + cl.g * 0.35)); }`); };
+        c *= vkNear(tN, p, vkP.y); vec4 cl = texture2D(tN, p * 0.0021 + vec2(uTime * 0.0015, uTime * 0.0006)); diffuseColor.rgb = c * mix(1.0, 0.76, smoothstep(0.5, 0.68, cl.r * 0.65 + cl.g * 0.35)); }`); };
     mat.customProgramCacheKey = () => 'm2ground';
     for (let qj = 0; qj < Q; qj++) for (let qi = 0; qi < Q; qi++) { const i0 = Math.floor(qi * (NX - 1) / Q), i1 = Math.floor((qi + 1) * (NX - 1) / Q), j0 = Math.floor(qj * (NZ - 1) / Q), j1 = Math.floor((qj + 1) * (NZ - 1) / Q), idx = []; let lo = 1e9, hi = -1e9; for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) { const a = j * NX + i; idx.push(a, a + NX, a + 1, a + NX, a + NX + 1, a + 1); lo = Math.min(lo, B.H[a]); hi = Math.max(hi, B.H[a]); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', A); g.setAttribute('normal', Bn); g.setIndex(idx); const c = V(X0 + (i0 + i1) / 2 * CS, (lo + hi) / 2, Z0 + (j0 + j1) / 2 * CS); g.boundingSphere = new THREE.Sphere(c, Math.hypot((i1 - i0) * CS / 2, (hi - lo) / 2 + 2, (j1 - j0) * CS / 2)); const m = new THREE.Mesh(g, mat); m.receiveShadow = true; G.add(m); } }

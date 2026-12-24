@@ -1,7 +1,7 @@
 // Vân Kiếm Lục — map 5 "U Minh Cổ Mộ": lăng mộ của tông môn đã mất. Một trục thẳng, bốn bậc đất cao dần,
 // ba cầu thang qua ba cổng, sông Vong Xuyên cắt ngang bậc thứ ba, trên cùng là Minh Điện. Đêm trăng, đèn hồn soi lối.
 import * as THREE from 'three';
-import { U, NOISE, CLOUDS } from './look.js';
+import { U, NOISE, CLOUDS, NEAR } from './look.js';
 import { rng, Scatter, softRamp } from './foliage.js';
 import { mergeByMat } from './npc.js';
 import { buildVillage } from './village.js';
@@ -68,6 +68,7 @@ export const M5 = {
 };
 const GLSL = `uniform sampler2D tN, tM, tH; uniform vec4 uB; uniform float uSh;
 ${CLOUDS}
+${NEAR}
 vec2 vkUV(vec2 p){ return (p - uB.xy) / uB.zw; }
 vec3 vkGrass(vec2 p){ vec4 a = texture2D(tN, p * 0.011), b = texture2D(tN, p * 0.05); vec3 c = mix(vec3(0.075, 0.2, 0.2), vec3(0.17, 0.34, 0.27), smoothstep(0.35, 0.65, a.g * 0.6 + b.g * 0.4)); return mix(c, vec3(0.24, 0.2, 0.36), smoothstep(0.52, 0.7, a.r * 0.6 + b.b * 0.4) * 0.75); }`;
 const TEAL = 0x58ffd6, C4 = 38; // cỡ ô khi gộp vật
@@ -131,7 +132,7 @@ export function buildMap5(world, G, pal, H) { // H: hàm phụ { decor }
         // trận đồ trước Minh Điện
         { vec2 q = p - vec2(${PALACE[0].toFixed(1)}, ${PALACE[1].toFixed(1)}); float R = length(q); if (R < 17.0) { float a = atan(q.y, q.x), l = max(smoothstep(0.16, 0.05, abs(R - 15.4)), smoothstep(0.11, 0.03, abs(R - 14.4))); l = max(l, smoothstep(0.12, 0.03, abs(R - 8.0))); float k = a * 12.0 / 3.14159, f = abs(fract(k) - 0.5); l = max(l, smoothstep(0.12, 0.06, f) * step(8.4, R) * step(R, 14.0) * step(0.5, fract(floor(k) * 0.5)) * 0.8); vec2 t = abs(fract(vec2(k * 0.5 + 0.25, (R - 9.2) * 0.5)) - 0.5); l = max(l, smoothstep(0.33, 0.29, max(t.x * 2.0, t.y)) * smoothstep(0.19, 0.24, max(t.x * 2.0, t.y)) * step(9.2, R) * step(R, 13.2) * 0.9);
           for (float i = 0.0; i < 2.0; i++) { float b = mod(a + i * 0.5236, 1.0472) - 0.5236; l = max(l, smoothstep(0.1, 0.03, abs(R * cos(b) - 5.0 + abs(b) * 2.2))); } vkGl += mix(vec3(0.2, 0.9, 0.75), vec3(0.6, 0.35, 1.0), 0.5 + 0.5 * sin(a * 2.0 + uTime * 0.6)) * l * (0.5 + 0.16 * sin(uTime * 1.4 - R * 0.6)); } }
-        vec4 cl = texture2D(tN, p * 0.0021 + vec2(uTime * 0.0015, uTime * 0.0006)); diffuseColor.rgb = c * 1.18 * mix(vec3(1.0), vec3(0.72, 0.76, 0.86), smoothstep(0.5, 0.68, cl.r * 0.65 + cl.g * 0.35)); }`)
+        c *= vkNear(tN, p, vkP.y); vec4 cl = texture2D(tN, p * 0.0021 + vec2(uTime * 0.0015, uTime * 0.0006)); diffuseColor.rgb = c * 1.18 * mix(vec3(1.0), vec3(0.72, 0.76, 0.86), smoothstep(0.5, 0.68, cl.r * 0.65 + cl.g * 0.35)); }`)
         .replace('#include <opaque_fragment>', 'outgoingLight += vkGl;\n#include <opaque_fragment>'); };
     mat.customProgramCacheKey = () => 'm5ground';
     for (let qj = 0; qj < Q; qj++) for (let qi = 0; qi < Q; qi++) { const i0 = Math.floor(qi * (NX - 1) / Q), i1 = Math.floor((qi + 1) * (NX - 1) / Q), j0 = Math.floor(qj * (NZ - 1) / Q), j1 = Math.floor((qj + 1) * (NZ - 1) / Q), idx = []; let lo = 1e9, hi = -1e9; for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) { const a = j * NX + i; idx.push(a, a + NX, a + 1, a + NX, a + NX + 1, a + 1); lo = Math.min(lo, B.H[a]); hi = Math.max(hi, B.H[a]); }

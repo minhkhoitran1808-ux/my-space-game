@@ -19,6 +19,7 @@ import { wield, lookKey, okLook } from './weapon.js';
 import { buildHero, buildCreature } from './models.js';
 import { World, heightAt, BOUND, inVillage, hasMap, loadMap } from './world.js';
 import { Post, U as LOOK } from './look.js';
+import { Blobs } from './bongdat.js';
 import { sfx, vib } from './audio.js';
 import { startMed, stopMed, tickMed, breathe, breathR } from './med.js';
 import { TVIEW } from './trib.js';
@@ -138,13 +139,15 @@ function slimShadow(root, R) { root.updateMatrixWorld(true); root.traverse(o => 
 export class Game {
   constructor(canvas, overlay) {
     this.canvas = canvas; this.overlay = overlay;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    // khung vẽ đục (alpha: false): ở bậc Thấp cảnh vẽ thẳng ra màn, cỏ và lá ghi độ trong riêng nên từng bị nhạt màu
+    const opt = { alpha: false, antialias: true, depth: true, stencil: false, powerPreference: 'high-performance' }, context = canvas.getContext('webgl2', opt);
+    this.renderer = new THREE.WebGLRenderer({ canvas, ...opt, ...(context && { context }) });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(55, 1, 0.1, 1000);
     this.world = new World(this.scene); this.world.view = this.camera;
-    this.post = new Post(this.renderer);
+    this.post = new Post(this.renderer); this.blobs = new Blobs(this.scene);
     this.post.setStyle(S.set.style || 'vivid');
     this.parts = new Particles(this.scene);
     this.trail = new Trail(this.scene);
@@ -176,7 +179,7 @@ export class Game {
     this.qNow = q;
     const dpr = window.devicePixelRatio || 1;
     this.renderer.setPixelRatio(q === 'high' ? Math.min(dpr, 2) : q === 'med' ? Math.min(dpr, 1.25) : q === 'ultra' ? 0.75 : 1);
-    const lo = q === 'low' || q === 'ultra'; this.renderer.shadowMap.enabled = !lo;
+    const lo = q === 'low' || q === 'ultra'; this.renderer.shadowMap.enabled = !lo; LOOK.uDet.value = lo ? 0 : 1; this.blobs.on = lo;
     this.world.setShadowQuality(q); this.void?.setQuality(q);
     this.post.enabled = !lo; this.parts.k = q === 'ultra' ? 0.45 : 1; this.post.setHQ(q === 'high');
     this.resize();
@@ -1102,6 +1105,7 @@ export class Game {
       this.pdFx = Math.max(0, (this.pdFx || 0) - dt * 1.6);
       PU.uPD.value = Math.min(1, this.pdFx * 1.5);
     }
+    this.blobs.tick(this, dt);
     this.post.render(this.scene, this.camera, this.t, vd && vd.mix > 0 ? { v: vd, who: p?.root } : null);
   }
   netState() {

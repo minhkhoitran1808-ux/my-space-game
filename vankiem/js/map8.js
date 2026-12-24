@@ -1,7 +1,7 @@
 // Vân Kiếm Lục — map 8 "Vạn Lý Hoàng Sa": hai lòng chảo cát nối nhau bằng hẻm hẹp, có ốc đảo trăng khuyết, bộ xương khổng lồ,
 // thành cổ chìm trong cát, rừng đá gió gọt, động vẽ, đài gương và đàn tế trước kim tự tháp. Bão cát kéo tới theo đợt.
 import * as THREE from 'three';
-import { U, NOISE, CLOUDS } from './look.js';
+import { U, NOISE, CLOUDS, NEAR } from './look.js';
 import { rng, Scatter, softRamp } from './foliage.js';
 import { mergeByMat } from './npc.js';
 import { FAR } from './nhe.js';
@@ -85,6 +85,7 @@ export const M8 = {
 };
 const GLSL = `uniform sampler2D tN, tM, tH; uniform vec4 uB; uniform float uSh;
 ${CLOUDS}
+${NEAR}
 vec2 vkUV(vec2 p){ return (p - uB.xy) / uB.zw; }
 vec3 vkGrass(vec2 p){ vec4 a = texture2D(tN, p * 0.011), b = texture2D(tN, p * 0.05); return mix(vec3(0.2, 0.42, 0.14), vec3(0.52, 0.62, 0.2), smoothstep(0.35, 0.65, a.g * 0.6 + b.g * 0.4)); }`;
 
@@ -126,7 +127,7 @@ export function buildMap8(world, G, pal, H) { // H: hàm phụ { decor }
         vkGl = vec3(0.0);
         ${PITS.map(q => `{ vec2 q = p - vec2(${q[0].toFixed(1)}, ${q[1].toFixed(1)}); float R = length(q) / ${q[2].toFixed(1)}; if (R < 1.25) { float a = atan(q.y, q.x), s = sin(a * 3.0 + log(R + 0.05) * 9.0 + uTime * 1.4 + n2.r * 2.0); c = mix(c, mix(vec3(0.5, 0.27, 0.12), vec3(0.74, 0.44, 0.2), 0.5 + 0.5 * s) * mix(0.55, 1.0, smoothstep(0.0, 0.7, R)), smoothstep(1.2, 0.95, R)); } }`).join('\n')}
         { vec2 q = p - vec2(${ARENA[0].toFixed(1)}, ${ARENA[1].toFixed(1)}); float R = length(q); if (R < 20.0) { float a = atan(q.y, q.x), l = max(smoothstep(0.2, 0.06, abs(R - 18.2)), smoothstep(0.11, 0.03, abs(R - 17.0))); l = max(l, smoothstep(0.14, 0.04, abs(R - 7.0))); float f = abs(fract(a * 12.0 / 6.28318) - 0.5) * 6.28318 / 12.0 * R, w = 1.5 * (1.0 - (R - 7.0) / 9.0); l = max(l, smoothstep(0.12, 0.03, abs(f - w)) * step(7.0, R) * step(R, 16.0)); vkGl += vec3(1.2, 0.62, 0.14) * l * (0.42 + 0.2 * sin(uTime * 1.6 - R * 0.6)); } } // mặt trời mười hai tia
-        vec4 cl = texture2D(tN, p * 0.0021 + vec2(uTime * 0.0015, uTime * 0.0006)); diffuseColor.rgb = c * mix(vec3(1.0), vec3(0.86, 0.8, 0.84), smoothstep(0.52, 0.7, cl.r * 0.65 + cl.g * 0.35)); }`)
+        c *= vkNear(tN, p, vkP.y); vec4 cl = texture2D(tN, p * 0.0021 + vec2(uTime * 0.0015, uTime * 0.0006)); diffuseColor.rgb = c * mix(vec3(1.0), vec3(0.86, 0.8, 0.84), smoothstep(0.52, 0.7, cl.r * 0.65 + cl.g * 0.35)); }`)
         .replace('#include <opaque_fragment>', 'outgoingLight += vkGl;\n#include <opaque_fragment>'); };
     mat.customProgramCacheKey = () => 'm8ground';
     for (let qj = 0; qj < Q; qj++) for (let qi = 0; qi < Q; qi++) { const i0 = Math.floor(qi * (NX - 1) / Q), i1 = Math.floor((qi + 1) * (NX - 1) / Q), j0 = Math.floor(qj * (NZ - 1) / Q), j1 = Math.floor((qj + 1) * (NZ - 1) / Q), idx = []; let lo = 1e9, hi = -1e9; for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) { const a = j * NX + i; idx.push(a, a + NX, a + 1, a + NX, a + NX + 1, a + 1); lo = Math.min(lo, B.H[a]); hi = Math.max(hi, B.H[a]); }
