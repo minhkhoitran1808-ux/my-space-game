@@ -25,7 +25,10 @@ const cl = (x, a, b) => Math.min(b, Math.max(a, Number.isFinite(+x) ? Math.floor
 export const docBac = x => typeof x === 'number' ? { k: [0, 2, 3, 4, 5, 6][cl(x, 1, 6) - 1], s: 1 } : { k: cl(x?.k, 0, BAC_MAX), s: cl(x?.s, 1, SAO) };
 /** sức quy đổi theo thang sao cũ: E 1 sao = 1 sao cũ, SR 1 sao = 6 sao cũ. Bốn lần thăng sao đi 60% quãng, đột phá đi nốt 40% */
 export const eqOf = (k, s) => BAC[k].eq + ((BAC[k + 1]?.eq ?? EQ_END) - BAC[k].eq) * 0.6 * (s - 1) / (SAO - 1);
-/** hệ số nhân chỉ số và sát thương linh thú */
+/** sức của một linh thú: b là phần chỉ số cộng cho chủ, d là sát thương mỗi đòn theo Công của chủ. C: tư chất (một mục của CRAR).
+ * Sức gốc theo tư chất, còn phần lớn lên theo bậc gần như nhau ở mọi loài: nuôi bằng đồ cày thì ai cũng được, tỉ trọng gacha không phình theo bậc */
+export const suc = (C, k, s) => { const e = eqOf(k, s) - 1; return { b: C.b + Math.max(0.25 * C.b, 0.035) * e, d: C.d + Math.max(0.25 * C.d, 0.075) * e }; };
+/** hệ số nhân lượng trị thương */
 export const multOf = (k, s) => 1 + 0.25 * (eqOf(k, s) - 1);
 /** độ lớn so với bậc E; h0: chiều cao ở bậc E (mét). Con vốn đã to thì lớn chậm lại nhưng bậc nào cũng to thêm */
 export const toOf = (k, h0 = 1) => 1 + (BAC[k].to - 1) / (BAC[BAC_MAX].to - 1) * (Math.max(1.16, Math.min(BAC[BAC_MAX].to, CAO / h0)) - 1);

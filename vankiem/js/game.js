@@ -14,7 +14,7 @@ import { buildThap } from './thapcanh.js';
 import {
   S, emit, on, rnd, ri, pick, calcStats, gainExp, rollDrop, addItem, track, itemName, saveLocal, addPages, rollPiece, addPiece, storyState, dunLeft, rollSet, power, teamList, addPetMat,
 } from './state.js';
-import { docBac, multOf, toOf, NGUON } from './bacpet.js';
+import { docBac, multOf, suc, toOf, NGUON } from './bacpet.js';
 import * as PFX from './petfx.js';
 import * as SK from './skills.js';
 import * as LUC from './luc.js';
@@ -406,7 +406,7 @@ export class Game {
       const b = BEAST_BY[id]; if (!b) return;
       const { k, s } = docBac(cap), m = buildCreature(b.arch, { ...b.look, bac: k }, b.arch === 'serpent' ? 0.55 : 0.85), to = toOf(k, m.height), was = old.get(id); m.root.scale.setScalar(to);
       const pt = { kind: 'pet', b, k, s, to, h: m.height * to, r: Math.max(0.3, m.radius * to), owner, model: m, root: m.root, pos: was ? was.pos.clone() : owner.pos.clone().add(new V3(i - 1, 0, -1.5)), yaw: was?.yaw || 0, cd: rnd(0.2, 1), bcd: rnd(2, 5), hcd: 3, state: { mode: 'idle', p: 0 }, spd: 0, slot: i, target: null };
-      pt.mult = multOf(k, s);
+      pt.mult = multOf(k, s); pt.d = suc(CRAR[b.r], k, s).d;
       this.scene.add(pt.root); pt.root.position.copy(pt.pos); PFX.gan(this, pt);
       owner.pets.push(pt); this.pets.push(pt);
     });
@@ -779,7 +779,7 @@ export class Game {
   // ======================================================================
   statsOf(src) {
     if (src.kind === 'hero') return { atk: src.st.atk, crit: src.st.crit, cdmg: src.st.cdmg, lv: src.lv, ls: src.st.ls };
-    if (src.kind === 'pet') { const o = src.owner; return { atk: o.st.atk * CRAR[src.b.r].d * src.mult, crit: o.st.crit, cdmg: o.st.cdmg, lv: o.lv, ls: 0 }; }
+    if (src.kind === 'pet') { const o = src.owner; return { atk: o.st.atk * src.d, crit: o.st.crit, cdmg: o.st.cdmg, lv: o.lv, ls: 0 }; }
     return { atk: src.atk, crit: src.elite || src.boss ? 10 : 5, cdmg: 150, lv: src.lv, ls: 0 };
   }
   damage(src, tgt, mul, o = {}) {

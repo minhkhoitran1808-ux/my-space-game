@@ -4,7 +4,7 @@ import {
   SLOTS, SLOT_BY, GRADES, SUBS, ITEM_NAMES, GRADE_PREFIX, DIVINE, DIVINE_BY, STORY, Q1, SETS, DUNGEONS, DUN_FREE, MED, medHp, medDef, BEASTS, BEAST_BY, CRAR,
   TRIB, DAN, GACHA, ZONES, LEVEL_CAP, PILLS, expNeed, ACH, DAILY, SKILLS, SKILL_BY, GUARDS, PAGES_LEARN, tierCost, TIER_MAX,
 } from './data.js';
-import { TANG, TRA, HON_DUP, multOf, dauOf, buoc, newPet, fixPets, NGUON } from './bacpet.js';
+import { TANG, TRA, HON_DUP, suc, dauOf, buoc, newPet, fixPets, NGUON } from './bacpet.js';
 import { FITS, fitMet, fixFits } from './fits.js';
 import { Q2 } from './quest2.js';
 import { Q3 } from './quest3.js';
@@ -156,7 +156,6 @@ export function makeDivine(id, il) {
 }
 
 // ---------- chỉ số ----------
-export function beastMult(id) { const b = S.beasts[id]; return b ? multOf(b.k, b.s) : 0; }
 
 export function setCount(eq = S.eq) {
   const c = {};
@@ -195,7 +194,7 @@ export function calcStats(o = {}) {
   if (!o.noPet) {
     for (const [i, id] of S.team.entries()) {
       const b = BEAST_BY[o.noGacha ? TANG[i]?.[0] : id]; if (!b) continue;
-      const m = beastMult(id), v = CRAR[b.r].b * 100 * m;
+      const o1 = S.beasts[id], p = suc(CRAR[b.r], o1.k, o1.s), v = p.b * 100;
       switch (b.st) {
         case 'atk': st.atkP += v; break;
         case 'hp': st.hpP += v * 1.4; break;
@@ -205,7 +204,7 @@ export function calcStats(o = {}) {
         case 'gold': st.gold += v * 3; st.defP += v * 0.8; break;
         case 'all': st.atkP += v * 0.6; st.hpP += v * 0.6; st.defP += v * 0.6; st.crit += v * 0.15; break;
       }
-      st.team += CRAR[b.r].d * m;
+      st.team += p.d;
     }
   }
   st.atk *= 1 + st.atkP / 100;

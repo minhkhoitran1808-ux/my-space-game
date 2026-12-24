@@ -1,7 +1,7 @@
 // Vân Kiếm Lục — giao diện linh thú: đội hình, bộ sưu tập, thăng sao, đột phá bậc. Luật ở bacpet.js và state.js, tệp này không tự tính giá hay tỉ lệ
 import { BEASTS, BEAST_BY, CRAR, ROLE_NAMES, GACHA, ELEM } from './data.js';
 import { S, teamSlots, toggleTeam, petNext, canStar, canBac, starUp, bacUp, hoanPet, hoanNguyen, petGift, claimPetGift, saveLocal } from './state.js';
-import { BAC, SAO, BAC_MAX, TRA, NGUON_CHU, multOf, dauOf, dauKe } from './bacpet.js';
+import { BAC, SAO, BAC_MAX, TRA, NGUON_CHU, suc, dauOf, dauKe } from './bacpet.js';
 
 let X; // { G, modal, closeModal, openPanel, toast, fmt, beastImg(b, k), render }
 const $ = id => document.getElementById(id);
@@ -19,7 +19,7 @@ export const petDot = () => S.team.some(id => canStar(id) || canBac(id)) || !!pe
 
 /** chỉ số cộng khi xuất chiến ở bậc k, sao s */
 export function beastStat(b, k, s) {
-  const v = CRAR[b.r].b * 100 * multOf(k, s);
+  const v = suc(CRAR[b.r], k, s).b * 100;
   return { atk: `Công +${vn(v)}%`, hp: `Sinh lực +${vn(v * 1.4)}%`, def: `Phòng +${vn(v * 1.6)}%`, crit: `Bạo kích +${vn(v * 0.35)}%, ST bạo +${vn(v * 0.8)}%`,
     mix: `Công +${vn(v * 0.7)}%, Sinh lực +${vn(v * 0.7)}%`, gold: `Bạc +${vn(v * 3, 0)}%, Phòng +${vn(v * 0.8)}%`, all: `Công, Sinh lực, Phòng +${vn(v * 0.6)}%, Bạo kích +${vn(v * 0.15)}%` }[b.st];
 }
@@ -47,7 +47,7 @@ export function openPet(id) {
   X.modal(`<div class="row"><img src="${X.beastImg(b)}" alt="" width="130" height="130" style="flex:none"><div class="grow"><div style="color:${r.c};font-weight:700">Tư chất ${r.n} · ${ROLE_NAMES[b.ro]}${b.el ? ` · ${ELEM[b.el].n}` : ''}</div><h2>${b.n}</h2>
       <div>${o ? `Bậc ${bacTag(k)} <span style="color:var(--gold)">${sao(s)}</span>` : 'Chưa sở hữu'}</div></div></div>
     <div class="pt-road">${BAC.map((B, i) => `<i class="${o && i < k ? 'on' : o && i === k ? 'now' : ''}" style="--c:${B.c}">${B.n}</i>`).join('')}</div>
-    <div class="card"><div>Khi xuất chiến: <b>${beastStat(b, k, s)}</b></div><div>Sát thương mỗi đòn: <b>${Math.round(r.d * 100 * multOf(k, s))}%</b> Công của bạn</div>${next ? `<div class="muted">Kế tiếp: ${beastStat(b, ...next)}</div>` : ''}${o ? `<div class="muted">Sưu tập: ${dauOf(o.n)}/6 dấu${ke ? `, ${o.n}/${ke} bản sao tới dấu sau` : ''}</div>` : ''}</div>
+    <div class="card"><div>Khi xuất chiến: <b>${beastStat(b, k, s)}</b></div><div>Sát thương mỗi đòn: <b>${Math.round(suc(r, k, s).d * 100)}%</b> Công của bạn</div>${next ? `<div class="muted">Kế tiếp: ${beastStat(b, ...next)}</div>` : ''}${o ? `<div class="muted">Sưu tập: ${dauOf(o.n)}/6 dấu${ke ? `, ${o.n}/${ke} bản sao tới dấu sau` : ''}</div>` : ''}</div>
     ${next ? `<div class="card" style="margin-top:8px"><b>${n.t === 'sao' ? `Thăng lên ${s + 1} sao` : `Đột phá lên bậc ${BAC[k + 1].n}`}</b>
       <div class="pt-cost">${['hon', 'da', 'bac'].filter(c => n[c]).map(c => `<span class="${n.thieu.includes(c) ? 'thieu' : ''}">${TEN[c]} ${X.fmt(have[c])}/${X.fmt(n[c])}</span>`).join('')}${n.lv > 1 ? `<span class="${n.thieu.includes('lv') ? 'thieu' : ''}">Cần cấp ${n.lv}</span>` : ''}</div>
       ${n.t === 'bac' ? `<div>Tỉ lệ thành công <span class="pt-p">${n.p}%</span> · lần thử ${n.lan}, chắc chắn ở lần ${n.sure}</div>${n.p < 100 ? '<div class="muted">Hụt thì mất Thạch và Bạc, không tụt bậc, không mất sao, lần sau tỉ lệ cao hơn.</div>' : ''}` : ''}</div>` : o && k === BAC_MAX ? '<div class="card" style="margin-top:8px"><b>Đã đạt đỉnh UR 5 sao</b></div>' : ''}
