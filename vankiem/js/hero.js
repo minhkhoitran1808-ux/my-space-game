@@ -1,32 +1,82 @@
 // Vân Kiếm Lục — dáng người: mặt vẽ tay, tóc dải, áo lụa nhiều lớp. Dựng một lần cho mỗi vẻ ngoài rồi dùng chung khối
 import * as THREE from 'three';
 import { FIT_BY } from './fits.js';
+import { patch } from './look.js';
 const V3 = THREE.Vector3;
+// ---------- chất liệu của người và linh thú ----------
+// Cả nhân vật chỉ là một lưới, nên loại chất liệu nằm ở uv.x (phần nguyên) của từng đỉnh:
+// 0 da · 1 vải · 2 tóc · 3 kim loại, ngọc · 4 da thuộc · 5 lông thú, rơm · 6 trơn · 7 lông vũ · 8 vạt áo có thêu · 9 vảy
+// phần lẻ của uv.x là độ tự sáng (riêng vạt áo là góc quanh thân), uv.y là vị trí dọc theo dải (0 gốc, 1 ngọn)
+let ramp;
+function rampMap() { // ba nấc sáng như cũ nhưng mép nấc mềm, nên bóng không gãy theo từng mặt đa giác
+  if (ramp) return ramp; const n = 64, d = new Uint8Array(n * 4), st = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  for (let i = 0; i < n; i++) { const x = (i + 0.5) / n; d.fill(Math.round(255 * (0.4 + 0.3 * st(0.4, 0.52, x) + 0.3 * st(0.66, 0.78, x))), i * 4, i * 4 + 3); d[i * 4 + 3] = 255; }
+  ramp = new THREE.DataTexture(d, n, 1, THREE.RGBAFormat); ramp.minFilter = ramp.magFilter = THREE.LinearFilter; ramp.needsUpdate = true; return ramp;
+}
+const LOP_MAU = `{ float kc = floor(vkK.x + 0.001), al = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)); vec3 q = vkBP;
+  diffuseColor.rgb *= 1.0 - 0.24 * smoothstep(0.45, 0.95, al); // màu trắng chừa chỗ cho sáng tối, không cháy phẳng
+  if (uDet > 0.0) { vec3 c = diffuseColor.rgb;
+    if (kc == 1.0 || kc == 8.0) { vec2 u = vec2(q.x + q.z, q.y); float w = max(fwidth(u.x), fwidth(u.y)) * 150.0; c *= (0.94 + 0.12 * vkNoise(vec2(u.x * 16.0, q.y * 3.0))) * (1.0 + 0.025 * sin(u.x * 420.0) * sin(u.y * 420.0) * (1.0 - smoothstep(0.4, 1.2, w))); }
+    if (kc == 8.0) { // hoa văn dệt: hàng mây cuộn sát gấu, bông chìm thưa trên thân vải
+      float a = (vkK.x - 8.0) / 0.98; vec2 g = vec2(fract(a * 22.0) - 0.5, (vkK.y - 0.87) * 5.5), o = g - vec2(0.16, -0.05); float aa = fwidth(vkK.y) * 5.5 + 0.02;
+      float m = smoothstep(aa + 0.035, 0.02, abs(length(g) - 0.3)) + smoothstep(aa + 0.03, 0.015, abs(length(o) - 0.13)) + smoothstep(aa + 0.03, 0.015, abs(abs(g.y) - 0.45));
+      vec2 h = vec2(a * 12.0, vkK.y * 5.0); h.x += 0.5 * mod(floor(h.y), 2.0); vec2 f = fract(h) - 0.5; float r = length(f), b = smoothstep(0.05, 0.0, abs(r - 0.24 - 0.05 * cos(atan(f.y, f.x) * 6.0))) * step(vkK.y, 0.76) * 0.4 * (1.0 - smoothstep(0.05, 0.2, aa));
+      c = mix(c, al > 0.3 ? c * vec3(0.7, 0.72, 0.78) : c * 1.7 + vec3(0.05, 0.035, 0.015), clamp(m, 0.0, 1.0) * 0.5 * (1.0 - smoothstep(0.12, 0.45, aa)) + b * 0.4); }
+    else if (kc == 2.0) c *= 0.8 + 0.4 * vkNoise(vec2(q.x * 95.0 + q.z * 60.0, q.z * 95.0 + q.y * 5.0));
+    else if (kc == 5.0) c *= 0.86 + 0.26 * vkNoise(vec2(q.x * 34.0 + q.y * 9.0, q.z * 15.0 + q.y * 26.0));
+    else if (kc == 7.0) c *= 0.9 + 0.16 * smoothstep(0.2, 0.8, abs(fract(vkK.y * 13.0) - 0.5) * 2.0);
+    else if (kc == 9.0) { vec2 u = vec2(vkK.x - 9.0, vkK.y); u = vec2(q.x * 15.0 + q.y * 9.0, q.z * 15.0); u.x += 0.5 * mod(floor(u.y), 2.0); vec2 f = fract(u) - vec2(0.5, 0.0); c *= mix(1.0, 0.8 + 0.34 * smoothstep(0.62, 0.3, length(f)), 1.0 - smoothstep(0.3, 0.8, fwidth(u.y))); }
+    diffuseColor.rgb = c; } }`;
+const LOP_SANG = `{ float kc = floor(vkK.x + 0.001), kf = kc == 8.0 ? 0.0 : vkK.x - kc; vec3 al = diffuseColor.rgb;
+  outgoingLight = min(outgoingLight, 0.62) + max(outgoingLight - 0.62, 0.0) * 0.42; // vai sáng mềm: áo trắng, lông trắng vẫn thấy nếp dưới nắng gắt
+  if (uDet > 0.0) { vec3 gn = normalize((vec4(normal, 0.0) * viewMatrix).xyz), V = normalize(cameraPosition - vkWP), S = vec3(-0.62, 0.62, 0.48), H = normalize(V + S);
+    float nh = max(dot(gn, H), 0.0), nv = max(dot(gn, V), 0.0), nl = dot(gn, S), lit = clamp(dot(outgoingLight, vec3(0.333)) / (dot(al, vec3(0.333)) + 0.02), 0.0, 1.2);
+    if (kc == 0.0) outgoingLight += al * vec3(0.2, 0.045, 0.02) * exp(-nl * nl * 14.0) + al * vec3(0.08, 0.03, 0.02) * pow(1.0 - nv, 2.0); // da: ửng ấm ở mép bóng
+    else if (kc == 1.0 || kc == 8.0) outgoingLight += (al * 0.7 + 0.06) * (smoothstep(0.86, 0.99, nh) * 0.16 + pow(1.0 - nv, 3.0) * 0.16) * lit; // lụa: bóng rộng, mờ
+    else if (kc == 2.0) { vec3 T = normalize(vec3(0.0, 1.0, 0.0) - gn * gn.y + vec3(0.001)); float th = dot(T, normalize(H + gn * (vkNoise(vkBP.xz * 80.0) - 0.5) * 0.35)); outgoingLight += (al * 1.5 + vec3(0.05, 0.06, 0.09)) * pow(max(1.0 - th * th, 0.0), 26.0) * smoothstep(-0.1, 0.5, nl) * lit * 0.8; } // tóc: vệt bóng ngang lọn tóc
+    else if (kc == 3.0) { float r = reflect(-V, gn).y; outgoingLight = outgoingLight * mix(0.55, 1.22, smoothstep(-0.25, 0.45, r)) + (al * 0.8 + 0.2) * (pow(nh, 60.0) * 0.9 + smoothstep(0.05, 0.0, abs(r - 0.3)) * 0.16) * lit; }
+    else if (kc == 4.0 || kc == 9.0) outgoingLight += (al * 0.6 + 0.12) * smoothstep(0.93, 0.985, nh) * 0.34 * lit;
+    else if (kc == 5.0 || kc == 7.0) outgoingLight += al * pow(1.0 - nv, 2.2) * 0.22 * lit;
+  }
+  outgoingLight += vkGl * kf * 1.15; }`;
+/** vật liệu chung của người và linh thú; m là MeshToonMaterial tô theo màu đỉnh, hình khối phải có uv theo bảng trên */
+export function lop(m) {
+  m.gradientMap = rampMap(); patch(m, { rim: true }); const f = m.onBeforeCompile;
+  m.onBeforeCompile = s => {
+    f(s); s.vertexShader = s.vertexShader.replace('varying vec3 vkWP;', 'varying vec3 vkWP; varying vec2 vkK; varying vec3 vkBP, vkGl;').replace('#include <fog_vertex>', '#include <fog_vertex>\nvkK = uv; vkBP = position; vkGl = color.rgb;');
+    s.fragmentShader = s.fragmentShader.replace('varying vec3 vkWP;', 'varying vec3 vkWP; varying vec2 vkK; varying vec3 vkBP, vkGl; uniform float uDet;').replace('#include <color_fragment>', '#include <color_fragment>\n' + LOP_MAU)
+      .replace('uRimK * (0.3 + 0.7 * diffuseColor.rgb)', 'uRimK * (0.12 + 0.6 * diffuseColor.rgb) * (0.65 + 0.35 * normal.y)').replace('#include <opaque_fragment>', LOP_SANG + '\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => 'vkLop'; return m;
+}
+const loai = o => o.geometry.userData.k ?? o.material.userData.k ?? (h => h === 0x33231c ? 0 : h ? 3 : 1)(o.material.emissive.getHex());
 let D = 1; // độ chi tiết: 1 cho người chơi, nhỏ hơn cho đối thủ và dân làng
 // dải thon uốn theo đường cong: tóc, viền áo, dây lụa
-function strand(pts, w, th = 0.45, face = [0, 0, 1], N = 16) {
+export function strand(pts, w, th = 0.45, face = [0, 0, 1], N = 16) {
   N = Math.max(6, Math.round(N * D));
-  const c = new THREE.CatmullRomCurve3(pts.map(p => new V3(...p))), pos = [], idx = [], R = D < 1 ? 5 : 7, F = new V3(...face);
+  const c = new THREE.CatmullRomCurve3(pts.map(p => new V3(...p))), pos = [], uv = [], idx = [], R = D < 1 ? 5 : 7, F = new V3(...face);
   for (let i = 0; i <= N; i++) {
     const k = i / N, p = c.getPoint(k), T = c.getTangent(k), S = new V3().crossVectors(T, F).normalize(), U = new V3().crossVectors(S, T).normalize();
     const q = k * (w.length - 1), j = Math.min(w.length - 2, Math.floor(q)), r = w[j] + (w[j + 1] - w[j]) * (q - j);
-    for (let a = 0; a < R; a++) { const t = a / R * Math.PI * 2, x = Math.cos(t) * r, y = Math.sin(t) * r * th; pos.push(p.x + S.x * x + U.x * y, p.y + S.y * x + U.y * y, p.z + S.z * x + U.z * y); }
+    for (let a = 0; a < R; a++) { const t = a / R * Math.PI * 2, x = Math.cos(t) * r, y = Math.sin(t) * r * th; pos.push(p.x + S.x * x + U.x * y, p.y + S.y * x + U.y * y, p.z + S.z * x + U.z * y); uv.push(0, k); }
   }
   for (let i = 0; i < N; i++) for (let a = 0; a < R; a++) { const b = (a + 1) % R, p = i * R; idx.push(p + a, p + b, p + R + a, p + b, p + R + b, p + R + a); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 // vạt áo xếp ly, có thể mở phía trước; màu chuyển dần xuống gấu
-function cloth({ y0 = 0, y1, r0, r1, pl = 14, amp = 0.03, open = 0, c0, c1, trim, flat = 0.8, back = 0, drop = 0, pw = 0.8 }) {
-  const N = D < 1 ? 44 : 72, H = D < 1 ? 7 : 12, pos = [], col = [], idx = [], A = new THREE.Color(c0), B = new THREE.Color(c1), Tm = new THREE.Color(trim ?? c1);
+function cloth({ y0 = 0, y1, r0, r1, pl = 14, amp = 0.03, open = 0, c0, c1, trim, flat = 0.8, back = 0, drop = 0, pw = 0.8, k: kind = 8 }) {
+  const N = D < 1 ? 44 : 72, H = D < 1 ? 7 : 12, pos = [], col = [], uv = [], idx = [], A = new THREE.Color(c0), B = new THREE.Color(c1), Tm = new THREE.Color(trim ?? c1);
   for (let j = 0; j <= H; j++) for (let i = 0; i <= N; i++) {
     const k = j / H, u = i / N, a = open + u * (Math.PI * 2 - open * 2), f = Math.pow(k, pw);
     const r = r0 + (r1 - r0) * f + Math.cos(a * pl) * amp * k + Math.cos(a * 3 + 1) * amp * 0.6 * k, bk = (1 - Math.cos(a)) / 2;
     const y = y0 + (y1 - y0 - drop * bk) * k;
     pos.push(Math.sin(a) * r, y, Math.cos(a) * r * flat - back * bk * k);
-    const edge = j >= H - 0 || (open && (i < 2 || i > N - 2)), c = edge ? Tm : A.clone().lerp(B, Math.pow(k, 1.8)); col.push(c.r, c.g, c.b);
+    const edge = j >= H - 0 || (open && (i < 2 || i > N - 2)), c = edge ? Tm : A.clone().lerp(B, Math.pow(k, 1.8));
+    // lòng nếp gấp và sát thắt lưng tối hơn, ngả lam: có khối cả khi tắt bóng đổ
+    const e = edge ? 0 : 0.3 * Math.sqrt(k) * (0.5 - 0.5 * Math.cos(a * pl)) + 0.16 * Math.max(0, 1 - k * 5); col.push(c.r * (1 - e), c.g * (1 - e * 0.94), c.b * (1 - e * 0.8)); uv.push(u * 0.98, k);
   }
   for (let j = 0; j < H; j++) for (let i = 0; i < N; i++) { const p = j * (N + 1) + i; idx.push(p, p + N + 1, p + 1, p + 1, p + N + 1, p + N + 2); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.userData.k = kind; g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 const lathe = (p, n = D < 1 ? 16 : 28) => new THREE.LatheGeometry(p.map(q => new THREE.Vector2(q[0], q[1])), n);
 // khối đầu: xương hàm thon, hốc mắt lõm nhẹ, gò má, sống mũi, môi và cằm nhô
@@ -57,13 +107,14 @@ function headGeo(ph0 = 0, phL = Math.PI * 2, t0 = 0, tL = Math.PI, k = 1) {
 function faceTex(V, shut) {
   const c = document.createElement('canvas'), z = D < 1 ? 512 : 1024; c.width = c.height = z; const x = c.getContext('2d'); x.scale(z / 1024, z / 1024);
   for (const s of [-1, 1]) {
-    x.save(); x.translate(512 + s * 178, 470); x.scale(s * (FX ? 1.04 : 0.98), FX ? 1.04 : 0.86); // mắt: đuôi mắt hướng ra ngoài
+    x.save(); x.translate(512 + s * 178, 470); x.scale(s * (FX ? 1.17 : 1.08), FX ? 1.2 : 0.98); // mắt: đuôi mắt hướng ra ngoài
     if (shut) { // nhắm mắt nhập định: mi cong xuống, hàng mi dài
       x.strokeStyle = '#17121a'; x.lineCap = 'round'; x.lineWidth = 15; x.beginPath(); x.moveTo(-86, 14); x.quadraticCurveTo(10, 62, 108, 8); x.stroke();
       x.lineWidth = 7; for (const [a, b, d, e] of [[60, 34, 78, 56], [84, 24, 106, 42], [104, 10, 130, 22]]) { x.beginPath(); x.moveTo(a, b); x.lineTo(d, e); x.stroke(); }
     } else {
     x.fillStyle = '#fff'; x.beginPath(); x.moveTo(-88, 14); x.quadraticCurveTo(-30, -66, 60, -46); x.quadraticCurveTo(98, -30, 104, -8); x.quadraticCurveTo(66, 56, -14, 54); x.quadraticCurveTo(-70, 46, -88, 14); x.fill(); x.save(); x.clip();
     const g = x.createLinearGradient(0, -60, 0, 60); g.addColorStop(0, V.eye0); g.addColorStop(1, V.eye1); x.fillStyle = g; x.beginPath(); x.ellipse(8, 0, 48, 62, 0, 0, 7); x.fill();
+    x.strokeStyle = 'rgba(14,10,22,.75)'; x.lineWidth = 7; x.stroke(); const e = x.createRadialGradient(8, 34, 4, 8, 26, 44); e.addColorStop(0, 'rgba(255,255,255,.55)'); e.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = e; x.fillRect(-50, -10, 116, 76); // viền tròng và ánh hắt dưới đáy mắt
     x.fillStyle = '#0c0a12'; x.beginPath(); x.ellipse(8, -2, 21, 30, 0, 0, 7); x.fill(); x.fillStyle = 'rgba(20,12,24,.35)'; x.fillRect(-110, -70, 230, 34);
     x.restore(); x.fillStyle = '#fff'; x.beginPath(); x.ellipse(8 - s * 16, -20, 14, 17, 0, 0, 7); x.fill(); x.beginPath(); x.arc(8 + s * 18, 24, 7, 0, 7); x.fill();
     x.strokeStyle = '#17121a'; x.lineCap = 'round'; x.lineWidth = 17; x.beginPath(); x.moveTo(-90, 12); x.quadraticCurveTo(-30, -70, 60, -50); x.quadraticCurveTo(100, -34, 124, -18); x.stroke();
@@ -117,7 +168,7 @@ function furRing(rx, rz, t, k = 0.35) {
     const f = t * (1 + k * Math.sin(ia * 2.4 + ib * 1.9) * Math.cos(ia * 1.1 - ib * 2.7)); // cùng góc thì cùng độ xù nên mép ống khép kín
     p.setXYZ(i, Math.sin(a) * (rx + Math.cos(b) * f), Math.sin(b) * f, Math.cos(a) * (rz + Math.cos(b) * f));
   }
-  g.computeVertexNormals(); return g;
+  g.computeVertexNormals(); g.userData.k = 5; return g;
 }
 function fitLeg(g, Y, V, M, part, S) {
   const dark = M.get(0x1c1a22), pant = M.get(Y === 'aolong' ? mix(V.robe2, 0x20242e, 0.5) : mix(V.robe, 0x14141c, 0.45), DS2), skin = M.get(V.skin, { emissive: 0x33231c }), trim = M.get(V.trim, DS2), metal = M.get(V.metal, GOLD);
@@ -176,8 +227,8 @@ function fitArm(a, s, Y, V, M, part, S) {
 function fitChest(c, Y, V, M, part, vc, S, BODY, surf) {
   const P = (o, z = 0) => part(c, cloth(o), vc, [0, 0, z], I1), metal = M.get(V.metal, GOLD), trim = M.get(V.trim, DS2), robe = M.get(V.robe, DS2);
   if (Y === 'nonla') { // áo tơi: hai tầng rơm, tầng dài chỉ che lưng để tay vung thoải mái
-    P({ y0: 0.5, y1: -0.12, r0: 0.17, r1: 0.35, pl: 30, amp: 0.026, open: 1.5, c0: STRAW, c1: STRAW2, trim: STRAW2, back: 0.06, flat: 0.82, drop: 0.08 });
-    P({ y0: 0.62, y1: 0.32, r0: 0.09, r1: 0.385, pw: 0.42, pl: 34, amp: 0.022, open: 0.3, c0: 0xe6cf94, c1: STRAW2, trim: 0x7a5a30, flat: 0.8, drop: 0.05 });
+    P({ y0: 0.5, y1: -0.12, r0: 0.17, r1: 0.35, pl: 30, amp: 0.026, open: 1.5, c0: STRAW, c1: STRAW2, trim: STRAW2, k: 5, back: 0.06, flat: 0.82, drop: 0.08 });
+    P({ y0: 0.62, y1: 0.32, r0: 0.09, r1: 0.385, pw: 0.42, pl: 34, amp: 0.022, open: 0.3, c0: 0xe6cf94, c1: STRAW2, trim: 0x7a5a30, k: 5, flat: 0.8, drop: 0.05 });
     part(c, ring(0.1, 0.016), M.get(0xb23a34), [0, 0.572, 0], [1, 0.86, 1], [Math.PI / 2, 0, 0]); for (const s of [-1, 1]) part(c, strand([[0, 0.565, 0.088], [s * 0.03, 0.5, 0.15], [s * 0.045, 0.4, 0.21]], [0.008, 0.011, 0.006], 0.6), M.get(0xb23a34), O0, I1);
   } else if (Y === 'aochoang') {
     const k = mix(V.robe, 0x1a1210, 0.3), k2 = mix(V.robe, 0x1a1210, 0.55);
@@ -230,6 +281,7 @@ function build(h, V, M, part) {
   FX = V.sex;
   const A = !!V.wide, F = V.sex, Y = V.fit, DS = { side: THREE.DoubleSide };
   const vc = M.get(0xffffff, { vertexColors: true, ...DS }), skin = M.get(V.skin, { emissive: 0x33231c }), hair = M.get(V.hair, DS), hi = M.get(V.hi, DS), robe = M.get(V.robe, DS), robe2 = M.get(V.robe2, DS), inner = M.get(V.inner, DS), trim = M.get(V.trim, DS), belt = M.get(V.belt, DS), metal = M.get(V.metal, { emissive: 0x4a3000 }), dark = M.get(0x1c1a22);
+  hair.userData.k = hi.userData.k = 2; dark.userData.k = 4;
   const S = new THREE.SphereGeometry(1, D < 1 ? 12 : 18, D < 1 ? 8 : 12), O = [0, 0, 0], I = [1, 1, 1];
   // bàn tay: tay phải nắm chuôi kiếm (trục z), tay trái buông, các ngón hơi cong
   const hand = (g, s, grip, z) => {
@@ -335,21 +387,25 @@ function seatGeo(V) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
   // hai nẹp vạt trước và dải thắt lưng rủ theo mặt áo
   const line = (a0, a1, k1, w, c) => new THREE.Mesh(strand(Array.from({ length: 9 }, (_, i) => { const q = i / 8, p = seatAt(a0 + (a1 - a0) * q, 0.04 + (k1 - 0.04) * q); return [p[0], p[1] + 0.006, p[2] + 0.006]; }), [w * 0.8, w, w, w], 0.18, [0, 0.8, 0.6], 24), new THREE.MeshBasicMaterial({ color: c }));
-  const l = [new THREE.Mesh(g, new THREE.MeshBasicMaterial()), line(0.12, 0.42, 1, 0.018, V.trim), line(-0.12, -0.42, 1, 0.018, V.trim), line(0.06, 0.1, 0.86, 0.026, V.belt), line(-0.1, -0.07, 0.7, 0.022, V.trim)], out = join(l);
+  const l = [new THREE.Mesh(g, new THREE.MeshBasicMaterial()), line(0.12, 0.42, 1, 0.018, V.trim), line(-0.12, -0.42, 1, 0.018, V.trim), line(0.06, 0.1, 0.86, 0.026, V.belt), line(-0.1, -0.07, 0.7, 0.022, V.trim)], out = join(l, 1);
   for (const o of l) { o.geometry.dispose(); o.material.dispose(); } return out;
 }
 // gộp các khối con của một khớp theo loại vật liệu; màu nằm trong đỉnh
-export function join(list) {
+export function join(list, own) { // own: ghi loại chất liệu vào uv (vũ khí thì giữ uv gốc)
   let nv = 0, ni = 0; for (const o of list) { nv += o.geometry.attributes.position.count; ni += o.geometry.index.count; }
   const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), C = new Float32Array(nv * 3), U = new Float32Array(nv * 2), I = new Uint32Array(ni); let v = 0, q = 0;
   for (const o of list) {
     o.updateMatrix(); const g = o.geometry.clone().applyMatrix4(o.matrix), n = g.attributes.position.count, col = g.attributes.color, m = o.material.color;
-    P.set(g.attributes.position.array, v * 3); N.set(g.attributes.normal.array, v * 3); if (g.attributes.uv) U.set(g.attributes.uv.array, v * 2);
-    for (let i = 0; i < n; i++) { C[(v + i) * 3] = m.r * (col ? col.getX(i) : 1); C[(v + i) * 3 + 1] = m.g * (col ? col.getY(i) : 1); C[(v + i) * 3 + 2] = m.b * (col ? col.getZ(i) : 1); }
+    P.set(g.attributes.position.array, v * 3); N.set(g.attributes.normal.array, v * 3); const uv = g.attributes.uv, L = own ? loai(o) : 0;
+    for (let i = 0; i < n; i++) {
+      const y = uv ? uv.getY(i) : 0, d = L === 2 ? 0.72 + 0.6 * y : 1; // tóc: chân tóc sẫm, ngọn sáng dần
+      U[(v + i) * 2] = own ? L + (L === 8 && uv ? uv.getX(i) : 0) : uv ? uv.getX(i) : 0; U[(v + i) * 2 + 1] = y;
+      C[(v + i) * 3] = m.r * d * (col ? col.getX(i) : 1); C[(v + i) * 3 + 1] = m.g * d * (col ? col.getY(i) : 1); C[(v + i) * 3 + 2] = m.b * d * (col ? col.getZ(i) : 1);
+    }
     const ix = g.index.array; for (let i = 0; i < ix.length; i++) I[q + i] = ix[i] + v; v += n; q += ix.length;
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2));
-  g.setIndex(new THREE.BufferAttribute(nv > 65535 ? I : new Uint16Array(I), 1)); g.computeBoundingSphere(); return g;
+  g.setIndex(new THREE.BufferAttribute(nv > 65535 ? I : new Uint16Array(I), 1)); g.computeBoundingSphere(); if (own) g.userData.lop = 1; return g;
 }
 // vạt áo mềm: nửa trái theo chân trái, nửa phải theo chân phải, càng xuống gấu càng theo sát
 function skin2(g) {
@@ -368,7 +424,7 @@ function template(h, L, M, part) {
   bones(h).forEach(b => {
     const by = new Map();
     for (const o of b.children.slice()) if (o.isMesh) { const m = o.material, k = m === h.faceM ? 'face' : m === h.bladeM ? 'blade' : m.emissive.getHex(); if (!by.has(k)) by.set(k, []); by.get(k).push(o); b.remove(o); src.add(o.geometry); }
-    T.bones.push({ p: b.position.clone(), s: b.scale.x, l: [...by].map(([k, l]) => [k, b === h.skirt ? skin2(join(l)) : join(l)]) });
+    T.bones.push({ p: b.position.clone(), s: b.scale.x, l: [...by].map(([k, l]) => [k, b === h.skirt ? skin2(join(l, 1)) : join(l, k !== 'face' && k !== 'blade')]) });
   });
   src.forEach(g => g.dispose()); T.face = faceTex(V);
   TPL.set(key, T);
@@ -378,7 +434,7 @@ function template(h, L, M, part) {
 /** Mặc áo, đội tóc, vẽ mặt cho khung xương h. L: {} là Bạch Y Kiếm Tiên; có robe/robe2/hair thì theo màu đó; lite: ít đa giác */
 export function dressHero(h, L, part) {
   const M = h.M, T = template(h, L, M, part), mats = {};
-  const mat = (k, c = k) => mats[c] || (mats[c] = k === 'blade' ? h.bladeM : M.get(0xffffff, { vertexColors: true, side: THREE.DoubleSide, emissive: k }));
+  const mat = (k, c = k) => mats[c] || (mats[c] = k === 'blade' ? h.bladeM : M.da({ side: THREE.DoubleSide, emissive: k }));
   const face = h.faceM = M.get(0xffffff, { map: T.face, transparent: true, depthWrite: false }); face.userData.plate = true;
   bones(h).forEach((b, i) => {
     const t = T.bones[i]; b.position.copy(t.p); b.scale.setScalar(t.s);
