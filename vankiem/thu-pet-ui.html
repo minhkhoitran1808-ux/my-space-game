@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Thử giao diện linh thú</title>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script>
+/* phòng thử không được đụng vào dữ liệu chơi thật */
+{ const f = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (!/vankiem/.test(k)) f.call(this, k, v); }; }
+</script>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head>
+<body>
+<div id="app"><div id="hud"><div class="top" id="topZone"></div><div id="toast"></div></div>
+<div id="thu" class="row" style="position:absolute;left:8px;top:8px;flex-wrap:wrap;gap:6px;max-width:calc(100vw - 16px)"></div>
+<section id="panel" class="open"><div class="ph"><h2 id="pt">Linh thú</h2><button class="x" id="px" aria-label="Đóng">×</button></div><div class="pb" id="pb"></div></section>
+<div id="modal" role="dialog" aria-modal="true"><div class="mb" id="mb"></div></div></div>
+<script type="module">
+// Trang thử: CSS thật từ index.html, luật và ảnh thật, chỉ có bản lưu là giả. ?luu=0..7 chọn bản lưu, &mo=<id> mở sẵn một con
+const $ = i => document.getElementById(i);
+const css = document.createElement('style'); css.textContent = (await (await fetch('./index.html')).text()).match(/<style>([\s\S]*?)<\/style>/)[1]; document.head.prepend(css);
+const [ST, D, B, UI, M, TU] = await Promise.all(['state', 'data', 'bacpet', 'petui', 'models', 'thapui'].map(f => import(`./js/${f}.js`)));
+const S = ST.S, P = new URLSearchParams(location.search), pet = (k, s, o = {}) => ({ ...B.newPet(), k, s, ...o });
+const NHIEU = { tieuho: pet(3, 5, { f: 1, n: 7, h: 1300, d: 40 }), hoanha: pet(2, 3, { n: 2, h: 400, d: 12 }), ngoctho: pet(1, 2, { h: 90, d: 3 }), thanhlong: pet(0, 4, { h: 36 }), bachlang: pet(4, 1, { h: 2000, d: 60 }), hoaphuong: pet(5, 5, { f: 2, h: 5000, d: 200 }), kimthiem: pet(0, 1, { n: 1 }), bachho: pet(6, 2, { h: 7000, d: 300 }), uhonphach: pet(7, 4, { h: 12000, d: 500 }) };
+// [tên, cấp, Thú Hồn, Thạch, Bạc, linh thú, đội, đã nhận quà của Vân Nhi]
+const LUU = [
+  ['Mới chơi, có quà', 1, 0, 0, 0, {}, [], []],
+  ['Chưa có con nào', 1, 0, 0, 0, {}, [], ['tieuho']],
+  ['Đủ nguyên liệu', 62, 5000, 400, 9e6, NHIEU, ['tieuho', 'hoanha', 'thanhlong'], ['tieuho', 'ngoctho', 'hoanha']],
+  ['Thiếu Thú Hồn', 40, 5, 60, 5e5, NHIEU, ['hoanha', 'tieuho', 'thanhlong'], ['tieuho', 'ngoctho', 'hoanha']],
+  ['Thiếu Thạch', 62, 5000, 4, 9e6, NHIEU, ['tieuho', 'hoanha'], ['tieuho', 'ngoctho', 'hoanha']],
+  ['Thiếu Bạc', 62, 5000, 400, 900, NHIEU, ['tieuho', 'hoanha'], ['tieuho', 'ngoctho', 'hoanha']],
+  ['Thiếu cấp', 32, 5000, 400, 9e6, NHIEU, ['tieuho', 'hoanha'], ['tieuho', 'ngoctho', 'hoanha']],
+  ['UR 5 sao', 80, 99999, 999, 9e7, { ...Object.fromEntries(D.BEASTS.map(b => [b.id, pet(8, 5, { n: 15, h: 20000, d: 900 })])), tieuho: pet(7, 5, { f: 9 }), ngoctho: pet(8, 4) }, ['thanhlong', 'tieuho', 'ngoctho'], ['tieuho', 'ngoctho', 'hoanha']],
+];
+function setup(i) {
+  const [, lv, hon, da, bac, beasts, team, tang] = LUU[i], z = Math.min(D.ZONES.length, 1 + Math.floor(lv / 10));
+  Object.assign(S, { name: 'Thử', lv, hon, da, silver: bac, unlocked: z, bossKilled: Array.from({ length: z - 1 }, () => 1), team: [...team], tang: [...tang], beasts: structuredClone(beasts) }); S.tower.best = lv > 10 ? lv - 8 : 0; pb = 'beast'; ve();
+}
+let pb = 'beast';
+const PORT = {}, beastImg = (b, k = S.beasts[b.id]?.k || 0) => PORT[b.id + k] ||= M.portrait(b.arch, { ...b.look, bac: k }, 160, b.arch === 'serpent' ? 0.9 : 0.6);
+const modal = h => { $('mb').innerHTML = '<div class="sysb">Hệ thống</div>' + h; $('mb').onclick = null; $('modal').classList.add('open'); }, closeModal = () => { $('modal').classList.remove('open'); $('mb').innerHTML = ''; };
+const toast = t => { const d = document.createElement('div'); d.textContent = t; $('toast').append(d); setTimeout(() => d.remove(), 2600); }, fmt = n => Math.floor(n).toLocaleString('vi-VN');
+// bảng khác chỉ là khung giả để thấy nút dẫn đường tới đúng chỗ
+function ve() {
+  $('panel').classList.add('open'); const y = $('pb').scrollTop; $('pb').onclick = null; $('pt').textContent = { beast: 'Linh thú', map: 'Bản đồ (giả)', gacha: 'Triệu hồi (giả)', char: 'Túi đồ (giả)' }[pb];
+  if (pb === 'beast') UI.pBeast($('pb')); else $('pb').innerHTML = pb === 'map' ? D.DUNGEONS.map((d, i) => `<div class="card zone"><b>${d.n}</b><button class="btn" data-dun="${i}">Vào</button></div>`).join('') + '<div class="card">Tháp</div>' + D.ZONES.map(z => `<div class="card zone" style="min-height:120px"><b>${z.n}</b></div>`).join('') : '';
+  $('pb').scrollTop = y;
+}
+const X = { G: { auto: false, paused: false, input: {} }, modal, closeModal, openPanel(k) { pb = k; $('pb').scrollTop = 0; ve(); }, closePanel() { $('panel').classList.remove('open'); }, toast, fmt, beastImg, render: () => setTimeout(ve, 60) };
+UI.initPetUi(X); TU.initThapUi(X);
+$('modal').addEventListener('pointerdown', e => { if (e.target.id === 'modal') closeModal(); });
+$('px').onclick = X.closePanel;
+$('thu').innerHTML = LUU.map(([n], i) => `<button class="btn sm" data-i="${i}">${n}</button>`).join(''); $('thu').onclick = e => { const b = e.target.closest('[data-i]'); if (b) { $('pb').scrollTop = 0; setup(+b.dataset.i); } };
+setup(+P.get('luu') || (P.has('luu') ? 0 : 2)); window.__thu = { S, ST, UI, B, D, setup, LUU };
+if (P.get('mo')) UI.openPet(P.get('mo'));
+</script>
+</body>
+</html>
