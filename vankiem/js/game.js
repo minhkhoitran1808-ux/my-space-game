@@ -14,7 +14,8 @@ import { buildThap } from './thapcanh.js';
 import {
   S, emit, on, rnd, ri, pick, calcStats, gainExp, rollDrop, addItem, track, itemName, saveLocal, addPages, rollPiece, addPiece, storyState, dunLeft, rollSet, power, teamList, addPetMat,
 } from './state.js';
-import { docBac, multOf, suc, toOf, NGUON } from './bacpet.js';
+import { docSao, changOf, saoOf, multOf, suc, NGUON } from './bacpet.js';
+import { dungPet } from './hinhpet.js';
 import * as PFX from './petfx.js';
 import * as SK from './skills.js';
 import * as LUC from './luc.js';
@@ -135,8 +136,8 @@ export class Game {
     this.bindInput();
     on('equip', () => this.refreshPlayer());
     on('team', () => this.player && this.attachPets(this.player, teamList()));
-    // thăng sao, đột phá, hoàn nguyên: gom lại, dựng linh thú một lần ở khung kế khi trận đang chạy, để người chơi thấy lễ mừng sau khi đóng bảng
-    this.petEv = new Map(); on('pet', e => { if (S.team.includes(e.id) && !(e.t === 'bac' && !e.ok)) this.petEv.set(e.id, e); });
+    // thăng sao, tiến hóa, hoàn nguyên: gom lại, dựng linh thú một lần ở khung kế khi trận đang chạy, để người chơi thấy lễ mừng sau khi đóng bảng
+    this.petEv = new Map(); on('pet', e => { if (S.team.includes(e.id) && !(e.v === 'hoa' && !e.ok) && !(e.v === 'sao' && this.petEv.get(e.id)?.v === 'hoa')) this.petEv.set(e.id, e); });
     on('levelup', () => this.onLevel());
   }
 
@@ -397,14 +398,14 @@ export class Game {
     this.trail.mat.uniforms.col.value.set(this.weaponGlow());
   }
   attachPets(owner, list) {
-    const old = new Map(owner.pets.map(p => [p.b.id, p])); // giữ chỗ đứng khi chỉ đổi bậc
+    const old = new Map(owner.pets.map(p => [p.b.id, p])); // giữ chỗ đứng khi chỉ đổi sao
     for (const pt of owner.pets) { this.dropPet(pt); this.pets = this.pets.filter(x => x !== pt); }
     owner.pets = [];
     list.forEach(([id, cap], i) => {
       const b = BEAST_BY[id]; if (!b) return;
-      const { k, s } = docBac(cap), m = buildCreature(b.arch, { ...b.look, bac: k }, b.arch === 'serpent' ? 0.55 : 0.85), to = toOf(k, m.height), was = old.get(id); m.root.scale.setScalar(to);
-      const pt = { kind: 'pet', b, k, s, to, h: m.height * to, r: Math.max(0.3, m.radius * to), owner, model: m, root: m.root, pos: was ? was.pos.clone() : owner.pos.clone().add(new V3(i - 1, 0, -1.5)), yaw: was?.yaw || 0, cd: rnd(0.2, 1), bcd: rnd(2, 5), hcd: 3, state: { mode: 'idle', p: 0 }, spd: 0, slot: i, target: null };
-      pt.mult = multOf(k, s); pt.d = suc(CRAR[b.r], k, s).d;
+      const t = docSao(cap), { model: m, to, h } = dungPet(b, t), was = old.get(id);
+      const pt = { kind: 'pet', b, t, c: changOf(t), s: saoOf(t), to, h, r: Math.max(0.3, m.radius * to), owner, model: m, root: m.root, pos: was ? was.pos.clone() : owner.pos.clone().add(new V3(i - 1, 0, -1.5)), yaw: was?.yaw || 0, cd: rnd(0.2, 1), bcd: rnd(2, 5), hcd: 3, state: { mode: 'idle', p: 0 }, spd: 0, slot: i, target: null };
+      pt.mult = multOf(t); pt.d = suc(CRAR[b.r], t).d;
       this.scene.add(pt.root); pt.root.position.copy(pt.pos); PFX.gan(this, pt);
       owner.pets.push(pt); this.pets.push(pt);
     });

@@ -20,9 +20,9 @@
 // Trang thử: CSS thật từ index.html, luật và ảnh thật, chỉ có bản lưu là giả. ?luu=0..7 chọn bản lưu, &mo=<id> mở sẵn một con
 const $ = i => document.getElementById(i);
 const css = document.createElement('style'); css.textContent = (await (await fetch('./index.html')).text()).match(/<style>([\s\S]*?)<\/style>/)[1]; document.head.prepend(css);
-const [ST, D, B, UI, M, TU] = await Promise.all(['state', 'data', 'bacpet', 'petui', 'models', 'thapui'].map(f => import(`./js/${f}.js`)));
-const S = ST.S, P = new URLSearchParams(location.search), pet = (k, s, o = {}) => ({ ...B.newPet(), k, s, ...o });
-const NHIEU = { tieuho: pet(3, 5, { f: 1, n: 7, h: 1300, d: 40 }), hoanha: pet(2, 3, { n: 2, h: 400, d: 12 }), ngoctho: pet(1, 2, { h: 90, d: 3 }), thanhlong: pet(0, 4, { h: 36 }), bachlang: pet(4, 1, { h: 2000, d: 60 }), hoaphuong: pet(5, 5, { f: 2, h: 5000, d: 200 }), kimthiem: pet(0, 1, { n: 1 }), bachho: pet(6, 2, { h: 7000, d: 300 }), uhonphach: pet(7, 4, { h: 12000, d: 500 }) };
+const [ST, D, B, UI, M, TU, HP] = await Promise.all(['state', 'data', 'bacpet', 'petui', 'models', 'thapui', 'hinhpet'].map(f => import(`./js/${f}.js`)));
+const S = ST.S, P = new URLSearchParams(location.search), pet = (k, s, o = {}) => ({ ...B.newPet(), t: k * 5 + s, ...o });
+const NHIEU = { tieuho: pet(1, 5, { f: 1, n: 7, h: 1300, d: 40 }), hoanha: pet(1, 3, { n: 2, h: 400, d: 12 }), ngoctho: pet(0, 2, { h: 90 }), thanhlong: pet(0, 0), bachlang: pet(0, 5, { h: 150 }), hoaphuong: pet(2, 5, { f: 2, h: 5000, d: 200 }), kimthiem: pet(0, 1, { n: 1 }), bachho: pet(2, 2, { h: 3000, d: 100 }), uhonphach: pet(3, 2, { h: 12000, d: 500 }) };
 // [tên, cấp, Thú Hồn, Thạch, Bạc, linh thú, đội, đã nhận quà của Vân Nhi]
 const LUU = [
   ['Mới chơi, có quà', 1, 0, 0, 0, {}, [], []],
@@ -32,14 +32,14 @@ const LUU = [
   ['Thiếu Thạch', 62, 5000, 4, 9e6, NHIEU, ['tieuho', 'hoanha'], ['tieuho', 'ngoctho', 'hoanha']],
   ['Thiếu Bạc', 62, 5000, 400, 900, NHIEU, ['tieuho', 'hoanha'], ['tieuho', 'ngoctho', 'hoanha']],
   ['Thiếu cấp', 32, 5000, 400, 9e6, NHIEU, ['tieuho', 'hoanha'], ['tieuho', 'ngoctho', 'hoanha']],
-  ['UR 5 sao', 80, 99999, 999, 9e7, { ...Object.fromEntries(D.BEASTS.map(b => [b.id, pet(8, 5, { n: 15, h: 20000, d: 900 })])), tieuho: pet(7, 5, { f: 9 }), ngoctho: pet(8, 4) }, ['thanhlong', 'tieuho', 'ngoctho'], ['tieuho', 'ngoctho', 'hoanha']],
+  ['Đỉnh 5 sao vàng', 80, 99999, 999, 9e7, { ...Object.fromEntries(D.BEASTS.map(b => [b.id, pet(3, 5, { n: 15, h: 20000, d: 900 })])), tieuho: pet(2, 5, { f: 5 }), ngoctho: pet(3, 4) }, ['thanhlong', 'tieuho', 'ngoctho'], ['tieuho', 'ngoctho', 'hoanha']],
 ];
 function setup(i) {
   const [, lv, hon, da, bac, beasts, team, tang] = LUU[i], z = Math.min(D.ZONES.length, 1 + Math.floor(lv / 10));
   Object.assign(S, { name: 'Thử', lv, hon, da, silver: bac, unlocked: z, bossKilled: Array.from({ length: z - 1 }, () => 1), team: [...team], tang: [...tang], beasts: structuredClone(beasts) }); S.tower.best = lv > 10 ? lv - 8 : 0; pb = 'beast'; ve();
 }
 let pb = 'beast';
-const PORT = {}, beastImg = (b, k = S.beasts[b.id]?.k || 0) => PORT[b.id + k] ||= M.portrait(b.arch, { ...b.look, bac: k }, 160, b.arch === 'serpent' ? 0.9 : 0.6);
+const PORT = {}, beastImg = (b, c = B.changOf(S.beasts[b.id]?.t || 0)) => { const F = HP.hinhOf(b, c); return PORT[b.id + c] ||= M.portrait(F.arch, F.look, 160, F.goc ?? (b.arch === 'serpent' ? 0.9 : 0.6)); };
 const modal = h => { $('mb').innerHTML = '<div class="sysb">Hệ thống</div>' + h; $('mb').onclick = null; $('modal').classList.add('open'); }, closeModal = () => { $('modal').classList.remove('open'); $('mb').innerHTML = ''; };
 const toast = t => { const d = document.createElement('div'); d.textContent = t; $('toast').append(d); setTimeout(() => d.remove(), 2600); }, fmt = n => Math.floor(n).toLocaleString('vi-VN');
 // bảng khác chỉ là khung giả để thấy nút dẫn đường tới đúng chỗ

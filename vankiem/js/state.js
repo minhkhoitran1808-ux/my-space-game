@@ -190,11 +190,11 @@ export function calcStats(o = {}) {
     for (const id in S.beasts) stars += dauOf(S.beasts[id].n);
     st.atkP += stars * GACHA.star; st.hpP += stars * GACHA.star;
   }
-  // không gacha: tính như đội linh thú được tặng, nuôi tới cùng bậc, vì nguyên liệu lên bậc là đồ cày
+  // không gacha: tính như đội linh thú được tặng, nuôi tới cùng cấp sao, vì nguyên liệu nâng sao là đồ cày
   if (!o.noPet) {
     for (const [i, id] of S.team.entries()) {
       const b = BEAST_BY[o.noGacha ? TANG[i]?.[0] : id]; if (!b) continue;
-      const o1 = S.beasts[id], p = suc(CRAR[b.r], o1.k, o1.s), v = p.b * 100;
+      const o1 = S.beasts[id], p = suc(CRAR[b.r], o1.t), v = p.b * 100;
       switch (b.st) {
         case 'atk': st.atkP += v; break;
         case 'hp': st.hpP += v * 1.4; break;
@@ -449,31 +449,31 @@ export function addPetMat({ hon = 0, da = 0 }) {
 }
 /** việc kế tiếp của linh thú, kèm thiếu: danh sách thứ còn thiếu ('hon', 'da', 'bac', 'lv') */
 export function petNext(id) {
-  const b = S.beasts[id]; if (!b) return null; const x = buoc(b); if (x.t === 'max') return { ...x, thieu: ['max'] };
+  const b = S.beasts[id]; if (!b) return null; const x = buoc(b); if (x.v === 'max') return { ...x, thieu: ['max'] };
   return { ...x, thieu: [S.hon < x.hon && 'hon', S.da < x.da && 'da', S.silver < x.bac && 'bac', S.lv < x.lv && 'lv'].filter(Boolean) };
 }
-export const canStar = id => { const x = petNext(id); return x?.t === 'sao' && !x.thieu.length; };
-export const canBac = id => { const x = petNext(id); return x?.t === 'bac' && !x.thieu.length; };
+export const canStar = id => { const x = petNext(id); return x?.v === 'sao' && !x.thieu.length; };
+export const canHoa = id => { const x = petNext(id); return x?.v === 'hoa' && !x.thieu.length; };
 export function starUp(id) {
   if (!canStar(id)) return false;
-  const b = S.beasts[id], x = buoc(b); S.hon -= x.hon; b.h += x.hon; b.s++;
-  emit('equip'); emit('pet', { id, t: 'sao', ok: true, k: b.k, s: b.s }); return { k: b.k, s: b.s };
+  const b = S.beasts[id], x = buoc(b); S.hon -= x.hon; S.da -= x.da; b.h += x.hon; b.d += x.da; b.t++;
+  emit('equip'); emit('pet', { id, v: 'sao', ok: true, t: b.t }); return { t: b.t };
 }
-/** đột phá bậc. Hụt thì mất Thạch và Bạc nhưng không tụt bậc, không mất sao, lần sau tỉ lệ cao hơn */
-export function bacUp(id) {
-  if (!canBac(id)) return false;
+/** tiến hóa sang màu sao mới. Hụt thì mất Thạch và Bạc nhưng không mất sao, lần sau tỉ lệ cao hơn */
+export function hoaUp(id) {
+  if (!canHoa(id)) return false;
   const b = S.beasts[id], x = buoc(b), ok = Math.random() * 100 < x.p; S.da -= x.da; S.silver -= x.bac; b.d += x.da;
-  if (ok) { b.k++; b.s = 1; b.f = 0; } else b.f++;
-  track('petbac'); emit('equip'); emit('pet', { id, t: 'bac', ok, k: b.k, s: b.s }); saveLocal(); return { ok, k: b.k, s: b.s, ke: buoc(b) };
+  if (ok) { b.t++; b.f = 0; } else b.f++;
+  track('petbac'); emit('equip'); emit('pet', { id, v: 'hoa', ok, t: b.t }); saveLocal(); return { ok, t: b.t, ke: buoc(b) };
 }
 /** hoàn nguyên trả lại bao nhiêu nguyên liệu; null là chưa nuôi gì */
 export const hoanPet = id => { const b = S.beasts[id]; return b && (b.h || b.d) ? { hon: Math.floor(b.h * TRA), da: Math.floor(b.d * TRA) } : null; };
 export function hoanNguyen(id) {
-  const r = hoanPet(id); if (!r) return false; const b = S.beasts[id], [k, s] = b.g || [0, 1];
-  S.hon += r.hon; S.da += r.da; Object.assign(b, { k, s, f: 0, h: 0, d: 0 }); emit('equip'); emit('pet', { id, t: 'hoan', ok: true, k, s }); saveLocal(); return r;
+  const r = hoanPet(id); if (!r) return false; const b = S.beasts[id], t = b.g || 0;
+  S.hon += r.hon; S.da += r.da; Object.assign(b, { t, f: 0, h: 0, d: 0 }); emit('equip'); emit('pet', { id, v: 'hoan', ok: true, t }); saveLocal(); return r;
 }
-/** đội hình cho cảnh 3D: [[id, { k, s }]] */
-export const teamList = () => S.team.map(id => [id, { k: S.beasts[id].k, s: S.beasts[id].s }]);
+/** đội hình cho cảnh 3D: [[id, { t }]] */
+export const teamList = () => S.team.map(id => [id, { t: S.beasts[id].t }]);
 // ---------- quà của Vân Nhi: đủ đội mà không cần triệu hồi ----------
 export const petGift = () => TANG.find(([id, lv]) => S.lv >= lv && !S.tang.includes(id)) || null;
 export function claimPetGift() {
@@ -493,12 +493,9 @@ export function toggleTeam(id) {
 function rollBeast() {
   const P = S.pity, g = GACHA.beast;
   P.bSSR++; P.bUR++;
-  let r;
-  if (P.bUR >= g.pityUR) r = 3;
-  else if (P.bSSR >= g.pitySSR) r = Math.random() < 0.12 ? 3 : 2;
-  else r = wpick(g.rates);
-  if (r >= 2) P.bSSR = 0;
-  if (r === 3) P.bUR = 0;
+  const tu = a => a + wpick(CRAR.slice(a).map(c => c.p)), r = P.bUR >= g.pityUR ? tu(g.top) : P.bSSR >= g.pitySSR ? tu(g.hi) : tu(0);
+  if (r >= g.hi) P.bSSR = 0;
+  if (r >= g.top) P.bUR = 0;
   return r;
 }
 export function pullBeast(n) {
@@ -507,7 +504,7 @@ export function pullBeast(n) {
   S.stones -= cost; S.tickets.beast -= useT;
   let rs = [];
   for (let i = 0; i < n; i++) rs.push(rollBeast());
-  if (n >= 10 && !rs.some(r => r >= 1)) rs[n - 1] = 1;
+  if (n >= 10 && !rs.some(r => r >= 3)) rs[n - 1] = 3 + wpick([19, 12]);
   const out = rs.map(r => {
     const b = pick(BEASTS.filter(x => x.r === r));
     return { b, ...addBeast(b.id) };

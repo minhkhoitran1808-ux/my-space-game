@@ -1,8 +1,9 @@
-// Vân Kiếm Lục — hiệu ứng linh thú theo bậc: vòng chân, hào quang, vật bay quanh, vệt chạy, đạn, cú đánh, lễ thăng sao và đột phá
+// Vân Kiếm Lục — hiệu ứng linh thú theo cấp sao: vòng chân, hào quang, vật bay quanh, vệt chạy, đạn, cú đánh, lễ thăng sao và đột phá
 // Giao kèo ở PET.md. Mọi thứ gắn vào pt.root phải gỡ sạch trong go().
 // Mỗi linh thú chỉ thêm một lệnh vẽ cho cả bộ "áo" (vòng, quầng, hạt, vật quanh gộp chung một lưới) và một lệnh cho vệt chạy khi đang chạy.
 import * as THREE from 'three';
-import { BAC, toOf } from './bacpet.js';
+import { CHANG, changOf, saoOf } from './bacpet.js';
+import { dungPet } from './hinhpet.js';
 import { ELEM } from './data.js';
 import { S } from './state.js';
 import { U, NOISE } from './look.js';
@@ -15,10 +16,12 @@ const kep = (x, a, b) => Math.min(b, Math.max(a, x));
 // ---------- màu ----------
 // vùng báo đòn của yêu thú màu đỏ: sắc nào rơi vào khoảng đỏ thì đẩy sang cam hoặc hồng tím
 const neDo = c => { c.getHSL(_h); if (_h.s > 0.3) { if (_h.h < 0.065) c.setHSL(0.065, _h.s, _h.l); else if (_h.h > 0.9) c.setHSL(0.88, _h.s, _h.l); } return c; };
-const mauBac = k => { const c = neDo(new THREE.Color(BAC[k].c)); return k === 5 ? c.offsetHSL(0.02, 0.1, 0) : k === 8 ? c.offsetHSL(-0.005, 0.1, -0.06) : c; }; // S và UR đều vàng: S ngả cam ấm, UR vàng ròng
+/** mức hiệu ứng 0..8 theo cấp sao: mỗi màu hai mức, 1 tới 3 sao và 4 tới 5 sao */
+const mucOf = t => t ? 1 + 2 * changOf(t) + (saoOf(t) > 3 ? 1 : 0) : 0;
+const mauChang = c => { const m = new THREE.Color(CHANG[c].c); return c === 2 ? m.offsetHSL(-0.015, 0.05, -0.03) : m; }; // đỏ ngả hồng ngọc, để không lẫn với vùng báo đòn
 const mauThu = b => neDo(new THREE.Color(b.look.glow || (b.el && ELEM[b.el].c) || b.look.acc));
 // màu chính giữ sắc của bậc để nhìn xa còn phân biệt; màu phụ là sắc riêng của loài
-const mauCua = pt => { const c = mauBac(pt.k), d = mauThu(pt.b); return [c.clone().lerp(d, 0.1), d.lerp(c, 0.25)]; };
+const mauCua = pt => { const c = mauChang(pt.c), d = mauThu(pt.b); return [c.clone().lerp(d, pt.c ? 0.06 : 0.35), d.lerp(c, 0.25)]; };
 
 // ---------- bộ áo: một lưới, một chương trình shader ----------
 // Mỗi đỉnh mang a = (loại, pha, p, q). Loại: 0 vòng chân, 1 hạt bay lên, 2 quầng sau lưng, 3 vật bay quanh, 4 khí bốc quanh chân, 5 dải lụa xoắn
@@ -174,10 +177,10 @@ function chay(g, mesh, dur, f) {
 // ======================================================================
 // CÁC HÀM GAME.JS GỌI
 // ======================================================================
-/** gọi khi linh thú vừa vào cảnh. pt: { b loài, k bậc 0..8, s sao, root, model, r bán kính, h chiều cao } */
+/** gọi khi linh thú vừa vào cảnh. pt: { b loài, t cấp sao 0..20, c chặng màu 0..3, s sao đang sáng 0..5, k mức hiệu ứng (tự tính), root, model, r bán kính, h chiều cao } */
 export function gan(g, pt) {
   if (pt.model.aura) pt.model.aura.visible = false; // vòng cũ nhường chỗ cho vòng theo bậc; bậc E để trơn
-  if (!pt.k) return;
+  if (!(pt.k = mucOf(pt.t))) return;
   const R = rich(), [c, d] = mauCua(pt), m = new THREE.Mesh(hinhAo(pt.k, R), matAo()), N = m.material.uniforms, F = pt.fx = { ao: m, R, op: 1, nen: 1, doc: 0, gap: false, c, d, vet: null, spd: 0, cu: pt.pos.clone(), t: 0 };
   N.uC.value.copy(c); N.uC2.value.copy(d); N.uBac.value = pt.k; N.uSao.value = pt.s; datCo(N, pt);
   m.scale.setScalar(1 / pt.to); m.renderOrder = 1; pt.root.add(m); // shader tính theo mét nên bỏ phần phóng của thân
@@ -189,10 +192,14 @@ export function gan(g, pt) {
 const caoVet = pt => pt.h * (pt.model.flyer ? 0.62 : 0.42);
 const traiDiem = (P, pt) => { for (const p of P) p.set(pt.pos.x, pt.pos.y + caoVet(pt), pt.pos.z); };
 
+const NO = 0.88; // giây: lúc ánh sáng của lễ tiến hóa bung ra (0,42 của 2,1 giây trong mung)
+const boKen = (g, pt) => { const L = pt.ken; if (L?.cu) { g.scene.remove(L.cu.root); L.cu.M.dispose(); L.cu = null; pt.root.visible = true; } };
 /** gọi mỗi khung hình, sau khi vị trí và dáng đã cập nhật */
 export function tick(g, pt, dt) {
-  if (pt.lon) { // đột phá: thân nở dần từ cỡ bậc cũ, quá đà một chút rồi về đúng cỡ
-    const L = pt.lon; L.t += dt; const k = kep((L.t - 0.75) / 0.6, 0, 1), e = 1 - Math.pow(1 - k, 3) + Math.sin(k * Math.PI) * 0.16; pt.root.scale.setScalar(pt.to * (L.tu + (1 - L.tu) * e)); if (k >= 1) { pt.root.scale.setScalar(pt.to); pt.lon = null; }
+  if (pt.ken) { // tiến hóa: hình cũ đứng trong cột sáng tới lúc ánh sáng bung thì hình mới hiện ra, nở quá đà một chút rồi về đúng cỡ
+    const L = pt.ken; L.t += dt; const k = kep((L.t - NO) / 0.6, 0, 1);
+    if (L.cu) { L.cu.root.position.copy(pt.root.position); L.cu.root.rotation.y = pt.root.rotation.y + Math.max(0, L.t - 0.3) ** 2 * 9; L.cu.root.scale.setScalar(L.to * (1 - 0.45 * kep((L.t - 0.35) / (NO - 0.35), 0, 1))); L.cu.anim({ mode: 'idle', p: 0 }, g.t, dt, 0); pt.root.visible = false; }
+    if (L.t >= NO) { boKen(g, pt); pt.root.scale.setScalar(pt.to * (0.35 + 0.65 * (1 - Math.pow(1 - k, 3)) + Math.sin(k * Math.PI) * 0.18)); if (k >= 1) { pt.root.scale.setScalar(pt.to); pt.ken = null; } }
   }
   const F = pt.fx; if (!F) return; const N = F.ao.material.uniforms, p = pt.root.position;
   if (F.R !== rich()) { F.R = rich(); F.ao.geometry = hinhAo(pt.k, F.R); } // vừa đổi bậc hình
@@ -218,7 +225,7 @@ export function tick(g, pt, dt) {
 
 /** gọi trước khi gỡ linh thú khỏi cảnh */
 export function go(g, pt) {
-  const F = pt.fx; pt.lon = null; if (!F) return; pt.fx = null;
+  const F = pt.fx; boKen(g, pt); pt.ken = null; if (!F) return; pt.fx = null;
   pt.root.remove(F.ao); F.ao.material.dispose(); if (F.vet) { g.scene.remove(F.vet); F.vet.material.dispose(); }
 }
 
@@ -245,16 +252,16 @@ export function trung(g, pt, p, to) {
 
 /** thăng sao (t 'sao') hoặc đột phá (t 'bac', ok) ngay trong cảnh; pt là linh thú đang xuất chiến */
 export function mung(g, pt, e) {
-  const t = e.t === 'bac' ? 'bac' : 'sao', ok = !!e.ok; if (e.t === 'hoan') return;
-  const m = new THREE.Mesh(hinhLe(t), matAo()), N = m.material.uniforms, dur = t === 'sao' ? 1.25 : ok ? 2.1 : 1.5, c = ok ? mauBac(e.k) : new THREE.Color(0x8d93a8); m.renderOrder = 2;
-  N.uC.value.copy(c); N.uC2.value.copy(mauThu(pt.b)); N.uBac.value = e.k; N.uSao.value = e.s; N.uTo.value = ok ? 1 : 0; datCo(N, pt);
-  if (t === 'bac' && ok && e.k) { pt.lon = { t: 0, tu: toOf(e.k - 1, pt.model.height) / pt.to }; pt.root.scale.setScalar(pt.to * pt.lon.tu); }
+  const t = e.v === 'hoa' ? 'bac' : 'sao', ok = !!e.ok, k = mucOf(e.t); if (e.v === 'hoan') return;
+  const m = new THREE.Mesh(hinhLe(t), matAo()), N = m.material.uniforms, dur = t === 'sao' ? 1.25 : ok ? 2.1 : 1.5, c = ok ? mauChang(changOf(e.t)) : new THREE.Color(0x8d93a8); m.renderOrder = 2;
+  N.uC.value.copy(c); N.uC2.value.copy(mauThu(pt.b)); N.uBac.value = k; N.uSao.value = saoOf(e.t); N.uTo.value = ok ? 1 : 0; datCo(N, pt);
+  if (t === 'bac' && ok) { boKen(g, pt); const cu = dungPet(pt.b, e.t - 1); if (cu.model.aura) cu.model.aura.visible = false; cu.model.root.position.copy(pt.root.position); g.scene.add(cu.model.root); pt.root.visible = false; pt.ken = { t: 0, to: cu.to, cu: cu.model }; }
   let no = false; const hex = c.getHex(), hex2 = N.uC2.value.getHex(), sang = diu();
-  chay(g, m, dur, (k, N) => {
-    m.position.copy(pt.root.position); N.uK.value = k; N.uTheo.value = sang * (pt.fx ? Math.max(0.4, pt.fx.op) : 1);
-    if (!no && k > 0.42) { no = true; const p = pt.root.position, y = p.y + N.uY.value; // đúng nhịp ánh sáng bung ra
+  chay(g, m, dur, (q, N) => {
+    m.position.copy(pt.root.position); N.uK.value = q; N.uTheo.value = sang * (pt.fx ? Math.max(0.4, pt.fx.op) : 1);
+    if (!no && q > 0.42) { no = true; const p = pt.root.position, y = p.y + N.uY.value; // đúng nhịp ánh sáng bung ra
       if (!ok) g.parts.emit(p.x, y, p.z, { n: 14, col: hex, col2: 0x5a6078, spd: 2, life: 0.8, size: 0.2, grav: 4 });
-      else g.parts.emit(p.x, t === 'bac' ? y : p.y + 0.2, p.z, { n: t === 'bac' ? 14 + e.k * 3 : 8, col: hex, col2: hex2, spd: t === 'bac' ? 5 + e.k * 0.3 : 2.4, up: 3, life: t === 'bac' ? 1 : 0.6, size: t === 'bac' ? 0.24 : 0.16 }); }
+      else g.parts.emit(p.x, t === 'bac' ? y : p.y + 0.2, p.z, { n: t === 'bac' ? 14 + k * 3 : 8, col: hex, col2: hex2, spd: t === 'bac' ? 5 + k * 0.3 : 2.4, up: 3, life: t === 'bac' ? 1 : 0.6, size: t === 'bac' ? 0.24 : 0.16 }); }
   });
 }
 /** vật liệu cần dịch sẵn shader lúc tải, để lần đầu hiện không giật */

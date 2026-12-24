@@ -1,14 +1,14 @@
-// Vân Kiếm Lục — giao diện linh thú: đội hình, bộ sưu tập, đường chín bậc, thăng sao, màn đột phá, nguồn nguyên liệu
+// Vân Kiếm Lục — giao diện linh thú: đội hình, bộ sưu tập, bốn chặng sao, thăng sao, màn tiến hóa, nguồn nguyên liệu
 // Chỉ vẽ và nhận nút bấm. Giá, tỉ lệ, điều kiện lấy từ petNext (state.js) và buoc (bacpet.js). Mọi lớp CSS bắt đầu bằng pt-.
 import { BEASTS, BEAST_BY, CRAR, ROLE_NAMES, GACHA, ELEM, ZONES, MOBS, DUNGEONS, DUN_FREE, TOWER_UNLOCK } from './data.js';
-import { S, teamSlots, toggleTeam, petNext, canStar, canBac, starUp, bacUp, hoanPet, hoanNguyen, petGift, claimPetGift, saveLocal, dunLeft, dayKey } from './state.js';
-import { BAC, SAO, BAC_MAX, TRA, TANG, NGUON, HON_DUP, suc, toOf, dauOf, dauKe, buoc } from './bacpet.js';
+import { S, teamSlots, toggleTeam, petNext, canStar, canHoa, starUp, hoaUp, hoanPet, hoanNguyen, petGift, claimPetGift, saveLocal, dunLeft, dayKey } from './state.js';
+import { CHANG, SAO, T_MAX, C_MAX, TRA, TANG, NGUON, HON_DUP, suc, changOf, saoOf, tenSao, dauOf, dauKe, buoc } from './bacpet.js';
+import { hinhOf, caoPet } from './hinhpet.js';
 import { SHOP, shopLeft, tribute, thapState, bestFloor, topFloor, floorOf } from './thap.js';
 import { openMap } from './thapui.js';
-import { buildCreature } from './models.js';
 import { sfx, vib } from './audio.js';
 
-let X; // { G, modal, closeModal, openPanel, toast, fmt, beastImg(b, k), render }
+let X; // { G, modal, closeModal, openPanel, toast, fmt, beastImg(b, chặng), render }
 const $ = id => document.getElementById(id);
 const vn = (n, d = 1) => n.toFixed(d).replace('.', ',');
 const calm = () => S.set?.calm || matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -23,20 +23,21 @@ const ICON = {
   bac: svg('<ellipse cx="12" cy="12" rx="9" ry="8"/><path d="M9 9h6v6H9Z"/>'),
 };
 const UP = svg('<path d="M12 4l7 8h-4.5v8h-5v-8H5Z"/>');
-/** nhãn bậc nhỏ, dùng được ở mọi bảng */
-export const bacTag = k => `<span class="pt-bac" style="--c:${BAC[k].c}">${BAC[k].n}</span>`;
-const sao = (s, moi = 0) => `<span class="pt-sao" role="img" aria-label="${s} trên ${SAO} sao">${Array.from({ length: SAO }, (_, i) => `<i class="${i < s ? 'on' : ''}${i < s && i >= s - moi ? ' moi' : ''}" style="--i:${i - s + moi}">★</i>`).join('')}</span>`;
+/** nhãn độ hiếm của loài */
+export const hiemTag = b => `<span class="pt-bac" style="--c:${CRAR[b.r].c}">${CRAR[b.r].n}</span>`;
+/** hàng 5 sao của cấp sao t: sao màu mới thay dần sao màu cũ. moi: số sao vừa thăng, để sáng lên */
+const sao = (t, moi = 0) => { const c = changOf(t), s = saoOf(t); return `<span class="pt-sao" role="img" aria-label="${tenSao(t)}">${Array.from({ length: SAO }, (_, i) => `<i class="${i < s && i >= s - moi ? 'moi' : ''}" style="--i:${i - s + moi};color:${i < s ? CHANG[c].c : c ? CHANG[c - 1].c : '#ffffff2e'}">★</i>`).join('')}</span>`; };
 
 const CSS = `.pt-i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
 .pt-mat{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px}.pt-mat button{display:flex;align-items:center;gap:8px;min-height:52px;text-align:left;border:1px solid var(--line);border-radius:8px;background:var(--panel2);padding:6px 10px;font-size:12.5px;line-height:1.25;color:var(--dim)}.pt-mat .pt-i{width:24px;height:24px;color:var(--c)}.pt-mat b{display:block;font-size:17px;color:var(--c)}.pt-mat.ba{grid-template-columns:repeat(3,1fr)}.pt-mat.ba b{font-size:13.5px}.pt-mat.ba button{flex-direction:column;justify-content:center;gap:2px;text-align:center;padding:6px 4px}.pt-mat .on{border-color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
-.pt-bac{font:800 13px 'Be Vietnam Pro';color:var(--c)}.pt-sao{display:inline-flex;gap:1px;font-size:15px;line-height:1;vertical-align:-1px}.pt-sao i{font-style:normal;color:#ffffff2e}.pt-sao .on{color:var(--gold)}.pt-sao .moi{animation:pt-moi .5s calc(var(--i)*.12s) cubic-bezier(.2,1.6,.4,1) both}@keyframes pt-moi{from{transform:scale(2.6);opacity:0;color:#fff}}
+.pt-bac{font:800 13px 'Be Vietnam Pro';color:var(--c)}.pt-sao{display:inline-flex;gap:1px;font-size:15px;line-height:1;vertical-align:-1px}.pt-sao i{font-style:normal}.pt-sao .moi{animation:pt-moi .5s calc(var(--i)*.12s) cubic-bezier(.2,1.6,.4,1) both}@keyframes pt-moi{from{transform:scale(2.6);opacity:0;color:#fff}}
 .pt-gift{display:flex;align-items:center;gap:10px;margin-bottom:10px;border-color:var(--gold)}.pt-gift img{width:56px;height:56px;flex:none}
-.pt-bst .bc{min-height:44px}.pt-bst .st{font-size:10.5px;letter-spacing:0;white-space:nowrap}.pt-bst .pt-up{position:absolute;right:4px;top:22px;width:20px;height:20px;padding:3px;border-radius:50%;background:#1d7a55;color:#fff;fill:#fff;stroke:none}.pt-bst .r{z-index:1;text-shadow:0 1px 3px #000}.pt-trong{aspect-ratio:1;display:grid;place-items:center;font-size:12.5px;color:var(--dim)}
+.pt-bst .bc{min-height:44px}.pt-bst .st{font-size:10.5px;letter-spacing:0;white-space:nowrap}.pt-bst .st .pt-sao{font-size:11px;gap:0}.pt-bst .pt-up{position:absolute;right:4px;top:22px;width:20px;height:20px;padding:3px;border-radius:50%;background:#1d7a55;color:#fff;fill:#fff;stroke:none}.pt-bst .r{z-index:1;text-shadow:0 1px 3px #000}.pt-trong{aspect-ratio:1;display:grid;place-items:center;font-size:12.5px;color:var(--dim)}
 .pt-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.pt-chips button{min-height:44px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:transparent;font-size:13px;font-weight:600}.pt-chips .on{border-color:var(--sys);background:rgba(111,230,220,.16);color:#eafffd}.pt-chips.deu{display:grid;grid-template-columns:repeat(4,1fr)}.pt-chips.deu button{padding:4px 2px;line-height:1.15}.pt-loc{margin-bottom:10px}.pt-loc>small{display:block;margin:4px 0;color:var(--dim);font-size:12.5px}.pt-loc>:last-child{margin-bottom:0}
 .pt-bar{display:flex;align-items:center;gap:8px;margin-bottom:8px}.pt-bar .btn{min-height:44px;padding:6px 14px}
 .mb:has(.pt-acts){padding-bottom:0}.mb:has(.pt-det){width:min(800px,100%)}.pt-det{display:flex;flex-direction:column}.pt-det>div{display:contents}.pt-det .pt-xem,.pt-phu{order:1}.pt-hd h2{font-size:22px;margin:2px 0 4px}.pt-hd .tl{font-size:13px;font-weight:600}
 .pt-san{display:flex;align-items:flex-end;justify-content:center;gap:10px;height:134px;margin:8px 0;border-radius:10px;border:1px solid var(--line);background:radial-gradient(ellipse 70% 34% at 50% 88%,color-mix(in srgb,var(--c) 40%,transparent),transparent),linear-gradient(#0b2230,#081620);overflow:hidden}.pt-san figure{margin:0;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;padding-bottom:6px}.pt-san img{height:calc(var(--h)*1px);width:auto;max-width:100%;object-fit:contain;filter:drop-shadow(0 0 calc(var(--g)*1px) var(--c))}.pt-san figcaption{font-size:12.5px;line-height:1.3;color:var(--dim);white-space:nowrap}.pt-san>.pt-i{align-self:center;color:var(--dim)}
-.pt-road{display:grid;grid-template-columns:repeat(9,1fr);gap:3px}.pt-road button{position:relative;min-height:46px;padding:0;font:700 12.5px 'Be Vietnam Pro';border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--dim)}.pt-road .on{color:var(--c);border-color:color-mix(in srgb,var(--c) 60%,transparent);background:color-mix(in srgb,var(--c) 12%,transparent)}.pt-road .now{background:var(--c);border-color:var(--c);color:#0a1a27}.pt-road .sel{outline:2px solid #fff;outline-offset:1px}.pt-road .now:after{content:"";position:absolute;left:50%;bottom:5px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:#0a1a27}
+.pt-road{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.pt-road button{position:relative;padding:4px 2px 5px;border-radius:8px;border:1px solid color-mix(in srgb,var(--c) 35%,transparent);background:rgba(0,0,0,.22);color:var(--dim);font-size:11px;line-height:1.25}.pt-road img{display:block;width:100%;height:58px;object-fit:contain;filter:brightness(.45) saturate(.6)}.pt-road .on img{filter:none}.pt-road b{display:block;color:var(--c);font-size:11px;letter-spacing:-.5px}.pt-road .on{background:color-mix(in srgb,var(--c) 12%,transparent)}.pt-road .now{border-color:var(--c);box-shadow:0 0 0 1px var(--c) inset}.pt-road .sel{outline:2px solid #fff;outline-offset:1px}
 .pt-xem{margin-top:8px;padding:8px 10px;border-left:3px solid var(--c);background:rgba(0,0,0,.24);border-radius:0 8px 8px 0;font-size:13px;line-height:1.5}.pt-xem b{color:var(--c)}
 .pt-buoc{padding:10px;border-color:var(--gold);margin-bottom:8px!important}.pt-buoc h3{margin:0 0 4px;font:700 16px/1.3 'Be Vietnam Pro',system-ui,sans-serif}.pt-doi{font-size:13.5px;line-height:1.5}.pt-doi s{color:var(--dim);text-decoration:none}
 .pt-cost{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}.pt-cost span{display:inline-flex;align-items:center;gap:4px;padding:4px 6px;border-radius:6px;background:rgba(0,0,0,.3);font-size:12.5px}.pt-cost .pt-i{width:16px;height:16px;color:var(--c)}.pt-cost .thieu{color:#ff9a8a;box-shadow:0 0 0 1px #ff9a8a66 inset}
@@ -58,26 +59,21 @@ export function initPetUi(x) { X = x; const s = document.createElement('style');
 
 /** có việc làm được ngay với đội đang xuất chiến, hoặc có quà chưa nhận */
 export const petDot = () => S.team.some(nangDuoc) || !!petGift();
-const nangDuoc = id => canStar(id) || canBac(id);
+const nangDuoc = id => canStar(id) || canHoa(id);
 
-/** chỉ số cộng khi xuất chiến ở bậc k, sao s */
-export function beastStat(b, k, s) {
-  const v = suc(CRAR[b.r], k, s).b * 100;
+/** chỉ số cộng khi xuất chiến ở cấp sao t */
+export function beastStat(b, t) {
+  const v = suc(CRAR[b.r], t).b * 100;
   return { atk: `Công +${vn(v)}%`, hp: `Sinh lực +${vn(v * 1.4)}%`, def: `Phòng +${vn(v * 1.6)}%`, crit: `Bạo kích +${vn(v * 0.35)}%, ST bạo +${vn(v * 0.8)}%`,
     mix: `Công +${vn(v * 0.7)}%, Sinh lực +${vn(v * 0.7)}%`, gold: `Bạc +${vn(v * 3, 0)}%, Phòng +${vn(v * 0.8)}%`, all: `Công, Sinh lực, Phòng +${vn(v * 0.6)}%, Bạo kích +${vn(v * 0.15)}%` }[b.st];
 }
-const don = (b, k, s) => Math.round(suc(CRAR[b.r], k, s).d * 100) + '%';
-// chiều cao thật trong cảnh ở bậc E, cùng tỉ lệ dựng với game.js attachPets
-const CAO_E = new Map();
-function cao(b, k) {
-  if (!CAO_E.has(b.id)) { const m = buildCreature(b.arch, { ...b.look, bac: 0 }, b.arch === 'serpent' ? 0.55 : 0.85); CAO_E.set(b.id, m.height); m.M.dispose(); }
-  const h = CAO_E.get(b.id); return h * toOf(k, h);
-}
+const don = (b, t) => Math.round(suc(CRAR[b.r], t).d * 100) + '%';
+const chOf = id => changOf(S.beasts[id]?.t || 0);
 // ảnh trong bộ sưu tập: vẽ dần ở nhịp rảnh để mở bảng không khựng
 const DA_VE = new Map(), TRONG = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 let veT = 0;
-const anh = (b, k = S.beasts[b.id]?.k || 0) => { const c = b.id + '_' + k; if (!DA_VE.has(c)) DA_VE.set(c, X.beastImg(b, k)); return DA_VE.get(c); };
-const imgTag = b => { const c = b.id + '_' + (S.beasts[b.id]?.k || 0), co = DA_VE.has(c); if (!co) veT ||= setTimeout(veDan, 0); return `<img ${co ? '' : `data-cho="${b.id}"`} src="${co ? DA_VE.get(c) : TRONG}" alt="">`; };
+const anh = (b, k = chOf(b.id)) => { const c = b.id + '_' + k; if (!DA_VE.has(c)) DA_VE.set(c, X.beastImg(b, k)); return DA_VE.get(c); };
+const imgTag = b => { const c = b.id + '_' + chOf(b.id), co = DA_VE.has(c); if (!co) veT ||= setTimeout(veDan, 0); return `<img ${co ? '' : `data-cho="${b.id}"`} src="${co ? DA_VE.get(c) : TRONG}" alt="">`; };
 function veDan() {
   veT = 0; const t0 = performance.now();
   for (const i of document.querySelectorAll('img[data-cho]')) { if (performance.now() - t0 > 10) { veT = setTimeout(veDan, 16); return; } i.src = anh(BEAST_BY[i.dataset.cho]); i.removeAttribute('data-cho'); }
@@ -86,13 +82,13 @@ function veDan() {
 // ======================================================================
 // Bảng Linh thú
 // ======================================================================
-const loc = { co: 'all', r: null, el: null, ro: null, xep: 'bac', mo: false };
+const loc = { co: 'all', r: null, el: null, ro: null, xep: 'sao', mo: false };
 const CO = [['all', 'Tất cả', () => true], ['own', 'Đang có', b => S.beasts[b.id]], ['up', 'Nâng được', b => nangDuoc(b.id)], ['no', 'Chưa có', b => !S.beasts[b.id]]];
-const hang = b => { const o = S.beasts[b.id]; return o ? o.k * SAO + o.s : -1; };
-const XEP = [['bac', 'Bậc và sao', (a, b) => hang(b) - hang(a) || b.r - a.r], ['tu', 'Tư chất', (a, b) => b.r - a.r || hang(b) - hang(a)], ['don', 'Sát thương', (a, b) => dmg(b) - dmg(a) || b.r - a.r]];
-const dmg = b => { const o = S.beasts[b.id]; return o ? suc(CRAR[b.r], o.k, o.s).d : -1; };
+const hang = b => { const o = S.beasts[b.id]; return o ? o.t : -1; };
+const XEP = [['sao', 'Cấp sao', (a, b) => hang(b) - hang(a) || b.r - a.r], ['tu', 'Độ hiếm', (a, b) => b.r - a.r || hang(b) - hang(a)], ['don', 'Sát thương', (a, b) => dmg(b) - dmg(a) || b.r - a.r]];
+const dmg = b => { const o = S.beasts[b.id]; return o ? suc(CRAR[b.r], o.t).d : -1; };
 const NHOM = [
-  ['r', 'Tư chất', CRAR.map((r, i) => [i, r.n])],
+  ['r', 'Độ hiếm', CRAR.map((r, i) => [i, r.n])],
   ['el', 'Hệ', [...Object.keys(ELEM).filter(e => BEASTS.some(b => b.el === e)).map(e => [e, ELEM[e].n]), ['0', 'Không hệ']]],
   ['ro', 'Vai trò', Object.entries({ ...ROLE_NAMES, burst: 'Bộc phá', slow: 'Làm chậm' })],
 ];
@@ -100,7 +96,7 @@ const hop = b => CO.find(c => c[0] === loc.co)[2](b) && (loc.r === null || b.r =
 const mats = (chon, ds = ['hon', 'da']) => `<div class="pt-mat ${ds.length > 2 ? 'ba' : ''}">${ds.map(c => `<button data-nguon="${c}" class="${chon === c ? 'on' : ''}" ${chon ? `aria-pressed="${chon === c}"` : ''} style="--c:${MAU[c]}">${ICON[c]}<span>${TEN[c]}<b>${X.fmt(co(c))}</b></span></button>`).join('')}</div>`;
 function card(b) {
   const o = S.beasts[b.id], t = S.team.includes(b.id);
-  return `<button class="bc ${o ? '' : 'no'} ${t ? 'team' : ''}" data-id="${b.id}" style="border-color:${o ? BAC[o.k].c : ''}">${o ? `<span class="r" style="color:${BAC[o.k].c}">${BAC[o.k].n}</span>` : ''}${t ? '<span class="tm">Xuất</span>' : ''}${o && nangDuoc(b.id) ? `<span aria-label="Nâng được">${UP.replace('pt-i', 'pt-up')}</span>` : ''}${imgTag(b)}<div class="n">${b.n}</div><div class="st">${o ? '★'.repeat(o.s) : 'Chưa có'}</div></button>`;
+  return `<button class="bc ${o ? '' : 'no'} ${t ? 'team' : ''}" data-id="${b.id}" style="border-color:${o ? CRAR[b.r].c : ''}"><span class="r" style="color:${CRAR[b.r].c}">${CRAR[b.r].n}</span>${t ? '<span class="tm">Xuất</span>' : ''}${o && nangDuoc(b.id) ? `<span aria-label="Nâng được">${UP.replace('pt-i', 'pt-up')}</span>` : ''}${imgTag(b)}<div class="n">${b.n}</div><div class="st">${!o ? 'Chưa có' : o.t ? sao(o.t) : '0 sao'}</div></button>`;
 }
 export function pBeast(pb) {
   const slots = teamSlots(), own = Object.keys(S.beasts), g = petGift(), dau = own.reduce((a, id) => a + dauOf(S.beasts[id].n), 0);
@@ -130,10 +126,10 @@ const boLoc = () => Object.assign(loc, { co: 'all', r: null, el: null, ro: null 
 // ======================================================================
 // Bảng của một linh thú
 // ======================================================================
-/** thăng liền tới 5 sao hoặc hết Thú Hồn: { n: số sao, hon: tổng giá } */
+/** thăng liền tới hết 5 sao của màu này hoặc hết nguyên liệu: { n: số sao, hon, da: tổng giá } */
 function nhieuSao(id) {
-  const o = S.beasts[id], r = { n: 0, hon: 0 };
-  for (let s = o.s; s < SAO; s++) { const x = buoc({ ...o, s }); if (r.hon + x.hon > S.hon) break; r.n++; r.hon += x.hon; }
+  const o = S.beasts[id], r = { n: 0, hon: 0, da: 0 };
+  for (let t = o.t; ; t++) { const x = buoc({ ...o, t }); if (x.v !== 'sao' || r.hon + x.hon > S.hon || r.da + x.da > S.da) break; r.n++; r.hon += x.hon; r.da += x.da; }
   return r;
 }
 /** đủ thì chỉ ghi giá; thiếu, hoặc ro, thì ghi đang có trên cần có */
@@ -143,28 +139,27 @@ function tiLe(o, n) {
   const ls = Array.from({ length: n.sure }, (_, i) => buoc({ ...o, f: i }).p);
   return `<div class="pt-ti"><span class="pt-p">${n.p}%</span><div>Tỉ lệ thành công lần này<div class="muted">${n.sure > 1 ? n.lan >= n.sure ? `Lần thử ${n.lan}, chắc chắn thành` : `Lần thử ${n.lan}, lần ${n.sure} chắc chắn` : 'Chắc chắn thành ngay lần đầu'}</div></div></div>
     ${n.sure > 1 ? `<div class="pt-lan" role="img" aria-label="Tỉ lệ từng lần: ${ls.map((p, i) => `lần ${i + 1} ${p}%`).join(', ')}">${ls.map((p, i) => `<i class="${i + 1 < n.lan ? 'hut' : i + 1 === n.lan ? 'nay' : ''} ${p === 100 ? 'chac' : ''}">${p}</i>`).join('')}</div>` : ''}
-    ${n.p < 100 ? `<div class="pt-mat-hut">Nếu hụt: mất ${X.fmt(n.da)} Hóa Hình Thạch và ${X.fmt(n.bac)} Bạc. <em>Không tụt bậc, không mất sao, lần sau tỉ lệ ${buoc({ ...o, f: (o.f || 0) + 1 }).p}%.</em></div>` : ''}`;
+    ${n.p < 100 ? `<div class="pt-mat-hut">Nếu hụt: mất ${X.fmt(n.da)} Hóa Hình Thạch và ${X.fmt(n.bac)} Bạc. <em>Không mất sao, lần sau tỉ lệ ${buoc({ ...o, f: (o.f || 0) + 1 }).p}%.</em></div>` : ''}`;
 }
-/** xem: bậc đang xem trên đường chín bậc; moi: số sao vừa thăng, để sáng lên */
+/** xem: chặng màu đang xem; moi: số sao vừa thăng, để sáng lên */
 export function openPet(id, xem, moi = 0) {
-  const b = BEAST_BY[id], o = S.beasts[id], r = CRAR[b.r], k = o?.k || 0, s = o?.s || 1, n = o && petNext(id), h = o && hoanPet(id), ke = o && dauKe(o.n), len = n && n.t !== 'max';
-  const v = xem ?? Math.min(BAC_MAX, k + 1), B = BAC[v], nh = n?.t === 'sao' ? nhieuSao(id) : null, sau = len && (n.t === 'sao' ? [k, s + 1] : [k + 1, 1]), vat = len && n.thieu.find(c => c !== 'lv');
-  const cH = Math.max(cao(b, k), cao(b, v)), khung = innerHeight <= 520 ? 74 : innerWidth >= 700 ? 145 : 92, hinh = (i, t) => `<figure style="--c:${BAC[i].c};--h:${Math.round(khung * cao(b, i) / cH)};--g:${i * 1.6}"><img src="${anh(b, i)}" alt=""><figcaption>${t} ${bacTag(i)} · cao ${vn(cao(b, i), 2)} m</figcaption></figure>`;
-  const dt = v > k && v > 0 ? buoc({ k: v - 1, s: SAO, f: 0 }) : null;
-  const y = $('mb').querySelector(`.pt-det[data-pet="${id}"]`) ? $('mb').scrollTop : 0;
+  const b = BEAST_BY[id], o = S.beasts[id], r = CRAR[b.r], t = o?.t || 0, c = changOf(t), n = o && petNext(id), h = o && hoanPet(id), ke = o && dauKe(o.n), len = n && n.v !== 'max';
+  const v = xem ?? (n?.v === 'hoa' ? c + 1 : c), B = CHANG[v], tv = v === c ? t : v < c ? v * SAO + SAO : v * SAO + 1, nh = n?.v === 'sao' ? nhieuSao(id) : null, vat = len && n.thieu.find(x => x !== 'lv');
+  const cH = Math.max(caoPet(b, t), caoPet(b, tv)), khung = innerHeight <= 520 ? 74 : innerWidth >= 700 ? 145 : 92, hinh = (q, ten) => { const k = changOf(q); return `<figure style="--c:${CHANG[k].c};--h:${Math.round(khung * caoPet(b, q) / cH)};--g:${k * 3}"><img src="${anh(b, k)}" alt=""><figcaption>${ten} · cao ${vn(caoPet(b, q), 2)} m</figcaption></figure>`; };
+  const dt = v > c ? buoc({ t: v * SAO, f: 0 }) : null, y = $('mb').querySelector(`.pt-det[data-pet="${id}"]`) ? $('mb').scrollTop : 0;
   X.modal(`<div class="pt-det" data-pet="${id}"><div>
-      <div class="pt-hd"><div class="tl" style="color:${r.c}">Tư chất ${r.n} · ${ROLE_NAMES[b.ro]}${b.el ? ` · Hệ ${ELEM[b.el].n}` : ''}</div><h2>${b.n}</h2><div>${o ? `Bậc ${bacTag(k)} ${sao(s, moi)}` : '<span class="muted">Chưa sở hữu</span>'}</div></div>
-      <div class="pt-san" style="--c:${B.c}">${v === k ? hinh(k, o ? 'Nay' : 'Bậc') : hinh(k, o ? 'Nay' : 'Bậc') + svg('<path d="M5 12h13M13 6l6 6-6 6"/>') + hinh(v, 'Bậc')}</div>
-      <div class="pt-road" role="group" aria-label="Đường chín bậc">${BAC.map((c, i) => `<button data-xem="${i}" class="${o && i < k ? 'on' : o && i === k ? 'now' : ''} ${i === v ? 'sel' : ''}" aria-pressed="${i === v}" style="--c:${c.c}">${c.n}</button>`).join('')}</div>
-      <div class="pt-xem" style="--c:${B.c}"><b>Bậc ${B.n}${o && v === k ? ' (hiện tại)' : ''}</b> · to gấp ${vn(cao(b, v) / cao(b, 0), 2)} lần bậc E<br>${v === k && o ? `${s} sao` : '1 sao'}: ${beastStat(b, v, v === k ? s : 1)}, mỗi đòn ${don(b, v, v === k ? s : 1)} Công${dt ? `<div class="muted">Lên bậc này: cấp ${dt.lv}, ${dt.da} Hóa Hình Thạch, ${X.fmt(dt.bac)} Bạc, tỉ lệ lần đầu ${dt.p}%, chắc chắn ở lần ${dt.sure}</div>` : ''}</div>
+      <div class="pt-hd"><div class="tl">Độ hiếm ${hiemTag(b)} · ${ROLE_NAMES[b.ro]}${b.el ? ` · Hệ ${ELEM[b.el].n}` : ''}</div><h2>${hinhOf(b, c).n}</h2><div>${o ? `${sao(t, moi)} <span class="muted">${tenSao(t)}${c && hinhOf(b, c).n !== b.n ? ` · gốc ${b.n}` : ''}</span>` : '<span class="muted">Chưa sở hữu</span>'}</div></div>
+      <div class="pt-san" style="--c:${B.c}">${v === c ? hinh(t, o ? 'Nay' : 'Lúc đầu') : hinh(t, o ? 'Nay' : 'Lúc đầu') + svg('<path d="M5 12h13M13 6l6 6-6 6"/>') + hinh(tv, `Sao ${B.n}`)}</div>
+      <div class="pt-road" role="group" aria-label="Bốn hình theo màu sao">${CHANG.map((C, i) => `<button data-xem="${i}" class="${o && i <= c ? 'on' : ''} ${o && i === c ? 'now' : ''} ${i === v ? 'sel' : ''}" aria-pressed="${i === v}" aria-label="Hình sao ${C.n}" style="--c:${C.c}"><img src="${anh(b, i)}" alt=""><b>★★★★★</b>${i ? `Sao ${C.n}` : 'Sao thường'}</button>`).join('')}</div>
+      <div class="pt-xem" style="--c:${B.c}"><b>${hinhOf(b, v).n}</b> · to gấp ${vn(caoPet(b, tv) / caoPet(b, 0), 2)} lần lúc đầu<br>Lúc ${tenSao(tv)}: ${beastStat(b, tv)}, mỗi đòn ${don(b, tv)} Công${dt ? `<div class="muted">Tiến hóa tới đây: đủ ${v > 1 ? tenSao(v * SAO) : '5 sao thường'}, cấp ${dt.lv}, ${dt.da} Hóa Hình Thạch, ${X.fmt(dt.bac)} Bạc, tỉ lệ lần đầu ${dt.p}%, chắc chắn ở lần ${dt.sure}</div>` : ''}</div>
     </div><div>
-      ${len ? `<div class="card pt-buoc" style="margin-top:8px"><h3>${n.t === 'sao' ? `Thăng lên ${s + 1} sao` : `Đột phá lên bậc ${BAC[k + 1].n}`}</h3><div class="pt-doi"><s>${beastStat(b, k, s)}, mỗi đòn ${don(b, k, s)}</s><br><b>${beastStat(b, ...sau)}, mỗi đòn ${don(b, ...sau)}</b></div>
-        ${gia(n)}${n.t === 'bac' ? tiLe(o, n) : `<div class="muted" style="margin-top:6px">Thăng sao luôn thành công. Đủ ${SAO} sao thì ${BAC[k + 1] ? `đột phá được lên bậc ${BAC[k + 1].n}` : 'đạt đỉnh'}.</div>`}</div>` : o ? '<div class="card pt-buoc" style="margin-top:8px"><h3>Đã đạt đỉnh UR 5 sao</h3><div class="muted">Linh thú này không còn bậc hay sao để nâng.</div></div>'
-        : '<div class="card pt-buoc" style="margin-top:8px"><h3>Chưa sở hữu</h3><div class="muted">Triệu hồi tại Linh Thú Các. Linh thú mới bắt đầu ở bậc E 1 sao.</div></div>'}
+      ${len ? `<div class="card pt-buoc" style="margin-top:8px"><h3>${n.v === 'sao' ? `Thăng lên ${tenSao(t + 1)}` : `Tiến hóa sang sao ${CHANG[c + 1].n}`}</h3><div class="pt-doi">${n.v === 'hoa' ? `Biến thành <b style="color:${CHANG[c + 1].c}">${hinhOf(b, c + 1).n}</b><br>` : ''}<s>${beastStat(b, t)}, mỗi đòn ${don(b, t)}</s><br><b>${beastStat(b, t + 1)}, mỗi đòn ${don(b, t + 1)}</b></div>
+        ${gia(n)}${n.v === 'hoa' ? tiLe(o, n) : `<div class="muted" style="margin-top:6px">Thăng sao luôn thành công. ${c < C_MAX ? `Đủ ${SAO} sao thì tiến hóa sang sao ${CHANG[c + 1].n}, đổi hẳn ngoại hình.` : `Đủ ${SAO} sao vàng là đạt đỉnh.`}</div>`}</div>` : o ? '<div class="card pt-buoc" style="margin-top:8px"><h3>Đã đạt đỉnh 5 sao vàng</h3><div class="muted">Linh thú này không còn sao để nâng.</div></div>'
+        : '<div class="card pt-buoc" style="margin-top:8px"><h3>Chưa sở hữu</h3><div class="muted">Triệu hồi tại Linh Thú Các, rồi nâng sao để tiến hóa.</div></div>'}
       ${o ? `<div class="card pt-phu" style="margin:8px 0 0"><div class="muted">Sưu tập ${dauOf(o.n)}/6 dấu${ke ? `, ${o.n}/${ke} bản sao tới dấu sau` : ''}.</div>${h ? `<div class="row" style="margin-top:6px"><span class="muted grow">Hoàn nguyên để lấy lại ${Math.round(TRA * 100)}% nguyên liệu.</span><button class="btn ghost" data-a="hoan">Hoàn nguyên</button></div>` : ''}</div>` : ''}
     </div></div>
     <div class="acts pt-acts">${!o ? '<button class="btn gold" data-a="gacha">Đi triệu hồi</button>' : `${!len ? '' : vat ? `<button class="btn gold" data-a="tim" data-c="${vat}">Tìm ${TEN[vat]}<small>còn thiếu ${X.fmt(n[vat] - co(vat))}</small></button>` : n.thieu.length ? `<button class="btn gold" disabled>Cần cấp ${n.lv}</button>`
-      : n.t === 'bac' ? `<button class="btn gold" data-a="bac">Đột phá<small>tỉ lệ ${n.p}%</small></button>` : `<button class="btn ${nh.n > 1 ? '' : 'gold'}" data-a="sao" data-n="1">Thăng 1 sao<small>${X.fmt(n.hon)} Thú Hồn</small></button>${nh.n > 1 ? `<button class="btn gold" data-a="sao" data-n="${nh.n}">Thăng ${nh.n} sao<small>${X.fmt(nh.hon)} Thú Hồn</small></button>` : ''}`}<button class="btn nho" data-a="team">${S.team.includes(id) ? 'Cho nghỉ' : 'Xuất chiến'}</button>`}<button class="btn ghost nho" data-a="close">Đóng</button></div>`, true);
+      : n.v === 'hoa' ? `<button class="btn gold" data-a="hoa">Tiến hóa<small>tỉ lệ ${n.p}%</small></button>` : `<button class="btn ${nh.n > 1 ? '' : 'gold'}" data-a="sao" data-n="1">Thăng 1 sao<small>${X.fmt(n.hon)} Thú Hồn</small></button>${nh.n > 1 ? `<button class="btn gold" data-a="sao" data-n="${nh.n}">Thăng ${nh.n} sao<small>${X.fmt(nh.hon)} Thú Hồn</small></button>` : ''}`}<button class="btn nho" data-a="team">${S.team.includes(id) ? 'Cho nghỉ' : 'Xuất chiến'}</button>`}<button class="btn ghost nho" data-a="close">Đóng</button></div>`, true);
   $('mb').scrollTop = y;
   $('mb').onclick = e => {
     const el = e.target.closest('button'); if (!el || el.disabled) return; const { a, xem: x } = el.dataset;
@@ -173,44 +168,44 @@ export function openPet(id, xem, moi = 0) {
     if (a === 'gacha') { X.closeModal(); return X.openPanel('gacha', 'beast'); }
     if (a === 'tim') return openNguon(el.dataset.c, id);
     if (a === 'hoan') return hoiHoan(id, h);
-    if (a === 'bac') return dotPha(id);
-    if (a === 'sao') { let d = 0; while (d < +el.dataset.n && starUp(id)) d++; if (!d) return; saveLocal(); X.toast(`${b.n} lên ${S.beasts[id].s} sao`); X.render(); return openPet(id, undefined, d); }
+    if (a === 'hoa') return tienHoa(id);
+    if (a === 'sao') { let d = 0; while (d < +el.dataset.n && starUp(id)) d++; if (!d) return; saveLocal(); X.toast(`${b.n} lên ${tenSao(S.beasts[id].t)}`); X.render(); return openPet(id, undefined, d); }
     if (a === 'team') { if (!toggleTeam(id)) return X.toast('Đã đầy ô xuất chiến. Cho một linh thú nghỉ trước.'); saveLocal(); X.render(); openPet(id, xem); }
   };
 }
 function hoiHoan(id, h) {
-  const g = S.beasts[id].g || [0, 1];
-  X.modal(`<h2>Hoàn nguyên ${BEAST_BY[id].n}?</h2><p>Linh thú về bậc ${BAC[g[0]].n} ${g[1]} sao. Bạn nhận lại ${Math.round(TRA * 100)}% nguyên liệu đã dùng: ${X.fmt(h.hon)} Thú Hồn và ${X.fmt(h.da)} Hóa Hình Thạch. Bạc không hoàn lại.</p><div class="acts"><button class="btn ghost" data-a="no">Hủy</button><button class="btn red" data-a="ok">Hoàn nguyên</button></div>`);
+  const g = S.beasts[id].g || 0;
+  X.modal(`<h2>Hoàn nguyên ${BEAST_BY[id].n}?</h2><p>Linh thú về ${g ? tenSao(g) : '0 sao'}. Bạn nhận lại ${Math.round(TRA * 100)}% nguyên liệu đã dùng: ${X.fmt(h.hon)} Thú Hồn và ${X.fmt(h.da)} Hóa Hình Thạch. Bạc không hoàn lại.</p><div class="acts"><button class="btn ghost" data-a="no">Hủy</button><button class="btn red" data-a="ok">Hoàn nguyên</button></div>`);
   $('mb').onclick = e => { const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return; if (a === 'ok') { hoanNguyen(id); X.render(); } openPet(id); };
 }
 
 // ======================================================================
-// Màn đột phá: kết quả đã có và đã lưu trước khi diễn, nên bỏ qua hay tắt máy giữa chừng không đổi gì
+// Màn tiến hóa: kết quả đã có và đã lưu trước khi diễn, nên bỏ qua hay tắt máy giữa chừng không đổi gì
 // ======================================================================
-const DIEN = 1900, KEU = 450; // ms: độ dài màn diễn (chạm để bỏ qua), tiếng đột phá có đoạn dâng dài chừng này trước khi vỡ kết quả
+const DIEN = 1900, KEU = 450; // ms: độ dài màn diễn (chạm để bỏ qua), tiếng tiến hóa có đoạn dâng dài chừng này trước khi vỡ kết quả
 let le = null, leT = 0, keuT = 0;
 function dongLe(id) { clearTimeout(leT); clearTimeout(keuT); removeEventListener('keydown', chanPhim, true); le?.remove(); le = null; X.render(); openPet(id); }
-// phím không được lọt xuống game khi màn đột phá đang mở
+// phím không được lọt xuống game khi màn tiến hóa đang mở
 function chanPhim(e) { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); (le.querySelector('[data-a=xong]') || le).click(); } }
-function dotPha(id) {
-  const b = BEAST_BY[id], o = S.beasts[id], k = o.k, truoc = [k, o.s], p = petNext(id)?.p, v = bacUp(id); if (!v) return;
-  const C = BAC[k + 1], w = i => Math.round(Math.max(38, 92 * cao(b, i) / cao(b, k + 1)));
-  if (!le) { le = document.createElement('div'); le.setAttribute('role', 'dialog'); le.setAttribute('aria-label', 'Đột phá linh thú'); le.tabIndex = -1; $('app').append(le); addEventListener('keydown', chanPhim, true); }
+function tienHoa(id) {
+  const b = BEAST_BY[id], t = S.beasts[id].t, c = changOf(t), p = petNext(id)?.p, v = hoaUp(id); if (!v) return;
+  const C = CHANG[c + 1], w = q => Math.round(Math.max(48, 92 * caoPet(b, q) / caoPet(b, t + 1))), cu = hinhOf(b, c).n, moiTen = hinhOf(b, c + 1).n;
+  if (!le) { le = document.createElement('div'); le.setAttribute('role', 'dialog'); le.setAttribute('aria-label', 'Tiến hóa linh thú'); le.tabIndex = -1; $('app').append(le); addEventListener('keydown', chanPhim, true); }
   le.className = 'pt-le tu'; le.style.setProperty('--c', C.c); le.style.setProperty('--t', DIEN + 'ms'); le.scrollTop = 0;
-  le.innerHTML = `<div class="in"><div class="pt-tr"><i class="v"></i><i class="v"></i>${Array.from({ length: 14 }, (_, i) => `<i class="pt-hat" style="--a:${i * 360 / 14 + (i % 3) * 7}deg;--d:${(i * 5 % 14) / 14}"></i>`).join('')}<img src="${anh(b, k)}" alt="" style="--w:${w(k)}"></div>
-    <div class="pt-kq" aria-live="polite"><h2>${b.n} đang đột phá</h2><p>Bậc ${bacTag(k)} lên ${bacTag(k + 1)} · tỉ lệ ${p}%</p><p class="muted">Chạm để bỏ qua</p></div></div>`;
-  le.focus({ preventScroll: true }); const moi = anh(b, v.k); let hien = 0, daKeu = 0;
-  const keu = () => { clearTimeout(keuT); if (!daKeu) { daKeu = 1; sfx(v.ok ? 'petBac' : 'petHut', v.k); if (v.ok) vib('level'); } };
+  le.innerHTML = `<div class="in"><div class="pt-tr"><i class="v"></i><i class="v"></i>${Array.from({ length: 14 }, (_, i) => `<i class="pt-hat" style="--a:${i * 360 / 14 + (i % 3) * 7}deg;--d:${(i * 5 % 14) / 14}"></i>`).join('')}<img src="${anh(b, c)}" alt="" style="--w:${w(t)}"></div>
+    <div class="pt-kq" aria-live="polite"><h2>${cu} đang tiến hóa</h2><p>Sang sao ${C.n} · tỉ lệ ${p}%</p><p class="muted">Chạm để bỏ qua</p></div></div>`;
+  le.focus({ preventScroll: true }); const moi = anh(b, c + 1); let hien = 0, daKeu = 0;
+  const keu = () => { clearTimeout(keuT); if (!daKeu) { daKeu = 1; sfx(v.ok ? 'petBac' : 'petHut', 2 + c * 3); if (v.ok) vib('level'); } };
   const lo = () => {
     if (hien) return; hien = performance.now(); clearTimeout(leT); const n = petNext(id), du = !n.thieu.length;
-    le.classList.replace('tu', v.ok ? 'ok' : 'hut'); if (v.ok) { const i = le.querySelector('img'); i.src = moi; i.style.setProperty('--w', w(v.k)); }
-    le.querySelector('.pt-kq').innerHTML = v.ok ? `<div class="pt-lon">${C.n}</div><h2>Đột phá thành công</h2><p>Cao ${vn(cao(b, k), 2)} m lên <b>${vn(cao(b, v.k), 2)} m</b></p><p>${beastStat(b, ...truoc)}<br><b>${beastStat(b, v.k, v.s)}</b></p><div class="acts"><button class="btn gold" data-a="xong">Xong</button></div>`
-      : `<h2>Đột phá hụt</h2><p>${b.n} vẫn ở bậc ${bacTag(k)} ${truoc[1]} sao.</p><p>Lần thử ${n.lan} có tỉ lệ <b style="color:var(--gold)">${n.p}%</b>${n.lan >= n.sure ? ', chắc chắn thành' : `, lần ${n.sure} chắc chắn thành`}.</p>${gia(n, 1).replace('pt-cost"', 'pt-cost" style="justify-content:center"')}<div class="acts"><button class="btn ghost" data-a="xong">Để sau</button>${du ? `<button class="btn gold" data-a="lai">Thử lại<small>tỉ lệ ${n.p}%</small></button>` : `<button class="btn gold" data-a="tim" data-c="${n.thieu.find(c => c !== 'lv')}">Tìm ${TEN[n.thieu.find(c => c !== 'lv')]}</button>`}</div>`;
+    le.classList.replace('tu', v.ok ? 'ok' : 'hut'); if (v.ok) { const i = le.querySelector('img'); i.src = moi; i.style.setProperty('--w', w(t + 1)); }
+    le.querySelector('.pt-kq').innerHTML = v.ok ? `<div class="pt-lon" style="font-size:32px">${moiTen}</div><h2 style="font-size:20px">Tiến hóa thành công</h2><p>${sao(t + 1, 1)}</p><p>Cao ${vn(caoPet(b, t), 2)} m lên <b>${vn(caoPet(b, t + 1), 2)} m</b></p><p>${beastStat(b, t)}<br><b>${beastStat(b, t + 1)}</b></p><div class="acts"><button class="btn gold" data-a="xong">Xong</button></div>`
+      : `<h2>Tiến hóa hụt</h2><p>${cu} vẫn giữ ${tenSao(t)}.</p><p>Lần thử ${n.lan} có tỉ lệ <b style="color:var(--gold)">${n.p}%</b>${n.lan >= n.sure ? ', chắc chắn thành' : `, lần ${n.sure} chắc chắn thành`}.</p>${gia(n, 1).replace('pt-cost"', 'pt-cost" style="justify-content:center"')}<div class="acts"><button class="btn ghost" data-a="xong">Để sau</button>${du ? `<button class="btn gold" data-a="lai">Thử lại<small>tỉ lệ ${n.p}%</small></button>` : `<button class="btn gold" data-a="tim" data-c="${n.thieu.find(c => c !== 'lv')}">Tìm ${TEN[n.thieu.find(c => c !== 'lv')]}</button>`}</div>`;
     keu();
   };
   le.onclick = e => {
     if (!hien) return lo(); if (performance.now() - hien < 350) return; // chạm đúp để bỏ qua không được bấm nhầm nút vừa hiện
-    const el = e.target.closest('button'), a = el?.dataset.a; if (a === 'xong') dongLe(id); else if (a === 'lai') dotPha(id); else if (a === 'tim') { const c = el.dataset.c; dongLe(id); openNguon(c, id); }
+    const el = e.target.closest('button'), a = el?.dataset.a; if (a === 'xong') dongLe(id); else if (a === 'lai') tienHoa(id); else if (a === 'tim') { const c = el.dataset.c; dongLe(id); openNguon(c, id); }
   };
   clearTimeout(leT); if (calm()) lo(); else { leT = setTimeout(lo, DIEN); keuT = setTimeout(keu, DIEN - KEU); }
 }

@@ -684,4 +684,8 @@ function serpent(L, K) {
 
 const DUNG = { quad, biped, flyer, blob, spider, serpent };
 /** Dựng một linh thú theo dáng arch và bảng màu L; M là bộ vật liệu của con vật. L.bac (0..8, thiếu thì coi là E) chọn nấc hình; khối dùng chung theo nấc, không theo bậc */
-export const buildLinh = (arch, L, M) => { const { size, bac, ...k } = L, n = nacOf(bac); if (size >= 0.8) k.to = 1; return DUNG[arch](L, new Kit(arch + JSON.stringify(k) + (n ? '#' + n : ''), M, n)); };
+export const buildLinh = (arch, L, M) => { if (arch === 'hinh') return L.dung(L, new Kit('hinh:' + L.khoa, M)); const { size, bac, ...k } = L, n = nacOf(bac); if (size >= 0.8) k.to = 1; return DUNG[arch](L, new Kit(arch + JSON.stringify(k) + (n ? '#' + n : ''), M, n)); };
+/** đồ nghề cho các tệp hinh-*.js vẽ hình tiến hóa */
+export const TO = { THREE, V3, TAU, DA, TRON, KIM, LONG, VU, VAY, cl, sm, gs, C, mix, dark, BALL, BEAD, OCT, LENS, loft, headP, headG, plate, feather, eye, tuft, flame, cong, chuan, cheo, huong, sac, cham, tua, sung, ngoc, tinh, giap, vong, dai, van, canh, mien };
+/** dựng bằng thân có sẵn (quad, flyer, blob, serpent, spider, biped) với màu và tỉ lệ khác; nac 0..4 thêm sừng giáp */
+export const thanSan = (arch, L, K, nac = 0) => { K.n = nac; return DUNG[arch](L, K); };

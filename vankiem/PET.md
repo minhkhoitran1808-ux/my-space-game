@@ -1,37 +1,61 @@
-# Bậc và sao linh thú: luật và cách chia việc
+# Độ hiếm, sao và tiến hóa của linh thú
 
-Nhánh chung: `claude/pet-bac` (tách từ 0.44.0). Mỗi phần làm trên nhánh con tách từ nhánh này, chỉ sửa tệp của mình, đẩy nhánh con lên rồi nhắn luồng "Phát triển hệ thống bậc và sao pet" để ghép. Không tạo pull request. Không đẩy vào `claude/elegant-goodall-aby533`. Chỉ học cơ chế từ game khác, không chép hình, tên hay nhân vật.
+Nhánh chung: `claude/pet-tien-hoa` (tách từ 0.45.0). Mỗi phần làm trên nhánh con tách từ nhánh này, chỉ sửa tệp của mình, đẩy nhánh con rồi nhắn luồng "Phát triển hệ thống bậc và sao pet" để ghép. Không tạo pull request, không đẩy vào `claude/elegant-goodall-aby533`. Chỉ học cơ chế từ game khác, không chép hình, tên hay nhân vật.
 
-## Luật (js/bacpet.js, đã xong)
+## Luật (`js/bacpet.js`, `CRAR` trong `js/data.js`)
 
-- 9 bậc: E, D, C, B, A, S, SR, SSR, UR. Con nào cũng bắt đầu ở E 1 sao, mỗi bậc 5 sao. Đủ 5 sao thì đột phá lên bậc sau, về 1 sao.
-- Tên phẩm cũ R, SR, SSR, UR của loài nay là **tư chất**: Phàm, Linh, Thánh, Thần (`CRAR`, chỉ số `b.r`). Đừng dùng lại tên cũ, sẽ lẫn với bậc.
-- Thăng sao tốn Thú Hồn (`S.hon`), luôn thành công. Đột phá tốn Hóa Hình Thạch (`S.da`) và Bạc, có tỉ lệ, có lần chắc chắn thành, hụt không tụt bậc. Lên bậc còn cần đủ cấp nhân vật.
-- Mọi nguyên liệu đều cày được. Vân Nhi tặng ba linh thú ở cấp 1, 15, 30.
-- Bản lưu cũ 1..6 sao thành E, C, B, A, S, SR (1 sao), sức không giảm.
+- E, D, C, B, A, S, SR, SSR, UR là **độ hiếm của loài**, cố định, không nâng.
+- Thứ nâng được là **cấp sao** `t` từ 0 tới 20: 5 sao thường, 5 sao cam, 5 sao đỏ, 5 sao vàng. Chặng màu `c = changOf(t)` 0..3, số sao đang sáng `saoOf(t)`.
+- Thăng sao tốn Thú Hồn (từ sao đỏ thứ hai thêm Hóa Hình Thạch), luôn thành công.
+- Bước sang màu mới là **tiến hóa**: tốn Thạch và Bạc, cần cấp nhân vật, có tỉ lệ, có lần chắc chắn, hụt không mất sao. Tiến hóa xong linh thú **đổi hẳn ngoại hình**.
+- Bản lưu 0.45 (bậc `k`, sao `s`) và cũ hơn đổi sang `t` làm tròn lên, sức không giảm.
 
-## Chia phần
+## Chia phần vẽ hình
 
-| Phần | Nhánh | Tệp được sửa | Đầu ra |
+| Phần | Nhánh | Tệp được sửa | Loài (`id`) |
 | --- | --- | --- | --- |
-| A. Luật, nguồn nguyên liệu, cân bằng, tiếng, ghép | `claude/pet-bac` | `bacpet.js`, `state.js`, `game.js`, `ui.js`, `thap.js`, `thapui.js`, `net.js`, `audio.js`, `data.js`, `main.js` | Boss 50 đến 60 giây, gacha không quá 60%, tháp không lệch |
-| B. Hiệu ứng theo bậc | `claude/pet-hieu-ung` | `js/petfx.js`, `thu-pet.html` | 9 mức hào quang, vệt chạy, đạn, cú đánh, lễ thăng sao và đột phá |
-| C. Hình thể theo bậc | `claude/pet-hinh` | `js/linhthu.js`, `thu-pet-hinh.html` | Linh thú có thêm chi tiết khi lên bậc |
-| D. Giao diện | `claude/pet-ui` | `js/petui.js`, `thu-pet-ui.html` | Bảng linh thú, đường bậc, màn đột phá |
+| A. Thú nhỏ và thú săn | `claude/pet-hinh-thu` | `js/hinh-thu.js` | ngoctho tieuho hoangkhuyen linhmieu tuyetdiem bachlang xichlang hanbangho cuuvi tuanhho lietdiem bachho |
+| B. Thú lớn, thú thần, dáng đứng | `claude/pet-hinh-manh` | `js/hinh-manh.js` | thachquy huyenquy huyenvu mochu kimsi nguyetlu kylan bachtrach mocinh loivien |
+| C. Chim và côn trùng | `claude/pet-hinh-chim` | `js/hinh-chim.js` | thanhtuoc hoanha huynhtrung hongtri phongdiep thanhloan tudieu kimtri hoaphuong bangphuong phongdieu chutuoc loibang |
+| D. Rồng, rắn, nhện, cóc, tinh linh | `claude/pet-hinh-la` | `js/hinh-la.js` | thuylinh ngocthiem luctrichu kimthiem uhonphach thanhxa nhamtri hoatinh banggiao cotlong thanhlong |
+| Khung, luật, hiệu ứng, giao diện, cân bằng, ghép | `claude/pet-tien-hoa` | mọi tệp còn lại | |
 
-Cần sửa tệp ngoài phần mình thì đừng sửa, nhắn luồng A.
+Loài chưa vẽ thì `hinhpet.js` tự dùng hình gốc gắn thêm sừng giáp, nên ghép từng phần vẫn chạy.
+
+## Yêu cầu của hình
+
+Mỗi loài ba hình mới. Người dùng nói rõ: ngoại hình phải khác 100%, không phải to lên hay gắn thêm đồ.
+
+- **Khác hẳn** nghĩa là tô đen cả bốn hình vẫn phân biệt được từng hình: khác khung xương hoặc tư thế (bốn chân, đứng hai chân, có cánh, thân dài, ngồi lơ lửng), khác tỉ lệ đầu và thân, khác nét chính (cánh, đuôi, sừng, vũ khí, áo). Đổi màu hay thêm giáp vào khung cũ không tính.
+- **Cam**: hình trưởng thành, dáng khác hình gốc. **Đỏ**: chiến hình, hung và nặng, có giáp hay vũ khí tự nhiên. **Vàng**: thần hình, uy nghi nhất, có thể lơ lửng, nhiều cánh, vầng sáng liền thân.
+- Vẫn nhận ra cùng một loài: giữ một hai nét nhận diện (tai, đuôi, sắc lông, hệ) xuyên suốt. Hai loài khác nhau không được ra hình giống nhau ở cùng chặng; dùng chung khung xương thì đầu, đuôi, cánh, đồ mang phải khác.
+- Tên hình bằng tiếng Việt, hợp truyện tu tiên, tối đa 16 ký tự, không trùng tên loài hay hình khác.
+- Màu chính giữ sắc của loài; không cần nhuộm cam, đỏ, vàng theo màu sao, vì hiệu ứng vòng và hạt đã mang màu sao.
+- Không hở hang, không máu me.
 
 ## Giao kèo mã
 
-`pt` = `{ b: loài, k: bậc 0..8, s: sao 1..5, to: tỉ lệ độ lớn, h: cao (m), r: bán kính, root, model, owner, pos, slot }`. `pt.root` đã được phóng theo `pt.to`, nên vật gắn vào `pt.root` cũng to theo.
+```js
+import { TO, thanSan } from './linhthu.js';
+export const HINH = {
+  tieuho: [cam, do, vang],
+};
+// mỗi hình:
+// { n: 'Tên', look: { body, acc, glow }, co: 1, goc: 0.6, dung(L, K) { ...; return K.end({ height, radius, flyer, anim(st, t, dt, sp) {} }); } }
+```
 
-- **B**: giữ tên và tham số các hàm xuất của `petfx.js`: `gan`, `tick`, `go`, `dan`, `trung`, `mung`, `warm`. `game.js` đã gọi sẵn. Khi thăng sao hay đột phá, `game.js` dựng lại linh thú rồi mới gọi `mung`. Bậc sau phải nhận ra khác bậc trước khi đứng xa 6 m: E trơn, D và C vòng chân, B và A thêm hạt, S trở lên thêm hào quang, vệt chạy, SR và SSR thêm vật bay quanh, UR có dáng riêng. Màu gốc lấy từ `BAC[k].c` pha với `b.look.glow` hoặc hệ của loài. Hình dùng lại: `fxlib.js` (`glowMat`, `pooled`, `GLOW`, `rich()`), `g.parts`, `g.ring`, `g.pillar`. Hiệu ứng nằm giữa máy quay và nhân vật thì phải mờ đi. Không dùng màu đỏ giống vùng báo đòn. Đọc `DO-HOA.md` trước.
-- **C**: `L.bac` (0..8, có thể thiếu: coi là 0) đi vào `buildLinh(arch, L, M)`. Nay hàm này bỏ qua `bac`. Gom 9 bậc thành 5 nấc hình: E D, C B, A S, SR SSR, UR, để bộ nhớ hình không phình; khóa `CACHE` phải theo nấc, không theo bậc. Vẫn một lưới có xương, một lệnh vẽ mỗi con. Thêm vào đúng xương sẵn có: vân sáng, sừng, bờm, giáp, tinh thể, đuôi, lông cánh; mỗi dáng (quad, flyer, blob, serpent, spider, biped) có cách lớn lên riêng. Nấc đầu giữ y hình hiện nay. Boss tháp dùng chung bộ dựng và không có `bac`, hình của chúng không được đổi. Mã chất liệu ở `uv.x`, bảng ở đầu `hero.js`. Chiều cao trả về (`height`) giữ theo thân, không tính sừng, để cỡ không nhảy giữa hai nấc.
-- **D**: giữ các tên xuất của `petui.js`: `initPetUi`, `pBeast`, `openPet`, `petDot`, `beastStat`, `bacTag`. CSS tự chèn, mọi lớp bắt đầu bằng `pt-`. Giá, tỉ lệ, lý do thiếu lấy từ `petNext(id)`, không tự tính. Phải hiện rõ: tỉ lệ lần này, lần thử thứ mấy, lần nào chắc chắn, mất gì khi hụt. Cần có: đường 9 bậc cho thấy bậc sau được gì (độ lớn, chỉ số), nút thăng nhiều sao liền, lọc và xếp bộ sưu tập, màn đột phá ngắn (dưới 2,5 giây, chạm để bỏ qua) có kết quả thành và hụt, chỗ xem nguồn nguyên liệu dẫn thẳng tới Bản đồ hay Tháp. Ảnh linh thú: `X.beastImg(b, k)`. Tôn trọng `prefers-reduced-motion`.
+- `look` là màu, đưa lại cho `dung` làm `L`. `co` nhân thêm vào chiều cao (0,85 tới 1,2; bình thường bỏ trống). `goc` là góc xoay khi chụp ảnh đại diện.
+- `K` là bộ dựng `Kit` trong `linhthu.js`: `K.bone(cha, [x, y, z])` tạo xương, `K.add(xương, () => khối, màu, { k: chất liệu, gl: tự sáng, p, r, s, w })` thêm khối. Xem `biped`, `quad`, `flyer` làm mẫu. `TO` có sẵn `loft`, `feather`, `headG`, `eye`, `tuft`, `flame`, `sung`, `ngoc`, `tinh`, `giap`, `vong`, `canh`, `mien`, `sac`. Mặt con vật quay về +Z, chân ở y = 0.
+- `thanSan(dáng, look, K, nac)` dựng bằng thân có sẵn. Chỉ dùng khi dáng đó khác hẳn các chặng kia của loài.
+- Vẫn **một lưới có xương, một lệnh vẽ** mỗi con. Khối hình được nhớ lại theo loài và chặng, nên `dung` phải ra cùng một hình mỗi lần gọi (không `Math.random`), và xương phải tạo như nhau cả khi `K.geo` đã có.
+- `height`: chiều cao thân thật, tính cả đầu, không tính sừng hay cánh giương; game phóng theo số này cho đúng cỡ. `radius` không quá 0,7 lần `height`, trừ thân dài và loài bay. `flyer: true` thì game cho bay.
+- `anim` phải có: đứng thở, đi và chạy theo `sp` (m/giây), `st.mode === 'atk'` theo `st.p` 0..1 (đòn chạm ở khoảng 0,4), `st.mode === 'cast'`. Dáng đứng hai chân đi bằng hai chân, dáng lơ lửng thì trôi.
+- Tối đa 9.000 tam giác và 40 xương mỗi hình. Không tạo vật liệu, texture hay đèn riêng. Không đặt `transparent`.
+- Dùng chung một khung cho nhiều loài trong tệp của mình là nên làm, để tệp gọn (dưới 110 KB).
 
 ## Kiểm tra
 
-- **B**: bậc Thấp và Siêu nhẹ: ba con UR thêm không quá 3 lệnh vẽ mỗi con so với E, thời gian khung không tăng quá 3%. Vừa và Cao: không quá 8 lệnh vẽ mỗi con. Gắn rồi gỡ 50 lần, số geometry và texture không tăng. Ảnh 9 bậc cạnh nhau ở Cao và Siêu nhẹ, ảnh trong game 390x844 với ba con UR: nhân vật và quái trước mặt không bị che.
-- **C**: ảnh 5 nấc cho ít nhất một loài mỗi dáng, và cả 46 loài ở nấc UR. Tam giác ở nấc UR không quá 1,5 lần nấc đầu. Lệnh vẽ mỗi con không đổi. Dáng đi, đánh không lòi khối.
-- **D**: ảnh 360x740, 844x390, 1280x720, không chồng chữ, nút cao ít nhất 44px, bấm hết các nút không lỗi trang; thử đủ các trạng thái: chưa có con nào, thiếu từng loại nguyên liệu, thiếu cấp, UR 5 sao, có quà.
-- **A**: Auto cấp 1 đến 80 có và không gacha so với 0.44, tháp với bản lưu mẫu, bản lưu cũ chuyển đổi, luận kiếm giữa bản cũ và mới.
+- `thu-pet-hinh.html?id=<loài>`: bốn hình cạnh nhau đúng cỡ trong game, có đứng, chạy, đánh, ra chiêu. Chụp bằng Chromium có sẵn, xem từng ảnh bằng mắt rồi sửa; máy ảo vẽ chậm, chụp bằng `canvas.toDataURL`.
+- Mỗi loài: một ảnh bốn hình và một ảnh bốn hình tô đen. Mỗi hình: ảnh lúc chạy và lúc đánh không lòi khối, không bay đầu, không lún chân.
+- Bật Siêu nhẹ vẫn đẹp. Dựng mỗi hình lần đầu dưới 40 ms trên máy ảo.
+- Gửi kèm khi báo xong: ảnh tổng cả nhóm ở `/mnt/project-files/pet-tien-hoa/<nhóm>.jpg`, mã commit, số tam giác lớn nhất.

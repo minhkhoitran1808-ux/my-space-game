@@ -1,4 +1,6 @@
 // Vân Kiếm Lục — giao diện: HUD, bảng chức năng, gacha, luận kiếm
+import { changOf } from './bacpet.js';
+import { hinhOf } from './hinhpet.js';
 import { QI, VIEWS } from './void.js';
 import { breathe, breathR, medRate } from './med.js';
 import { initThapUi, thapCard, thapHud } from './thapui.js';
@@ -78,7 +80,8 @@ function port(key, arch, look, size = 160, ang) {
   if (!PORT[key]) { try { PORT[key] = portrait(arch, look, size, ang); } catch (e) { PORT[key] = ''; } }
   return PORT[key];
 }
-const beastImg = (b, k = S.beasts[b.id]?.k || 0) => port(`b_${b.id}_${k}`, b.arch, { ...b.look, bac: k }, 160, b.arch === 'serpent' ? 0.9 : 0.6);
+/** ảnh linh thú ở chặng sao c 0..3 */
+const beastImg = (b, c = changOf(S.beasts[b.id]?.t || 0)) => { const F = hinhOf(b, c); return port(`b_${b.id}_${c}`, F.arch, F.look, 160, F.goc ?? (b.arch === 'serpent' ? 0.9 : 0.6)); };
 // ảnh đại diện tự chọn: chỉ nằm trong bộ nhớ máy này, không vào bản lưu nên không gửi lên mạng
 const AVA = 'vankiem_avatar';
 let ava = null; try { ava = localStorage.getItem(AVA); } catch (e) { }
@@ -712,15 +715,15 @@ function equipPick(id) {
 // ---------- Triệu hồi ----------
 function pGacha(pb, t) {
   if (t === 'beast') {
-    const g = GACHA.beast, P = S.pity, ur = BEASTS.filter(b => b.r === 3);
+    const g = GACHA.beast, P = S.pity, ur = BEASTS.filter(b => b.r === 8);
     pb.innerHTML = `<div class="banner" style="background:radial-gradient(circle at 75% 60%,#2fa37a55,transparent 60%),linear-gradient(135deg,#13302b,#2a1a2a)">
         <img src="${port('bn_tl', 'serpent', BEAST_BY.thanhlong.look, 320, 0.9)}" alt="">
         <h3 class="serif">Linh Thú Các</h3><p>Thánh thú ${ur.map(b => b.n).join(' và ')} đang chờ người hữu duyên.</p></div>
-      <div class="rates">${CRAR.map((r, i) => `<div><b style="color:${r.c}">${r.n}</b>${(g.rates[i] * 100).toFixed(i === 3 ? 1 : 0)}%</div>`).join('')}</div>
-      <div class="card"><div>Bảo hiểm Thánh trở lên: <b>${g.pitySSR - P.bSSR}</b> lượt nữa</div><div>Bảo hiểm Thần: <b>${g.pityUR - P.bUR}</b> lượt nữa</div><div class="muted">Mười lượt chắc chắn có tư chất Linh trở lên. Mọi linh thú bắt đầu ở bậc E; bản sao đổi thành Thú Hồn để thăng sao.</div></div>
+      <div class="rates" style="grid-template-columns:repeat(3,1fr)">${CRAR.map(r => `<div><b style="color:${r.c}">${r.n}</b>${String(r.p).replace('.', ',')}%</div>`).join('')}</div>
+      <div class="card"><div>Bảo hiểm ${CRAR[g.hi].n} trở lên: <b>${g.pitySSR - P.bSSR}</b> lượt nữa</div><div>Bảo hiểm ${CRAR[g.top].n} trở lên: <b>${g.pityUR - P.bUR}</b> lượt nữa</div><div class="muted">Mười lượt chắc chắn có độ hiếm B trở lên. Độ hiếm quyết định sức gốc. Bản sao đổi thành Thú Hồn để nâng sao.</div></div>
       <p class="muted">Có ${fmt(S.stones)} Linh thạch${S.tickets.beast ? ` · ${S.tickets.beast} vé Linh Thú` : ''}</p>
       <div class="pull"><button class="btn" data-n="1">Triệu hồi 1<small>${g.cost} Linh thạch</small></button><button class="btn gold" data-n="10">Triệu hồi 10<small>${g.cost * 10} Linh thạch</small></button></div>`;
-    pb.onclick = e => { const b = e.target.closest('[data-n]'); if (!b) return; const r = pullBeast(+b.dataset.n); if (!r) return toast('Không đủ Linh thạch'); showPull(r.map(x => ({ img: beastImg(x.b, 0), n: x.b.n, c: CRAR[x.b.r].c, r: x.b.r, hi: x.b.r >= 2, tag: x.isNew ? 'Mới' : `+${x.hon} Thú Hồn${x.conv ? ` · ${x.conv} LT` : ''}` }))); render(); };
+    pb.onclick = e => { const b = e.target.closest('[data-n]'); if (!b) return; const r = pullBeast(+b.dataset.n); if (!r) return toast('Không đủ Linh thạch'); showPull(r.map(x => ({ img: beastImg(x.b, 0), n: x.b.n, c: CRAR[x.b.r].c, r: [0, 0, 0, 1, 1, 2, 2, 3, 3][x.b.r], hi: x.b.r >= 5, tag: x.isNew ? 'Mới' : `+${x.hon} Thú Hồn${x.conv ? ` · ${x.conv} LT` : ''}` }))); render(); };
   } else {
     const g = GACHA.weapon, P = S.pity;
     pb.innerHTML = `<div class="banner" style="background:radial-gradient(circle at 75% 50%,#7ad7ff44,transparent 60%),linear-gradient(135deg,#1a2a3a,#2a1a14)">
@@ -850,7 +853,7 @@ function rankCard() {
 function makeBot(f) {
   const st = calcStats();
   const o = { ...st, atk: st.atk * f, hp: st.hp * f, def: st.def * f, fx: {} };
-  const pool = BEASTS.filter(b => b.r <= (f > 1.1 ? 3 : 2));
+  const pool = BEASTS.filter(b => b.r <= (f > 1.1 ? 8 : 6));
   const beasts = []; for (let i = 0; i < teamSlots(); i++) { const b = pick(pool); if (!beasts.some(x => x[0] === b.id)) beasts.push([b.id, ri(1, f > 1.1 ? 4 : 3)]); }
   const robes = [[0x2a2a34, 0x8a1f2a, 0x6a2a2a], [0xf2e9d8, 0x3a5a9a, 0x9fc0ff], [0x3a2a4a, 0xc98fe0, 0xe0c0ff], [0x1f3a2a, 0xe6c068, 0xfff0b0], [0xe8e8ee, 0xd9463b, 0xffb0a0]];
   const rb = pick(robes);
