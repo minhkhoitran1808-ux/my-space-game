@@ -7,8 +7,10 @@ import { OBJ, MUT } from './thapchieu.js';
 export const THAP = {
   per: 10, save: 5,                  // mỗi khu 10 tầng, cứ 5 tầng có một trụ dịch chuyển
   heal: 0.3, doorT: 4,               // hồi máu khi qua cửa; Auto tự chọn cửa sau ngần này giây
-  hp: [2, 3, 4, 4.5, 5, 5], atk: [1, 1.4, 1.8, 2, 2.2, 2.2],         // nhân máu, công yêu thú thường theo khu
-  bhp: [5, 6, 8, 8, 8, 8], batk: [1.4, 2.5, 3, 3, 3.5, 3.5],         // nhân máu, công yêu vương theo khu
+  // nhân máu, công yêu thú thường (hp, atk) và yêu vương (bhp, batk) tại tầng 1, 10, 20, 30, 40, 50, 60; giữa hai mốc thì nội suy
+  hp: [2, 4, 6.5, 10, 10, 11, 10], atk: [1.2, 2, 3.6, 4.6, 5.2, 6.5, 6.5],
+  bhp: [6, 12, 11, 17, 18, 21, 20], batk: [1.4, 1.9, 4.2, 6.5, 7.5, 10, 10.5],
+  bless: 5,                          // mang tối đa ngần này phúc duyên, thêm nữa thì cái cũ nhất tan đi
   endHp: 0.1, endAtk: 0.06,          // Vô Tận: mỗi tầng vượt đỉnh thêm ngần này
   risk: 2,                           // cửa hiểm nhân số Tháp Ấn
   // tầng thứ mấy trong khu thì chơi kiểu gì
@@ -23,6 +25,8 @@ const hash = n => { n = Math.imul(n ^ n >>> 15, 0x2c1b3c6d); n = Math.imul(n ^ n
 export function weekKey(t = new Date()) { const d = new Date(t.getFullYear(), t.getMonth(), t.getDate()); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return dayKey(d); } // thứ Hai đầu tuần
 const weekN = () => Math.round(Date.parse(weekKey()) / 6048e5);
 
+// trị số tại tầng f trong bảng mốc
+const at = (a, f) => { const x = Math.min(a.length - 1, Math.max(0, f < 10 ? (f - 1) / 9 : f / 10)), i = Math.floor(x), b = a[Math.min(i + 1, a.length - 1)]; return a[i] + (b - a[i]) * (x - i); };
 // ---------- một tầng ----------
 /** door: cửa đã chọn để vào tầng này, có thể mang thêm dị biến */
 export function floorOf(f, door = null) {
@@ -36,8 +40,8 @@ export function floorOf(f, door = null) {
   return {
     thap: 1, f, zi, k: k + 1, over, lv, kind, muts, risk: !!door?.mut, mobs: Z.mobs, boss: boss ? Z.boss : null, big,
     waves: kind === 'diet' ? 3 : kind === 'boss' ? (big ? 1 : 2) : 1, n: 4 + Math.min(3, Math.floor(k / 3)), elite: 0.08 + zi * 0.02,
-    hp: THAP.hp[Math.min(zi, THAP.hp.length - 1)] * e, atk: THAP.atk[Math.min(zi, THAP.atk.length - 1)] * a,
-    bhp: THAP.bhp[Math.min(zi, THAP.bhp.length - 1)] * e * (big ? 1.4 : 1), batk: THAP.batk[Math.min(zi, THAP.batk.length - 1)] * a,
+    hp: at(THAP.hp, over ? top : f) * e, atk: at(THAP.atk, over ? top : f) * a,
+    bhp: at(THAP.bhp, over ? top : f) * e * (big ? 1.4 : 1), batk: at(THAP.batk, over ? top : f) * a,
     res: E[f % 5], weak: E[(f + 2) % 5], time: THAP.time[kind], par: THAP.par[kind],
   };
 }
