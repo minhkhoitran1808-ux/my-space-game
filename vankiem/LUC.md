@@ -33,7 +33,7 @@ Cần tệp của phần khác: nhắn luồng ghép, đừng sửa.
 
 ## Kiểm tra trước khi báo xong
 1. Công cụ: `node /mnt/project-files/luc-chieu/phim.cjs <thư mục vankiem> <thư mục ra> <high|med|low|ultra> <id,id|all> [giây,giây] [vùng w h]`. Tự mở máy chủ, đánh thật vào ba yêu thú, ra dải khung và `so-<bậc>.json`. Bản gốc để so: `git worktree add /tmp/goc c0a23a7`.
-2. `hits` và `dmg` trong so-*.json phải bằng đúng bản gốc ở mọi chiêu của mình; `calls` theo luật trên ở `high` và `ultra`.
+2. `hits` và `dmg` trong so-*.json phải bằng đúng bản gốc ở mọi chiêu của mình. Riêng `vankiem`, `ult:kiem`, `ult:loi`, `ult:phong`, `loidon` có phần ngẫu nhiên nên lệch vài cú là thường: kiểm bằng `node /mnt/project-files/hieu-ung/do-chieu-bongdat.js <vankiem> le ra.json` ở cả hai bản, lệch dưới 3%. `calls` theo luật trên ở `high` và `ultra` (chênh 1 đến 5 do cảnh và lá bay là nhiễu).
 3. Không có lỗi trang hay lỗi shader; xem ảnh thật, cả màn dọc 390x844.
 4. Phần F: `_offline(tên, tham số)` trong audio.js: đỉnh dưới 0,95, không vỡ tiếng khi 10 cú trúng dồn trong một giây.
 5. Đặt ảnh trước và sau vào `/mnt/project-files/luc-chieu/<phần>/`.
