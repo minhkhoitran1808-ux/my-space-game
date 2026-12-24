@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { ZONES } from './data.js';
 import { gradMap } from './models.js';
-import { patch } from './look.js';
+import { patch, U } from './look.js';
 import { decorate, PONDS, pondLevel, fallers, butterflies, groundMist, ZCFG } from './decor.js';
 import { buildMap1, field as field1, M1 } from './map1.js';
 import { Lite } from './nhe.js';
@@ -93,9 +93,9 @@ export class World {
     // bầu trời gradient
     this.skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { top: { value: new THREE.Color() }, bot: { value: new THREE.Color() }, sunD: { value: new THREE.Vector3(-0.62, 0.62, 0.48).normalize() }, sunC: { value: new THREE.Color(0xfff2d0) }, sunK: { value: 1 }, uT: { value: 0 }, cloudK: { value: 1 } },
+      uniforms: { top: { value: new THREE.Color() }, bot: { value: new THREE.Color() }, sunD: { value: new THREE.Vector3(-0.62, 0.62, 0.48).normalize() }, sunC: { value: new THREE.Color(0xfff2d0) }, sunK: { value: 1 }, uT: { value: 0 }, cloudK: { value: 1 }, uDet: U.uDet },
       vertexShader: 'varying vec3 vp; void main(){ vp = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: `uniform vec3 top; uniform vec3 bot; uniform vec3 sunD; uniform vec3 sunC; uniform float sunK, uT, cloudK; varying vec3 vp;
+      fragmentShader: `uniform vec3 top; uniform vec3 bot; uniform vec3 sunD; uniform vec3 sunC; uniform float sunK, uT, cloudK, uDet; varying vec3 vp;
         float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h2(i), h2(i+vec2(1.,0.)), f.x), mix(h2(i+vec2(0.,1.)), h2(i+vec2(1.,1.)), f.x), f.y); }
         float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 5; i++){ v += a * n2(p); p = p * 2.03 + 7.1; a *= 0.5; } return v; }
@@ -109,6 +109,10 @@ export class World {
             float n = fbm(uv), n2v = fbm(uv * 2.3 + 3.0);
             float cl = smoothstep(0.48, 0.78, n + n2v * 0.25) * smoothstep(0.0, 0.3, d.y) * cloudK;
             vec3 cc = mix(mix(bot, vec3(1.0), 0.55), vec3(1.0), smoothstep(0.6, 0.9, n)) * (0.85 + 0.3 * pow(s, 4.0));
+            if (uDet > 0.0) { // khối mây: so độ dày với chỗ gần nắng hơn, bụng mây ngả màu trời, mép hứng nắng
+              vec2 ld = normalize(sunD.xz) * 0.16; float sh = clamp((n - fbm(uv + ld)) * 3.2 + (n2v - 0.5) * 0.35, -0.5, 0.5);
+              cc = mix(mix(top, bot, 0.62) * 0.9 + 0.08, vec3(1.02, 1.0, 0.97), smoothstep(-0.3, 0.26, sh)); cc += sunC * smoothstep(0.12, 0.5, sh) * 0.12;
+              cl = smoothstep(0.5, 0.68, n + n2v * 0.25) * smoothstep(0.02, 0.26, d.y) * cloudK; }
             cc += sunC * pow(s, 12.0) * 0.6 * (1.0 - smoothstep(0.55, 0.85, n));
             c = mix(c, cc, cl * 0.85);
           }
@@ -319,12 +323,12 @@ export class World {
   }
   clouds(G, zi, night, rand) {
     // mây trôi
-    const cm = tmat(0xffffff, { transparent: true, opacity: zi === 3 ? 0.35 : 0.92, emissive: new THREE.Color(night ? 0x1a2030 : 0x9aa6b4) });
+    const cm = tmat(0xffffff, { transparent: true, opacity: zi === 3 ? 0.35 : 0.92, emissive: new THREE.Color(night ? 0x1a2030 : 0x5c6c84) });
     if (zi === 3) { cm.color.set(0x6a4a44); cm.emissive.set(0x2a1410); }
     for (let i = 0; i < 18; i++) {
       const cg = new THREE.Group();
       const k = 4 + Math.floor(rand() * 4);
-      for (let j = 0; j < k; j++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), cm); const big = 1 - Math.abs(j - (k - 1) / 2) / k; m.position.set((j - (k - 1) / 2) * 3.2, big * 1.6 + rand() * 0.6, (rand() - 0.5) * 2.5); m.scale.set(3 + big * 3 + rand() * 1.5, 2 + big * 2.2 + rand(), 2.6 + rand()); cg.add(m); }
+      for (let j = 0; j < k; j++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), cm); const big = 1 - Math.abs(j - (k - 1) / 2) / k; m.position.set((j - (k - 1) / 2) * 3.2, big * 1.6 + rand() * 0.6, (rand() - 0.5) * 2.5); m.scale.set(2.5 + big * 1.9 + rand() * 1.2, 1.7 + big * 2.9 + rand(), 2.6 + rand()); cg.add(m); }
       // đáy mây phẳng
       mergeByMat(cg); cg.scale.y = 0.85; // cả đám mây chung một chất liệu: gộp thành một lệnh vẽ
       const a = rand() * Math.PI * 2, d = 90 + rand() * 80;
