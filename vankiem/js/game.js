@@ -772,7 +772,7 @@ export class Game {
   petShot(pt, target, o = {}) {
     const col = pt.b.look.glow || pt.b.look.acc;
     const mesh = new THREE.Mesh(fxg('porb', () => new THREE.SphereGeometry(0.18, 8, 6)), addMat(col, 0.95));
-    mesh.position.copy(pt.root.position); mesh.position.y += (pt.model.flyer ? 1.3 : 0.8) * pt.to;
+    mesh.position.copy(pt.root.position); mesh.position.y += pt.h * 0.6;
     this.scene.add(mesh); PFX.dan(this, pt, mesh);
     this.projs.push({ kind: 'porb', src: pt, team: pt.owner.team, mesh, vel: new V3(), home: target, life: 1.6, r: 0.6, mul: o.mul ?? 1, hit: new Set(), slow: o.slow, col, el: pt.b.el });
   }
@@ -1609,7 +1609,7 @@ export class Game {
     const role = pt.b.ro;
     let goal;
     if (tgt && !(this.duel && (this.duel.start > 0 || this.duel.over))) {
-      const want = role === 'melee' ? tgt.r + 0.8 * pt.to : 5;
+      const want = role === 'melee' ? tgt.r + 0.45 + 0.5 * pt.h : 5;
       const dd = d2(tgt.pos, pt.pos);
       goal = dd > want ? tgt.pos : null;
       pt.yaw += angDiff(pt.yaw, Math.atan2(tgt.pos.x - pt.pos.x, tgt.pos.z - pt.pos.z)) * Math.min(1, dt * 8);
