@@ -25,7 +25,7 @@ import { startMed, stopMed, tickMed, breathe, breathR } from './med.js';
 import { TVIEW } from './trib.js';
 import { VIEWS, VFOV } from './void.js';
 import { eye, sight, autoSees, dodged, watch, hint, fastOf } from './nedon.js';
-import { crescentGeo, crescentMat, sigilMesh, shieldMat, flyingSword, boltMesh, setOpacity, FXK, pooled, glowMat, warnDisc, warnLine, warnWave } from './fxlib.js';
+import { crescentGeo, crescentMat, sigilMesh, shieldMat, flyingSword, boltMesh, setOpacity, FXK, pooled, glowMat, warnDisc, warnLine, warnWave, Trail, shockMesh, rich, GLOW } from './fxlib.js';
 
 const V3 = THREE.Vector3;
 const _v = new V3(), _v2 = new V3();
@@ -53,10 +53,10 @@ class Particles {
     g.setAttribute('psize', new THREE.BufferAttribute(this.size, 1));
     this.g = g;
     this.mat = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      ...GLOW,
       uniforms: { scale: { value: 400 } },
       vertexShader: 'attribute vec3 pcol; attribute float psize; uniform float scale; varying vec3 vc; void main(){ vc=pcol; vec4 mv=modelViewMatrix*vec4(position,1.0); gl_PointSize=psize*scale/max(0.1,-mv.z); gl_Position=projectionMatrix*mv; }',
-      fragmentShader: 'varying vec3 vc; void main(){ vec2 c=gl_PointCoord-0.5; float d=length(c); if(d>0.5) discard; float a=smoothstep(0.5,0.0,d); gl_FragColor=vec4(vc*a*2.3,a); }',
+      fragmentShader: 'varying vec3 vc; void main(){ vec2 c=gl_PointCoord-0.5; float d=length(c); if(d>0.5) discard; float a=smoothstep(0.5,0.0,d), m=max(vc.r,max(vc.g,vc.b)); vec3 b=mix(vc,vc*vc/max(m,0.05),0.6); gl_FragColor=vec4(mix(b*1.35,vc*1.9+0.25,a*a*a*0.5)*a,a*0.65); }',
     });
     this.pts = new THREE.Points(g, this.mat); this.pts.frustumCulled = false; this.pts.renderOrder = 5;
     scene.add(this.pts);
@@ -91,41 +91,6 @@ class Particles {
       this.size[i] = this.life[i] > 0 ? this.s0[i] * Math.min(1, this.life[i] / this.max[i] * 1.6) : 0;
     }
     this.live = alive; this.g.attributes.position.needsUpdate = true; this.g.attributes.pcol.needsUpdate = true; this.g.attributes.psize.needsUpdate = true;
-  }
-}
-
-// ---------- vệt kiếm ----------
-class Trail {
-  constructor(scene, n = 14) {
-    this.n = n; this.pts = [];
-    const g = new THREE.BufferGeometry();
-    this.p = new Float32Array(n * 2 * 3); this.a = new Float32Array(n * 2);
-    g.setAttribute('position', new THREE.BufferAttribute(this.p, 3));
-    g.setAttribute('alpha', new THREE.BufferAttribute(this.a, 1));
-    const idx = [];
-    for (let i = 0; i < n - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-    g.setIndex(idx);
-    this.g = g;
-    this.mat = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true,
-      uniforms: { col: { value: new THREE.Color(0x9fdcff) } },
-      vertexShader: 'attribute float alpha; varying float va; void main(){ va=alpha; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-      fragmentShader: 'uniform vec3 col; varying float va; void main(){ vec3 c = mix(col * 2.6, vec3(2.6), smoothstep(0.55, 0.85, va)); gl_FragColor=vec4(c*va, va); }',
-    });
-    this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 6;
-    scene.add(this.mesh);
-  }
-  update(active, base, tip) {
-    if (active) { this.pts.unshift([base.clone(), tip.clone()]); if (this.pts.length > this.n) this.pts.pop(); }
-    else if (this.pts.length) { this.pts.pop(); if (this.pts.length) this.pts.pop(); }
-    const m = this.pts.length; this.mesh.visible = m > 1; if (m < 2) return;
-    for (let i = 0; i < m; i++) {
-      const [b, t] = this.pts[i], f = 1 - i / m;
-      this.p.set([b.x, b.y, b.z, t.x, t.y, t.z], i * 6);
-      this.a[i * 2] = 0.05 * f; this.a[i * 2 + 1] = 0.85 * f;
-    }
-    this.g.setDrawRange(0, Math.max(0, (m - 1) * 6));
-    this.g.attributes.position.needsUpdate = true; this.g.attributes.alpha.needsUpdate = true;
   }
 }
 
@@ -794,7 +759,7 @@ export class Game {
     const R = o.r || 3.4, N = o.n || 10;
     // trận pháp phù văn dưới chân mục tiêu
     if (o.sigil !== false) {
-      const sg = sigilMesh(col, R + 0.4); sg.position.set(c.x, this.ground(c.x, c.z) + 0.07, c.z); this.scene.add(sg);
+      const sg = sigilMesh(col, R + 0.4, 0); sg.position.set(c.x, this.ground(c.x, c.z) + 0.07, c.z); this.scene.add(sg);
       this.fx.push({ kind: 'sigil', mesh: sg, t: 0, dur: 1.5, spin: 1.2 });
     }
     for (let i = 0; i < N; i++) {
@@ -825,6 +790,10 @@ export class Game {
     this.fx.push({ kind: 'shield', mesh, u, t: 0 });
   }
   ring(p, col, r, dur = 0.5, h = 0.1) {
+    if (rich()) { // sóng có hoa văn theo hệ, cùng cỡ, cùng thời gian, vẫn một lệnh vẽ
+      const m = shockMesh(col), N = m.material.uniforms; m.rotation.y = rnd(0, 6.28); m.position.set(p.x, this.ground(p.x, p.z) + h, p.z); m.scale.setScalar(0.3); this.scene.add(m);
+      this.fx.push({ kind: 'x', mesh: m, t: 0, upd: f => { const k = Math.min(1, f.t / dur); m.scale.setScalar(0.3 + k * r); N.uK.value = k; N.uOp.value = 1 - k * k; return k >= 1; } }); return;
+    }
     const mesh = new THREE.Mesh(fxg('ring', () => new THREE.RingGeometry(0.6, 0.95, 32)), addMat(col, 0.9));
     mesh.rotation.x = -Math.PI / 2; mesh.position.set(p.x, this.ground(p.x, p.z) + h, p.z);
     this.scene.add(mesh);
