@@ -1,6 +1,6 @@
 // Vân Kiếm Lục — dữ liệu game (cảnh giới, vùng đất, yêu thú, trang bị, linh thú, thần binh)
 
-export const VERSION = '0.38.0';
+export const VERSION = '0.39.0';
 
 // ---------- Cảnh giới tu luyện: mỗi cảnh giới 10 tầng (10 cấp) ----------
 export const REALMS = [
@@ -20,11 +20,11 @@ export const PILLS = [
   'Trúc Cơ Đan', 'Kết Đan Quả', 'Nguyên Anh Tinh Hoa', 'Hóa Thần Lộ', 'Hư Không Thạch',
   'Hợp Thể Linh Chi', 'Đại Thừa Kim Liên', 'Độ Kiếp Lôi Châu', 'Tiên Linh Dịch',
 ];
-// thiên kiếp: Căn Cơ (0–100) cho Đạo Tâm, tay nghề quyết định mất bao nhiêu. Chỉ số theo lần đột phá thứ 1..6
+// thiên kiếp: Căn Cơ (0–100) cho Đạo Tâm, tay nghề quyết định mất bao nhiêu. Chỉ số theo lần đột phá thứ 1..7
 export const TRIB = {
   base: 40, art: 20, med: 20, dan: 20, pot: 20, kiep: 10, kiepMax: 2,       // nguồn Căn Cơ: tu vi, tâm pháp, Sinh Lực, đan hộ thân, ngộ ra sau mỗi lần thất bại
-  artAt: [4, 6, 9, 12, 15, 17],                                        // tổng bậc 4 chiêu đang mang để đạt trọn điểm tâm pháp
-  hp0: 60, hp1: 0.4, dmg: [11, 15, 22], mul: [0.7, 0.9, 1, 1.05, 1.1, 1.15], n: [6, 9, 9, 12, 12, 15],
+  artAt: [4, 6, 9, 12, 15, 17, 19],                                        // tổng bậc 4 chiêu đang mang để đạt trọn điểm tâm pháp
+  hp0: 60, hp1: 0.4, dmg: [11, 15, 22], mul: [0.7, 0.9, 1, 1.05, 1.1, 1.15, 1.2], n: [6, 9, 9, 12, 12, 15, 15],
   gather: 2.4, rest: 0.9, lead: [1.45, 1.2, 1], gap: [1.8, 1.5, 1.25], // giây: tụ khí, nghỉ giữa đợt, thời gian vòng co, khoảng cách hai tia
   perfect: 0.14, good: 0.36, late: 0.2, cut: 0.35, auto: 0.85, loss: 0.3,
 };
@@ -34,11 +34,11 @@ export const DAN = {
   pt: 0.05,                                     // mỗi điểm cộng hưởng: +0,05% Công, Sinh lực và Phòng
   stat: { hoa: ['atkP', 0.6], bang: ['hpP', 0.9], kiem: ['cdmg', 1.6], loi: ['skill', 0.9], phong: ['aspd', 0.55] }, // mỗi ô, phẩm thấp nhất
   mult: [1, 1.35, 1.8, 2.4], q: [['Phàm', '#b9bfb6'], ['Linh', '#6fcf7b'], ['Huyền', '#5aa9f0'], ['Thiên', '#f0a23c']],
-  cap: 40, fuse: 2, ref: [1, 78, 118, 140, 140, 140], // ref: điểm cộng hưởng để đạt trọn Căn Cơ theo cảnh giới
+  cap: 40, fuse: 2, ref: [1, 78, 118, 140, 140, 140, 140], // ref: điểm cộng hưởng để đạt trọn Căn Cơ theo cảnh giới
   drop: { normal: [0.03, [78, 19, 3, 0]], elite: [0.3, [45, 38, 15, 2]], boss: [1, [10, 45, 36, 9]] }, // tỉ lệ rơi, trọng số phẩm
-  lv: 11, core2: ['', 'Đạo Cơ', 'Kim Đan', 'Nguyên Anh', 'Nguyên Thần', 'Hư Đan', 'Hợp Đan'],
+  lv: 11, core2: ['', 'Đạo Cơ', 'Kim Đan', 'Nguyên Anh', 'Nguyên Thần', 'Hư Đan', 'Hợp Đan', 'Đại Thừa Đan'],
 };
-export const LEVEL_CAP = 70; // mỗi vùng đất 10 cấp, đang mở 7 vùng
+export const LEVEL_CAP = 80; // mỗi vùng đất 10 cấp, đang mở 8 vùng
 
 export function realmOf(lv) {
   const i = Math.min(9, Math.floor((lv - 1) / 10));
@@ -213,6 +213,10 @@ export const MOBS = {
   phongdieu: { n: 'Phong Điêu', arch: 'yeu', at: 'ranged', spd: 4.2, hp: 0.9, atk: 1.2, yeu: 1, look: { yeu: 'dieu', body: 0xd8e4f0, acc: 0x6a8ab0, size: 1.0, eye: 0xffd23a, bird: 'raptor' } },
   loithu: { n: 'Lôi Thú', arch: 'yeu', at: 'melee', spd: 3.8, hp: 1.2, atk: 1.25, yeu: 1, look: { yeu: 'loi', body: 0x3a4a8a, acc: 0xfff06a, ear: 'cat', tails: 1, size: 0.95, glow: 0xb8c8ff, eye: 0xfff06a, stripes: 1 } },
   khoiloi: { n: 'Thiên Binh Khôi Lỗi', arch: 'yeu', at: 'melee', spd: 2.0, hp: 1.9, atk: 1.3, yeu: 1, look: { yeu: 'khoi', body: 0xb8a070, acc: 0x4a6a9a, size: 1.05, rocky: 1, eye: 0x7ad7ff, glow: 0x7ad7ff } },
+  sahat: { n: 'Sa Hạt', arch: 'yeu', at: 'melee', spd: 3.4, hp: 1.0, atk: 1.2, yeu: 1, look: { yeu: 'cap', body: 0xc8843c, acc: 0x7a3ac8, size: 1.15, eye: 0xd890ff, glow: 0xc07aff } },
+  satich: { n: 'Sa Tích', arch: 'yeu', at: 'melee', spd: 3.0, hp: 1.6, atk: 1.25, yeu: 1, look: { yeu: 'vay', body: 0xd8a860, acc: 0xe0603a, size: 1.22, eye: 0xffd23a, horns: 1 } },
+  dungbinh: { n: 'Đất Nung Binh', arch: 'yeu', at: 'melee', spd: 2.5, hp: 1.5, atk: 1.3, yeu: 1, look: { yeu: 'nung', body: 0xb8704a, acc: 0x3a8a8a, size: 1, rocky: 1, eye: 0xffc040, glow: 0xffc040 } },
+  satrung: { n: 'Thôn Thiên Sa Trùng', arch: 'yeu', at: 'ranged', spd: 3.0, hp: 1.1, atk: 1.15, boss: 1, zone: [21.5, 10], yeu: 1, look: { yeu: 'trung', body: 0xb87a4a, acc: 0xffb43a, size: 1.3, eye: 0xffd070, glow: 0xffc050 } },
   loilong: { n: 'Cửu Thiên Lôi Long', arch: 'yeu', at: 'ranged', spd: 3.4, hp: 1.05, atk: 1.15, boss: 1, zone: [21.5, 10], yeu: 1, look: { yeu: 'long', body: 0x3a3fa8, acc: 0xfff06a, size: 1.15, horns: 1, whisker: 1, glow: 0xc8d0ff, eye: 0xffff88 } },
 
   cuada: { n: 'Cua Đá', arch: 'yeu', at: 'melee', spd: 2.3, hp: 1.8, atk: 1.25, yeu: 1, look: { yeu: 'cua', body: 0x5d6f78, acc: 0xc4502c, size: 1.05, rocky: 1, eye: 0x6affe0, glow: 0x6affe0 } },
@@ -245,6 +249,9 @@ export const ZONES = [
   { n: 'Thương Hải Long Cung', res: 'bang', weak: 'loi', lv: [60, 70], mobs: ['cuada', 'suadien', 'nguyen'], boss: 'haigiao', flora: 'sea',
     pal: { sky: 0x3f9fe6, fog: 0xbfe6f0, ground: 0xd8c898, ground2: 0x8fc47a, rock: 0x7f8a90, leaf: 0x5fc08a, trunk: 0x8a6a4a },
     d: 'Quần đảo giữa biển lớn. Triều rút thì bãi cát lộ ra thành đường tắt, triều đầy thì đi cầu gỗ cho nhanh.' },
+  { n: 'Vạn Lý Hoàng Sa', res: 'hoa', weak: 'bang', lv: [70, 80], mobs: ['sahat', 'satich', 'dungbinh'], boss: 'satrung', flora: 'cloud',
+    pal: { sky: 0x2f8fd8, fog: 0xf4d8a4, ground: 0xe0b068, ground2: 0xf0cc88, rock: 0xc8855a, leaf: 0x7aae4a, trunk: 0x8a5a3c },
+    d: 'Biển cát chôn vùi thành Lâu Sa. Bão cát kéo tới từng đợt, dưới cồn có thứ đang bơi.' },
 ];
 
 // ---------- Kỹ năng: ngũ hành, phản ứng tổ hợp, chiêu nối ----------
@@ -397,7 +404,7 @@ export const AFFINITY = { res: 0.65, weak: 1.4 };
 // Vỡ khi điểm giáp về 0: đòn hệ khắc -1, phản ứng -2; tự vỡ sau 12 giây.
 export const SHIELD = { at: 0.5, pts: 6, weak: 1, react: 2, cut: 0.4, maxT: 12, stun: 3.5 };
 // chiêu đặc trưng của yêu vương
-export const BOSS_SIG = { gau: 'Gầm Chấn Sơn', huyetho: 'Huyết Ảnh Phân Thân', banggiaoboss: 'Băng Lộ Hàn Tuyến', hoakylan: 'Hỏa Lộ Liệt Địa', quyvuong: 'Triệu Hồn Âm Binh', loilong: 'Cửu Thiên Lôi Tuyến', haigiao: 'Thương Hải Triều',
+export const BOSS_SIG = { gau: 'Gầm Chấn Sơn', huyetho: 'Huyết Ảnh Phân Thân', banggiaoboss: 'Băng Lộ Hàn Tuyến', hoakylan: 'Hỏa Lộ Liệt Địa', quyvuong: 'Triệu Hồn Âm Binh', loilong: 'Cửu Thiên Lôi Tuyến', haigiao: 'Thương Hải Triều', satrung: 'Thiên Sa Trùng Nha',
   nguyetquy: 'Toàn Giáp Băng Luân', minhphuong: 'Vũ Lạc Phần Thiên', cokimsu: 'Sư Hống Chấn Thiên' };
 // phản ứng: thứ tự kiểm tra từ trên xuống
 export const REACTIONS = {
@@ -410,7 +417,7 @@ export const REACTIONS = {
 };
 export const BURN = { mul: 0.18, every: 0.5 }; // dấu Thiêu đốt
 // tàn trang bí kíp rơi theo vùng
-export const BOOK_DROPS = [['loidon', 'tuloi', 'kiemkhi'], ['lietdiem', 'hoalong', 'toanphong'], ['suongtoa', 'hoalong', 'lietdiem', 'vankiem', 'thienloi'], ['suongtoa', 'phongdon', 'hanbang', 'xichviem', 'thienloi'], ['loidon', 'suongtoa', 'hoalong', 'bangxuyen', 'xichviem'], ['phongdon', 'suongtoa', 'loidon', 'hoalong', 'vankiem', 'phongnhan', 'bangxuyen'], ['hanbang', 'suongtoa', 'loidon', 'phongdon', 'lietdiem', 'phongnhan', 'ngukiem']];
+export const BOOK_DROPS = [['loidon', 'tuloi', 'kiemkhi'], ['lietdiem', 'hoalong', 'toanphong'], ['suongtoa', 'hoalong', 'lietdiem', 'vankiem', 'thienloi'], ['suongtoa', 'phongdon', 'hanbang', 'xichviem', 'thienloi'], ['loidon', 'suongtoa', 'hoalong', 'bangxuyen', 'xichviem'], ['phongdon', 'suongtoa', 'loidon', 'hoalong', 'vankiem', 'phongnhan', 'bangxuyen'], ['hanbang', 'suongtoa', 'loidon', 'phongdon', 'lietdiem', 'phongnhan', 'ngukiem'], ['hoalong', 'lietdiem', 'phongdon', 'toanphong', 'vankiem', 'xichviem', 'ngukiem']];
 export const PAGES_LEARN = 10;
 export const TIER_MUL = 0.05; // mỗi bậc chiêu cộng thêm chừng này sát thương
 export const tierCost = t => 5 * t; // số trang để lên bậc t+1
@@ -510,14 +517,16 @@ export const STORY = [
   { n: 'Cửu Thiên Lôi Long', t: 'Hạ yêu vương Thiên Không Đảo', g: ['boss', 1, 5], go: ['map'], d: 'Mọi chuyện bắt đầu từ con rồng ấy. Đi đi, rồi về uống trà với ta.', r: { stones: 1000, beast: 10, weapon: 10 } },
   { n: 'Biển rút trong đêm', t: 'Hạ 120 yêu thú tại Thương Hải Long Cung', g: ['kills', 120, 6], go: ['map'], d: 'Trà còn chưa nguội thì có tin từ biển: nước cứ rút rồi ập về, không theo giờ nào cả. Yêu thú ở đó kháng Băng, sợ Lôi.', r: { silver: 40000, iron: 150 } },
   { n: 'Hải Giao Vương', t: 'Hạ yêu vương Thương Hải Long Cung', g: ['boss', 1, 6], go: ['map'], d: 'Kẻ nào nhấc được cả biển lên thì chắc đang tìm thứ gì quý lắm. Nước dâng thì nhặt Long Châu trước đã.', r: { stones: 1000, beast: 10, weapon: 10 } },
+  { n: 'Giếng cạn giữa sa mạc', t: 'Hạ 120 yêu thú tại Vạn Lý Hoàng Sa', g: ['kills', 120, 7], go: ['map'], d: 'Khách buôn nói cả bảy cái giếng đều cạn trong một tháng. Nước không tự đi đâu được, chắc có kẻ uống. Yêu thú ở đó kháng Hỏa, sợ Băng. Thấy cát nổi lên thì tìm chỗ nấp.', r: { silver: 50000, iron: 180 } },
+  { n: 'Thôn Thiên Sa Trùng', t: 'Hạ yêu vương Vạn Lý Hoàng Sa', g: ['boss', 1, 7], go: ['map'], d: 'Nó nuốt cả Nhật Châu mà vẫn đói. Nó khoác giáp cát thì đừng chém vội, dụ nó trồi lên cạnh bình dầu.', r: { stones: 1000, beast: 10, weapon: 10 } },
 ];
 
 // ---------- Thành tựu & nhiệm vụ ngày ----------
 export const ACH = [
   { k: 'kills', n: 'Trảm yêu', t: [50, 200, 600, 1500, 4000, 10000, 25000], r: [80, 120, 160, 220, 300, 400, 600] },
-  { k: 'lv', n: 'Tu vi đạt cấp', t: [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70], r: [60, 150, 100, 200, 120, 250, 150, 300, 180, 350, 200, 500, 250, 600] },
+  { k: 'lv', n: 'Tu vi đạt cấp', t: [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80], r: [60, 150, 100, 200, 120, 250, 150, 300, 180, 350, 200, 500, 250, 600, 300, 700] },
   { k: 'boss', n: 'Hạ yêu vương', t: [1, 3, 6, 10, 20, 40], r: [200, 200, 250, 300, 400, 600] },
-  { k: 'medt', n: 'Tọa thiền đạt tầng Sinh Lực', t: [1, 5, 10, 20, 30, 40, 50, 60, 70], r: [60, 80, 150, 200, 250, 300, 400, 600, 700] },
+  { k: 'medt', n: 'Tọa thiền đạt tầng Sinh Lực', t: [1, 5, 10, 20, 30, 40, 50, 60, 70, 80], r: [60, 80, 150, 200, 250, 300, 400, 600, 700, 800] },
   { k: 'dun', n: 'Thông quan Bí Cảnh', t: [1, 5, 15, 40, 100], r: [150, 150, 200, 300, 500] },
   { k: 'elite', n: 'Hạ tinh anh', t: [5, 20, 60, 150, 400], r: [80, 120, 160, 220, 300] },
   { k: 'pulls', n: 'Triệu hồi', t: [10, 30, 80, 150, 300], r: [100, 150, 200, 300, 400] },

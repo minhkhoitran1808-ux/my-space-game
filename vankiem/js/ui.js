@@ -357,7 +357,7 @@ function talk(D) {
     if (first) S.quest.talk = true;
     const s = storyState();
     if (s) {
-      body = `<p class="say">${first ? 'Ngươi tới rồi. Ta là Lão Mộc, trông coi thôn này. Yêu khí đang lan ra bảy vùng đất, kiếm tu trẻ như ngươi nên bắt đầu từ việc nhỏ.' : s.ready ? 'Làm tốt lắm! Đây là chút lòng thành của thôn.' : s.q.d}</p>
+      body = `<p class="say">${first ? 'Ngươi tới rồi. Ta là Lão Mộc, trông coi thôn này. Yêu khí đang lan ra tám vùng đất, kiếm tu trẻ như ngươi nên bắt đầu từ việc nhỏ.' : s.ready ? 'Làm tốt lắm! Đây là chút lòng thành của thôn.' : s.q.d}</p>
         <div class="card"><b>${s.q.n}</b><div class="muted">${s.q.t} · ${fmt(s.v)}/${fmt(s.goal)}</div><div class="muted">Thưởng: ${rewardText(s.q.r)}</div></div>`;
       main = s.ready ? '<button class="btn gold" data-n="claim">Nhận thưởng</button>' : s.q.go ? '<button class="btn gold" data-n="go">Đi ngay</button>' : '';
     }
